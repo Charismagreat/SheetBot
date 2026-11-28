@@ -30,10 +30,10 @@ class CallEndedCardController(
      * 카드 초기화 및 모든 UI 이벤트 바인딩
      */
     fun setup() {
-        binding.switchCallEndedCard.isChecked = prefs.isCallEndedCardPromptEnabled
-        binding.switchCallEndedAutoSendDirectly.isChecked = prefs.isCallEndedAutoSendDirectly
+        binding.cardCallEnded.switchCallEndedCard.isChecked = prefs.isCallEndedCardPromptEnabled
+        binding.cardCallEnded.switchCallEndedAutoSendDirectly.isChecked = prefs.isCallEndedAutoSendDirectly
 
-        binding.switchCallEndedAutoSendDirectly.setOnCheckedChangeListener { _, isChecked ->
+        binding.cardCallEnded.switchCallEndedAutoSendDirectly.setOnCheckedChangeListener { _, isChecked ->
             prefs.isCallEndedAutoSendDirectly = isChecked
             val msg = if (isChecked) "⚡ 통화 종료 시 알림 확인 없이 즉시 자동 발송 모드로 설정되었습니다." else "💼 통화 종료 후 상단 알림창 원터치 확인 모드로 설정되었습니다."
             Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
@@ -43,24 +43,24 @@ class CallEndedCardController(
         refreshUi()
 
         // 2. 값 설정 및 텍스트 변경 실시간 자동 저장
-        binding.etBusinessCardWebUrl.setText(prefs.businessCardWebLink)
-        binding.etBusinessCardSms.setText(prefs.businessCardSmsTemplate)
+        binding.cardCallEnded.etBusinessCardWebUrl.setText(prefs.businessCardWebLink)
+        binding.cardCallEnded.etBusinessCardSms.setText(prefs.businessCardSmsTemplate)
 
-        binding.etBusinessCardWebUrl.doAfterTextChanged {
+        binding.cardCallEnded.etBusinessCardWebUrl.doAfterTextChanged {
             prefs.businessCardWebLink = it?.toString()?.trim() ?: ""
         }
-        binding.etBusinessCardSms.doAfterTextChanged {
+        binding.cardCallEnded.etBusinessCardSms.doAfterTextChanged {
             prefs.businessCardSmsTemplate = it?.toString()?.trim() ?: ""
         }
 
         // 3. 사진 선택 및 미리보기 바인딩
         renderImagePreview()
 
-        binding.btnPickBusinessCardImage.setOnClickListener {
+        binding.cardCallEnded.btnPickBusinessCardImage.setOnClickListener {
             onPickImage()
         }
 
-        binding.btnRemoveBusinessCardImage.setOnClickListener {
+        binding.cardCallEnded.btnRemoveBusinessCardImage.setOnClickListener {
             removeBusinessCardImage()
         }
 
@@ -68,20 +68,20 @@ class CallEndedCardController(
         val toggleCallEndedCard = {
             prefs.isCallEndedCardDetailsHidden = !prefs.isCallEndedCardDetailsHidden
             activity.updateCardCollapseState(
-                binding.layoutCallEndedCardSettings,
-                binding.btnToggleCallEndedCardDetails,
+                binding.cardCallEnded.layoutCallEndedCardSettings,
+                binding.cardCallEnded.btnToggleCallEndedCardDetails,
                 prefs.isCallEndedCardDetailsHidden
             )
         }
-        binding.layoutCallEndedCardHeader.setOnClickListener { toggleCallEndedCard() }
-        binding.btnToggleCallEndedCardDetails.setOnClickListener { toggleCallEndedCard() }
+        binding.cardCallEnded.layoutCallEndedCardHeader.setOnClickListener { toggleCallEndedCard() }
+        binding.cardCallEnded.btnToggleCallEndedCardDetails.setOnClickListener { toggleCallEndedCard() }
 
-        binding.switchCallEndedCard.setOnCheckedChangeListener { _, isChecked ->
+        binding.cardCallEnded.switchCallEndedCard.setOnCheckedChangeListener { _, isChecked ->
             prefs.isCallEndedCardPromptEnabled = isChecked
             prefs.isCallEndedCardDetailsHidden = !isChecked
             activity.updateCardCollapseState(
-                binding.layoutCallEndedCardSettings,
-                binding.btnToggleCallEndedCardDetails,
+                binding.cardCallEnded.layoutCallEndedCardSettings,
+                binding.cardCallEnded.btnToggleCallEndedCardDetails,
                 !isChecked
             )
             val msg = if (isChecked) "통화 끝나면 내 모바일 명함 바로 보내기가 켜졌습니다." else "모바일 명함 보내기가 꺼졌습니다."
@@ -91,7 +91,7 @@ class CallEndedCardController(
             }
         }
 
-        binding.btnOpenCallEndedCardSheet.setOnClickListener {
+        binding.cardCallEnded.btnOpenCallEndedCardSheet.setOnClickListener {
             val ftsPhone = prefs.ftsPhoneNumber?.takeIf { it.isNotBlank() } ?: ""
             if (prefs.isDestinationFileToSheet && (ftsPhone.isNotBlank() || !prefs.ftsProjectId.isNullOrBlank())) {
                 val intent = android.content.Intent(activity, cloud.sheetbot.agent.user.FtsSheetViewerActivity::class.java).apply {
@@ -107,7 +107,7 @@ class CallEndedCardController(
         }
 
         // 🧪 명함 + 통화요약 발송 팝업 미리보기 테스트 버튼
-        binding.layoutCallEndedCardSettings.findViewWithTag<View>("btnPreviewCallEndedDialog")?.setOnClickListener {
+        binding.cardCallEnded.layoutCallEndedCardSettings.findViewWithTag<View>("btnPreviewCallEndedDialog")?.setOnClickListener {
             val previewIntent = android.content.Intent(activity, cloud.sheetbot.agent.user.CallEndedPromptActivity::class.java).apply {
                 putExtra(cloud.sheetbot.agent.user.PhoneCallReceiver.EXTRA_TARGET_PHONE, "010-1234-5678")
                 putExtra(cloud.sheetbot.agent.user.CallEndedPromptActivity.EXTRA_PREVIEW_MODE, true)
@@ -166,20 +166,20 @@ class CallEndedCardController(
      */
     fun refreshUi() {
         val isWebLinkMode = prefs.businessCardSendMode == "WEB_LINK"
-        binding.rgBusinessCardMode.setOnCheckedChangeListener(null)
+        binding.cardCallEnded.rgBusinessCardMode.setOnCheckedChangeListener(null)
         if (isWebLinkMode) {
-            binding.rgBusinessCardMode.check(binding.rbModeWebLink.id)
-            binding.layoutModeWebLink.visibility = View.VISIBLE
-            binding.layoutModeMmsImage.visibility = View.GONE
+            binding.cardCallEnded.rgBusinessCardMode.check(binding.cardCallEnded.rbModeWebLink.id)
+            binding.cardCallEnded.layoutModeWebLink.visibility = View.VISIBLE
+            binding.cardCallEnded.layoutModeMmsImage.visibility = View.GONE
         } else {
-            binding.rgBusinessCardMode.check(binding.rbModeMmsImage.id)
-            binding.layoutModeWebLink.visibility = View.GONE
-            binding.layoutModeMmsImage.visibility = View.VISIBLE
+            binding.cardCallEnded.rgBusinessCardMode.check(binding.cardCallEnded.rbModeMmsImage.id)
+            binding.cardCallEnded.layoutModeWebLink.visibility = View.GONE
+            binding.cardCallEnded.layoutModeMmsImage.visibility = View.VISIBLE
         }
-        binding.rgBusinessCardMode.setOnCheckedChangeListener { _, checkedId ->
-            val isWeb = checkedId == binding.rbModeWebLink.id
-            binding.layoutModeWebLink.visibility = if (isWeb) View.VISIBLE else View.GONE
-            binding.layoutModeMmsImage.visibility = if (isWeb) View.GONE else View.VISIBLE
+        binding.cardCallEnded.rgBusinessCardMode.setOnCheckedChangeListener { _, checkedId ->
+            val isWeb = checkedId == binding.cardCallEnded.rbModeWebLink.id
+            binding.cardCallEnded.layoutModeWebLink.visibility = if (isWeb) View.VISIBLE else View.GONE
+            binding.cardCallEnded.layoutModeMmsImage.visibility = if (isWeb) View.GONE else View.VISIBLE
             prefs.businessCardSendMode = if (isWeb) "WEB_LINK" else "MMS_IMAGE"
         }
         renderImagePreview()
@@ -192,7 +192,7 @@ class CallEndedCardController(
     private fun setupExcludedNumbersUI() {
         updateExcludedNumbersBadge()
 
-        binding.btnManageExcludedNumbers.setOnClickListener {
+        binding.cardCallEnded.btnManageExcludedNumbers.setOnClickListener {
             val excludedList = prefs.getBusinessCardExcludedNumbers().sorted()
             if (excludedList.isEmpty()) {
                 AlertDialog.Builder(activity)
@@ -238,7 +238,7 @@ class CallEndedCardController(
 
     private fun updateExcludedNumbersBadge() {
         val count = prefs.businessCardExcludedCount
-        binding.btnManageExcludedNumbers.text = if (count > 0) "🚫 제외 관리 (${count}건)" else "🚫 발송 제외 관리"
+        binding.cardCallEnded.btnManageExcludedNumbers.text = if (count > 0) "🚫 제외 관리 (${count}건)" else "🚫 발송 제외 관리"
     }
 
     /**
@@ -252,10 +252,10 @@ class CallEndedCardController(
                 try {
                     val bitmap = BitmapFactory.decodeFile(file.absolutePath)
                     if (bitmap != null) {
-                        binding.ivBusinessCardPreview.setImageBitmap(bitmap)
-                        binding.tvImageFileName.text = "${file.name} (${file.length() / 1024} KB)"
-                        binding.layoutImagePreview.visibility = View.VISIBLE
-                        binding.btnRemoveBusinessCardImage.visibility = View.VISIBLE
+                        binding.cardCallEnded.ivBusinessCardPreview.setImageBitmap(bitmap)
+                        binding.cardCallEnded.tvImageFileName.text = "${file.name} (${file.length() / 1024} KB)"
+                        binding.cardCallEnded.layoutImagePreview.visibility = View.VISIBLE
+                        binding.cardCallEnded.btnRemoveBusinessCardImage.visibility = View.VISIBLE
                         return
                     }
                 } catch (e: Exception) {
@@ -263,8 +263,8 @@ class CallEndedCardController(
                 }
             }
         }
-        binding.layoutImagePreview.visibility = View.GONE
-        binding.btnRemoveBusinessCardImage.visibility = View.GONE
+        binding.cardCallEnded.layoutImagePreview.visibility = View.GONE
+        binding.cardCallEnded.btnRemoveBusinessCardImage.visibility = View.GONE
     }
 
     /**
@@ -272,8 +272,8 @@ class CallEndedCardController(
      */
     fun refreshCollapseState() {
         activity.updateCardCollapseState(
-            binding.layoutCallEndedCardSettings,
-            binding.btnToggleCallEndedCardDetails,
+            binding.cardCallEnded.layoutCallEndedCardSettings,
+            binding.cardCallEnded.btnToggleCallEndedCardDetails,
             prefs.isCallEndedCardDetailsHidden
         )
     }

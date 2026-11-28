@@ -62,7 +62,7 @@ class CardAccordionController(
         if (isQuoteInitialized()) {
             getQuote().refreshCollapseState()
         } else {
-            updateCardCollapseState(binding.layoutQuoteSyncSettings, binding.btnToggleQuoteSyncDetails, prefs.isQuoteSyncDetailsHidden)
+            updateCardCollapseState(binding.cardQuoteSync.layoutQuoteSyncSettings, binding.cardQuoteSync.btnToggleQuoteSyncDetails, prefs.isQuoteSyncDetailsHidden)
         }
         if (isEstimateInitialized()) {
             getEstimate().refreshCollapseState()
@@ -75,7 +75,7 @@ class CardAccordionController(
             updateCardCollapseState(binding.layoutInCallSummarySettings, binding.btnToggleInCallSummaryDetails, prefs.isInCallSummaryDetailsHidden)
         }
         updateCardCollapseState(binding.layoutMissedCallSettings, binding.btnToggleMissedCallDetails, prefs.isMissedCallDetailsHidden)
-        updateCardCollapseState(binding.layoutCallEndedCardSettings, binding.btnToggleCallEndedCardDetails, prefs.isCallEndedCardDetailsHidden)
+        updateCardCollapseState(binding.cardCallEnded.layoutCallEndedCardSettings, binding.cardCallEnded.btnToggleCallEndedCardDetails, prefs.isCallEndedCardDetailsHidden)
         updateCardCollapseState(binding.layoutWebsiteMonitorSettings, binding.btnToggleWebsiteMonitorDetails, prefs.isWebsiteMonitorDetailsHidden)
         updateCardCollapseState(binding.layoutContactsDetails, binding.btnToggleContactsDetails, prefs.isContactsDetailsHidden)
     }
@@ -92,8 +92,8 @@ class CardAccordionController(
         binding.btnToggleCopilotDetails.setOnClickListener { try { getAiCopilot().toggleCollapse() } catch (_: Throwable) {} }
 
         // 3. 매장 결제 & 영수증 카드
-        binding.layoutPaymentReceiptHeader.setOnClickListener { try { getPaymentReceipt().toggleCollapse() } catch (_: Throwable) {} }
-        binding.btnTogglePaymentReceiptDetails.setOnClickListener { try { getPaymentReceipt().toggleCollapse() } catch (_: Throwable) {} }
+        binding.cardPaymentReceipt.layoutPaymentReceiptHeader.setOnClickListener { try { getPaymentReceipt().toggleCollapse() } catch (_: Throwable) {} }
+        binding.cardPaymentReceipt.btnTogglePaymentReceiptDetails.setOnClickListener { try { getPaymentReceipt().toggleCollapse() } catch (_: Throwable) {} }
 
         // 4. 통화 녹음 카드
         binding.layoutCallRecordingHeader.setOnClickListener { try { getCallRecord().toggleCollapse() } catch (_: Throwable) {} }

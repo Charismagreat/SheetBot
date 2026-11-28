@@ -48,13 +48,13 @@ class PaymentReceiptCardController(
             binding.switchTts.toggle()
         }
 
-        binding.switchReceiptSms.isChecked = prefs.isReceiptSmsEnabled
-        binding.layoutReceiptSmsSettings.visibility = if (prefs.isReceiptSmsEnabled) View.VISIBLE else View.GONE
-        binding.etReceiptSmsTemplate.setText(prefs.receiptSmsTemplate)
+        binding.cardPaymentReceipt.switchReceiptSms.isChecked = prefs.isReceiptSmsEnabled
+        binding.cardPaymentReceipt.layoutReceiptSmsSettings.visibility = if (prefs.isReceiptSmsEnabled) View.VISIBLE else View.GONE
+        binding.cardPaymentReceipt.etReceiptSmsTemplate.setText(prefs.receiptSmsTemplate)
 
-        binding.switchReceiptSms.setOnCheckedChangeListener { _, isChecked ->
+        binding.cardPaymentReceipt.switchReceiptSms.setOnCheckedChangeListener { _, isChecked ->
             prefs.isReceiptSmsEnabled = isChecked
-            binding.layoutReceiptSmsSettings.visibility = if (isChecked) View.VISIBLE else View.GONE
+            binding.cardPaymentReceipt.layoutReceiptSmsSettings.visibility = if (isChecked) View.VISIBLE else View.GONE
             val msg = if (isChecked) "고객 영수증 문자 자동 전송이 켜졌습니다." else "고객 영수증 문자 자동 전송이 꺼졌습니다."
             Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
             if (isChecked) {
@@ -62,7 +62,7 @@ class PaymentReceiptCardController(
             }
         }
 
-        binding.etReceiptSmsTemplate.addTextChangedListener(object : android.text.TextWatcher {
+        binding.cardPaymentReceipt.etReceiptSmsTemplate.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) {
@@ -70,23 +70,23 @@ class PaymentReceiptCardController(
             }
         })
 
-        binding.btnResetReceiptSmsTemplate.setOnClickListener {
+        binding.cardPaymentReceipt.btnResetReceiptSmsTemplate.setOnClickListener {
             val defaultTpl = "[SheetBot] {고객명}님, {금액} 결제가 정상 확인되었습니다. 이용해 주셔서 감사합니다."
-            binding.etReceiptSmsTemplate.setText(defaultTpl)
+            binding.cardPaymentReceipt.etReceiptSmsTemplate.setText(defaultTpl)
             prefs.receiptSmsTemplate = defaultTpl
             Toast.makeText(activity, "영수증 문자 문구가 기본값으로 복원되었습니다.", Toast.LENGTH_SHORT).show()
         }
 
-        binding.btnTestReceiptSms.setOnClickListener {
+        binding.cardPaymentReceipt.btnTestReceiptSms.setOnClickListener {
             showReceiptSmsTestDialog()
         }
 
-        binding.btnDiagnoseReceiptConditions.setOnClickListener {
+        binding.cardPaymentReceipt.btnDiagnoseReceiptConditions.setOnClickListener {
             showReceiptConditionDiagnosisDialog()
         }
 
-        binding.switchPushDetection.isChecked = prefs.isPushDetectionEnabled
-        binding.switchPushDetection.setOnCheckedChangeListener { _, isChecked ->
+        binding.cardPaymentReceipt.switchPushDetection.isChecked = prefs.isPushDetectionEnabled
+        binding.cardPaymentReceipt.switchPushDetection.setOnCheckedChangeListener { _, isChecked ->
             prefs.isPushDetectionEnabled = isChecked
             if (isChecked && !isNotificationListenerEnabled()) {
                 requestNotificationListenerPermission()
@@ -99,18 +99,18 @@ class PaymentReceiptCardController(
             }
         }
 
-        binding.btnOpenPaymentPushSheet.setOnClickListener {
+        binding.cardPaymentReceipt.btnOpenPaymentPushSheet.setOnClickListener {
             showOpenSheetChooserDialog("PAYMENT_PUSH", "[SheetBot] 매장 결제 및 매출 대장")
         }
-        binding.btnOpenReceiptSmsSheet.setOnClickListener {
+        binding.cardPaymentReceipt.btnOpenReceiptSmsSheet.setOnClickListener {
             showOpenSheetChooserDialog("RECEIPT_SMS", "[SheetBot] 고객 영수증 문자 발송 대장")
         }
     }
 
     fun refreshCollapseState() {
         updateCardCollapseState(
-            binding.layoutPaymentReceiptDetails,
-            binding.btnTogglePaymentReceiptDetails,
+            binding.cardPaymentReceipt.layoutPaymentReceiptDetails,
+            binding.cardPaymentReceipt.btnTogglePaymentReceiptDetails,
             prefs.isPaymentReceiptDetailsHidden
         )
     }
