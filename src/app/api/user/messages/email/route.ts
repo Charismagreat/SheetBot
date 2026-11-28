@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUserEmail, getWorkspaceCallOptionsForEmail } from "@/lib/auth";
+import { getWorkspaceCallOptionsForEmail } from "@/lib/auth";
+import { resolveSessionFirstEmail } from "@/lib/api-auth-guard";
 import {
   callSheetsTool,
   insertRows,
@@ -44,16 +45,8 @@ export async function POST(req: NextRequest) {
       autoRecordSheet = true,
     } = body;
 
-    const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
-    const headerEmail = req.headers.get("x-sheetbot-user-email");
-    // 🛡️ 세션 이메일 1순위 고정 (세션 보유 시 바디 임의 이메일 스푸핑 차단)
-    const userEmail = sessionEmail
-      ? sessionEmail.toLowerCase().trim()
-      : bodyEmail && bodyEmail.includes("@")
-        ? bodyEmail.toLowerCase().trim()
-        : headerEmail && headerEmail.includes("@")
-          ? headerEmail.toLowerCase().trim()
-          : "";
+    // 🛡️ 공통 인증 가드 경유 (세션 이메일 1순위 고정 — 스푸핑 차단)
+    const userEmail = await resolveSessionFirstEmail(req, bodyEmail || undefined);
 
     if (!userEmail) {
       return NextResponse.json({ success: false, error: "로그인이 필요합니다." }, { status: 401 });

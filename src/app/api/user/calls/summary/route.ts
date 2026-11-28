@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUserEmail, getWorkspaceCallOptionsForEmail } from "@/lib/auth";
+import { getWorkspaceCallOptionsForEmail } from "@/lib/auth";
+import { resolveSessionFirstEmail } from "@/lib/api-auth-guard";
 import { resolveUserSpreadsheet } from "@/lib/sheet-binding-helper";
 import { callSheetsTool, queryTable } from "@/lib/egdesk-helpers";
 import { resolveUserFtsPhoneNumber } from "@/lib/task-hub-helper";
@@ -86,14 +87,8 @@ async function handleCallSummary(req: NextRequest) {
       if (!userEmail && body.userEmail) userEmail = body.userEmail;
     }
 
-    const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
-    const headerEmail = req.headers.get("x-sheetbot-user-email");
-    // 🛡️ 세션 이메일 1순위 고정 (로그인 세션이 있을 때 바디/쿼리의 임의 이메일 덮어쓰기 차단)
-    const resolvedEmail = sessionEmail
-      ? sessionEmail.toLowerCase().trim()
-      : (userEmail && userEmail.includes("@")
-          ? userEmail.toLowerCase().trim()
-          : (headerEmail && headerEmail.includes("@") ? headerEmail.toLowerCase().trim() : ""));
+    // 🛡️ 공통 인증 가드 경유 (세션 이메일 1순위 고정 — 스푸핑 차단)
+    const resolvedEmail = await resolveSessionFirstEmail(req, userEmail || undefined);
 
     if (!resolvedEmail) {
       return NextResponse.json({ success: false, error: "사용자 이메일 인증이 필요합니다." }, { status: 401 });

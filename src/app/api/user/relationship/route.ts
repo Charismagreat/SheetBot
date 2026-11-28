@@ -1,10 +1,14 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUserEmail } from "@/lib/auth";
 import { queryTable, updateRows } from "@/lib/egdesk-helpers";
 import { getKoreanTimeString } from "@/lib/date-utils";
 import { checkVipAccess } from "@/lib/token-wallet";
+import {
+  checkApiRateLimit,
+  clampInputText,
+  resolveStrictUserEmail,
+} from "@/lib/api-auth-guard";
 import {
   applyConfirmedPublicReputation,
   generateCounterpartyVerificationKit,
@@ -27,68 +31,9 @@ import {
   generateSelfCoachingMirror,
 } from "@/lib/relationship-copilot-suite";
 
-// 🛡️ 인메모리 Rate Limit (사용자당 분당 25회 제한 — AI 토큰 남용/DoS 방어)
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQ = 25;
-const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(identity: string): boolean {
-  const now = Date.now();
-  const bucket = rateLimitBuckets.get(identity);
-  if (!bucket || now > bucket.resetAt) {
-    rateLimitBuckets.set(identity, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return true;
-  }
-  if (bucket.count >= RATE_LIMIT_MAX_REQ) return false;
-  bucket.count += 1;
-  return true;
-}
-
-const clampText = (v: unknown, maxLen: number) =>
-  String(v ?? "").trim().slice(0, maxLen);
-
-async function resolveAuthenticatedEmail(req: NextRequest, bodyEmail?: string): Promise<string | null> {
-  // 1순위: NextAuth 공식 로그인 세션 (브라우저 요청 100% 신뢰 — 바디/쿼리 이메일 덮어쓰기 원천 차단)
-  const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
-  if (sessionEmail) return sessionEmail.toLowerCase().trim();
-
-  // 2순위: 모바일 에이전트 요청 — 유효 API 키 또는 페어링된 실제 기기 ID 일치 교차 검증
-  const candidateEmail = (
-    req.headers.get("x-sheetbot-user-email") ||
-    bodyEmail ||
-    ""
-  )
-    .toLowerCase()
-    .trim();
-  if (!candidateEmail || !candidateEmail.includes("@")) return null;
-
-  const apiKeyHeader =
-    req.headers.get("x-sheetbot-api-key") ||
-    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  if (apiKeyHeader) {
-    const keyRes = await queryTable("sheetbot_user_api_keys", {
-      filters: { user_email: candidateEmail, api_key: apiKeyHeader },
-      limit: 1,
-    }).catch(() => ({ rows: [] }));
-    if ((keyRes.rows || []).some((r: any) => !r.deleted_at && r.status !== "REVOKED")) {
-      return candidateEmail;
-    }
-  }
-
-  // 기기 식별자(x-sheetbot-device-id)와 DB 등록 디바이스의 실제 일치 여부 검증
-  const deviceIdHeader = (req.headers.get("x-sheetbot-device-id") || "").trim();
-  if (deviceIdHeader) {
-    const devRes = await queryTable("sheetbot_user_devices", {
-      filters: { user_email: candidateEmail, device_id: deviceIdHeader },
-      limit: 1,
-    }).catch(() => ({ rows: [] }));
-    if ((devRes.rows || []).some((d: any) => !d.deleted_at)) {
-      return candidateEmail;
-    }
-  }
-
-  return null;
-}
+const checkRateLimit = checkApiRateLimit;
+const clampText = clampInputText;
+const resolveAuthenticatedEmail = resolveStrictUserEmail;
 
 /**
  * GET /api/user/relationship
