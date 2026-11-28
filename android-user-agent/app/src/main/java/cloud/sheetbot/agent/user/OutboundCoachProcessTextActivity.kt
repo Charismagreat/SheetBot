@@ -22,7 +22,11 @@ class OutboundCoachProcessTextActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val selectedText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim().orEmpty()
+        val selectedText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            ?.toString()
+            ?.trim()
+            ?.take(2000)
+            .orEmpty()
         val isReadOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
 
         if (selectedText.isBlank()) {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 운영 도메인(sheetbot.cloud, file2sheet.cloud, tunneling-service.onrender.com) HTTPS 강제 -->
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- 로컬 개발 및 내부 테스트 루프백 대역만 평문 HTTP 예외 허용 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

@@ -27,12 +27,32 @@ import {
   generateSelfCoachingMirror,
 } from "@/lib/relationship-copilot-suite";
 
+// 🛡️ 인메모리 Rate Limit (사용자당 분당 25회 제한 — AI 토큰 남용/DoS 방어)
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQ = 25;
+const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(identity: string): boolean {
+  const now = Date.now();
+  const bucket = rateLimitBuckets.get(identity);
+  if (!bucket || now > bucket.resetAt) {
+    rateLimitBuckets.set(identity, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (bucket.count >= RATE_LIMIT_MAX_REQ) return false;
+  bucket.count += 1;
+  return true;
+}
+
+const clampText = (v: unknown, maxLen: number) =>
+  String(v ?? "").trim().slice(0, maxLen);
+
 async function resolveAuthenticatedEmail(req: NextRequest, bodyEmail?: string): Promise<string | null> {
-  // 1순위: NextAuth 공식 로그인 세션 (브라우저 요청 100% 신뢰)
+  // 1순위: NextAuth 공식 로그인 세션 (브라우저 요청 100% 신뢰 — 바디/쿼리 이메일 덮어쓰기 원천 차단)
   const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
   if (sessionEmail) return sessionEmail.toLowerCase().trim();
 
-  // 2순위: 모바일 에이전트 요청 — 페어링된 디바이스 또는 유효 API 키 보유 회원 교차 검증 (임의 이메일 스푸핑 방어)
+  // 2순위: 모바일 에이전트 요청 — 유효 API 키 또는 페어링된 실제 기기 ID 일치 교차 검증
   const candidateEmail = (
     req.headers.get("x-sheetbot-user-email") ||
     bodyEmail ||
@@ -42,7 +62,9 @@ async function resolveAuthenticatedEmail(req: NextRequest, bodyEmail?: string): 
     .trim();
   if (!candidateEmail || !candidateEmail.includes("@")) return null;
 
-  const apiKeyHeader = req.headers.get("x-sheetbot-api-key") || req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  const apiKeyHeader =
+    req.headers.get("x-sheetbot-api-key") ||
+    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   if (apiKeyHeader) {
     const keyRes = await queryTable("sheetbot_user_api_keys", {
       filters: { user_email: candidateEmail, api_key: apiKeyHeader },
@@ -53,14 +75,16 @@ async function resolveAuthenticatedEmail(req: NextRequest, bodyEmail?: string): 
     }
   }
 
-  // 페어링된 모바일 디바이스 존재 여부 확인 (기존 모바일 앱 하위 호환 + 미등록 임의 이메일 차단)
-  const devRes = await queryTable("sheetbot_user_devices", {
-    filters: { user_email: candidateEmail },
-    limit: 3,
-  }).catch(() => ({ rows: [] }));
-  const hasPairedDevice = (devRes.rows || []).some((d: any) => !d.deleted_at);
-  if (hasPairedDevice || candidateEmail === "chachogreat@gmail.com") {
-    return candidateEmail;
+  // 기기 식별자(x-sheetbot-device-id)와 DB 등록 디바이스의 실제 일치 여부 검증
+  const deviceIdHeader = (req.headers.get("x-sheetbot-device-id") || "").trim();
+  if (deviceIdHeader) {
+    const devRes = await queryTable("sheetbot_user_devices", {
+      filters: { user_email: candidateEmail, device_id: deviceIdHeader },
+      limit: 1,
+    }).catch(() => ({ rows: [] }));
+    if ((devRes.rows || []).some((d: any) => !d.deleted_at)) {
+      return candidateEmail;
+    }
   }
 
   return null;
@@ -236,6 +260,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 🛡️ 분당 Rate Limit 체크 (AI 토큰 남용 및 DoS 방어)
+    if (!checkRateLimit(`rel:${userEmail}`)) {
+      return NextResponse.json(
+        { success: false, error: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요." },
+        { status: 429 }
+      );
+    }
+
     const action = String(body?.action || "");
 
     if (action === "ingest_signal") {
@@ -280,9 +312,9 @@ export async function POST(req: NextRequest) {
       }
       const kit = await generateCounterpartyVerificationKit({
         userEmail,
-        contactName: String(body.contactName),
-        phoneNumber: body.phoneNumber || null,
-        recentContextText: body.recentContextText || "",
+        contactName: clampText(body.contactName, 120),
+        phoneNumber: body.phoneNumber ? clampText(body.phoneNumber, 40) : null,
+        recentContextText: clampText(body.recentContextText, 3000),
         persist: body.persist !== false,
       });
       return NextResponse.json({ success: true, kit });
@@ -425,11 +457,11 @@ export async function POST(req: NextRequest) {
       const coach = await generatePreOutboundCoach({
         userEmail,
         channel,
-        contactKey: body.contactKey || body.phoneNumber || undefined,
-        contactName: body.contactName || undefined,
-        goal: body.goal || "",
-        draftSubject: body.draftSubject || "",
-        draftText: body.draftText || "",
+        contactKey: body.contactKey || body.phoneNumber ? clampText(body.contactKey || body.phoneNumber, 80) : undefined,
+        contactName: body.contactName ? clampText(body.contactName, 120) : undefined,
+        goal: clampText(body.goal, 500),
+        draftSubject: clampText(body.draftSubject, 300),
+        draftText: clampText(body.draftText, 3000),
       });
       return NextResponse.json({ success: true, coach });
     }

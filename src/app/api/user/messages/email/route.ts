@@ -46,11 +46,14 @@ export async function POST(req: NextRequest) {
 
     const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
     const headerEmail = req.headers.get("x-sheetbot-user-email");
-    const userEmail =
-      bodyEmail && bodyEmail.includes("@")
+    // 🛡️ 세션 이메일 1순위 고정 (세션 보유 시 바디 임의 이메일 스푸핑 차단)
+    const userEmail = sessionEmail
+      ? sessionEmail.toLowerCase().trim()
+      : bodyEmail && bodyEmail.includes("@")
         ? bodyEmail.toLowerCase().trim()
-        : sessionEmail ||
-          (headerEmail && headerEmail.includes("@") ? headerEmail.toLowerCase().trim() : "");
+        : headerEmail && headerEmail.includes("@")
+          ? headerEmail.toLowerCase().trim()
+          : "";
 
     if (!userEmail) {
       return NextResponse.json({ success: false, error: "로그인이 필요합니다." }, { status: 401 });

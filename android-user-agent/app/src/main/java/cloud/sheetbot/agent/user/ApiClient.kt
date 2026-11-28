@@ -4139,16 +4139,20 @@ object ApiClient {
                     put("action", "pre_outbound_coach")
                     put("userEmail", userEmail)
                     put("channel", channel)
-                    put("contactName", contactName)
-                    put("contactKey", contactKey)
-                    put("draftText", draftText)
-                    put("goal", goal)
+                    put("contactName", contactName.take(120))
+                    put("contactKey", contactKey.take(80))
+                    put("draftText", draftText.take(2000))
+                    put("goal", goal.take(500))
                 }
-                val request = Request.Builder()
+                val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
+                val reqBuilder = Request.Builder()
                     .url("$host/api/user/relationship")
                     .post(json.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-sheetbot-user-email", userEmail)
-                    .build()
+                prefs?.deviceToken?.takeIf { it.isNotBlank() }?.let {
+                    reqBuilder.addHeader("x-sheetbot-device-id", it)
+                }
+                val request = reqBuilder.build()
                 val response = client.newCall(request).execute()
                 val bodyStr = response.body?.string() ?: ""
                 if (response.code == 403 && bodyStr.contains("VIP_REQUIRED")) {

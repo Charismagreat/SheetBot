@@ -3321,16 +3321,20 @@ object FileToSheetClient {
                     put("action", "pre_outbound_coach")
                     put("ownerPhone", cleanOwner)
                     put("channel", channel)
-                    put("contactName", contactName)
-                    put("contactKey", contactKey)
-                    put("draftText", draftText)
-                    put("goal", goal)
+                    put("contactName", contactName.take(120))
+                    put("contactKey", contactKey.take(80))
+                    put("draftText", draftText.take(2000))
+                    put("goal", goal.take(500))
                 }
-                val req = Request.Builder()
+                val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
+                val reqBuilder = Request.Builder()
                     .url("${base.trimEnd('/')}/api/relationship")
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-fts-owner-phone", cleanOwner)
-                    .build()
+                prefs?.ftsToken?.takeIf { it.isNotBlank() }?.let {
+                    reqBuilder.addHeader("x-fts-inbox-token", it)
+                }
+                val req = reqBuilder.build()
                 val res = client.newCall(req).execute()
                 val bodyStr = res.body?.string() ?: ""
                 if (res.code == 403 && bodyStr.contains("VIP_REQUIRED")) {

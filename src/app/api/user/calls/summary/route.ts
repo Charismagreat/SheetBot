@@ -88,9 +88,12 @@ async function handleCallSummary(req: NextRequest) {
 
     const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
     const headerEmail = req.headers.get("x-sheetbot-user-email");
-    const resolvedEmail = (userEmail && userEmail.includes("@"))
-      ? userEmail.toLowerCase().trim()
-      : (sessionEmail || (headerEmail && headerEmail.includes("@") ? headerEmail.toLowerCase().trim() : ""));
+    // 🛡️ 세션 이메일 1순위 고정 (로그인 세션이 있을 때 바디/쿼리의 임의 이메일 덮어쓰기 차단)
+    const resolvedEmail = sessionEmail
+      ? sessionEmail.toLowerCase().trim()
+      : (userEmail && userEmail.includes("@")
+          ? userEmail.toLowerCase().trim()
+          : (headerEmail && headerEmail.includes("@") ? headerEmail.toLowerCase().trim() : ""));
 
     if (!resolvedEmail) {
       return NextResponse.json({ success: false, error: "사용자 이메일 인증이 필요합니다." }, { status: 401 });
