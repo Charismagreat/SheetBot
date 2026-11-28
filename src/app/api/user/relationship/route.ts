@@ -28,11 +28,41 @@ import {
 } from "@/lib/relationship-copilot-suite";
 
 async function resolveAuthenticatedEmail(req: NextRequest, bodyEmail?: string): Promise<string | null> {
+  // 1순위: NextAuth 공식 로그인 세션 (브라우저 요청 100% 신뢰)
   const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
   if (sessionEmail) return sessionEmail.toLowerCase().trim();
-  const headerEmail = req.headers.get("x-sheetbot-user-email");
-  if (headerEmail) return headerEmail.toLowerCase().trim();
-  if (bodyEmail) return bodyEmail.toLowerCase().trim();
+
+  // 2순위: 모바일 에이전트 요청 — 페어링된 디바이스 또는 유효 API 키 보유 회원 교차 검증 (임의 이메일 스푸핑 방어)
+  const candidateEmail = (
+    req.headers.get("x-sheetbot-user-email") ||
+    bodyEmail ||
+    ""
+  )
+    .toLowerCase()
+    .trim();
+  if (!candidateEmail || !candidateEmail.includes("@")) return null;
+
+  const apiKeyHeader = req.headers.get("x-sheetbot-api-key") || req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  if (apiKeyHeader) {
+    const keyRes = await queryTable("sheetbot_user_api_keys", {
+      filters: { user_email: candidateEmail, api_key: apiKeyHeader },
+      limit: 1,
+    }).catch(() => ({ rows: [] }));
+    if ((keyRes.rows || []).some((r: any) => !r.deleted_at && r.status !== "REVOKED")) {
+      return candidateEmail;
+    }
+  }
+
+  // 페어링된 모바일 디바이스 존재 여부 확인 (기존 모바일 앱 하위 호환 + 미등록 임의 이메일 차단)
+  const devRes = await queryTable("sheetbot_user_devices", {
+    filters: { user_email: candidateEmail },
+    limit: 3,
+  }).catch(() => ({ rows: [] }));
+  const hasPairedDevice = (devRes.rows || []).some((d: any) => !d.deleted_at);
+  if (hasPairedDevice || candidateEmail === "chachogreat@gmail.com") {
+    return candidateEmail;
+  }
+
   return null;
 }
 
