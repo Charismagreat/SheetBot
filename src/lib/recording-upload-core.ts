@@ -779,12 +779,12 @@ async function triggerAiAudioAnalysis(params: {
       ? `• [3단계 성문 프로필 연동] 기기 소유자인 '본인'의 음성 성문 프로필이 등록되어 있습니다. 본인 특유의 억양과 상대방(${contactName})을 부르는 호칭 관계를 기반으로 정확하게 라벨링하세요.`
       : `• 통화 상대방의 이름 및 전화번호는 "${contactName}"입니다.`;
 
-    const prompt = `당신은 비즈니스 통화 녹음 정밀 분석 및 화자 분리(Speaker Diarization) · 음성 감정 · 관계 인텔리전스 전문 AI입니다.
-첨부된 통화 녹음 파일("${fileName}")의 음성을 분석하여, 통화 참여자인 '본인(기기 소유자)'과 '상대방(${contactName})'의 발화를 타임라인 순서대로 명확히 구분하고, 오디오 톤·감정·관계·신뢰 시그널까지 함께 추출하여 다음 JSON 포맷으로만 답변하세요. 마크다운 따옴표나 기타 텍스트 없이 순수 JSON만 반환하세요:
-{
-  "summary": "1. [주요 문의 및 통화 목적]\\n2. [협의 및 결정 사항]\\n3. [기타 특이사항]",
-  "actionItems": "• [후속 조치 1]\\n• [후속 조치 2]",
-  "transcript": "[상대방 (${contactName})]: [발화 내용]\\n[본인]: [발화 내용]\\n...",
+    // 👑 VIP 여부 사전 확인 (방안 A: 비-VIP는 관계·감정 출력 프롬프트 자체를 생략하여 0토큰 절감)
+    const vipCheckBeforePrompt = await checkVipAccess(cleanEmail).catch(() => ({ allowed: false }));
+    const isVipForRecording = Boolean(vipCheckBeforePrompt.allowed);
+
+    const vipJsonSchemaExt = isVipForRecording
+      ? `,
   "emotionAnalysis": {
     "primaryEmotion": "상대방 주된 감정/톤 (예: 차분함/호의적/조급함/불안/짜증)",
     "valence": 0,
@@ -808,7 +808,15 @@ async function triggerAiAudioAnalysis(params: {
     "insincerityDetected": false,
     "detectedRedFlags": ["긴급 선입금 압박, 타인 계좌 요구, 말 바뀜, 과잉 아첨 후 요구 등 객관적 의심 정황만 기록 (없으면 빈 배열)"],
     "evidenceText": "관계·감정·신뢰 판단 근거 1~2문장 (제3자 언급과 통화 당사자 엄격 구분)"
-  }
+  }`
+      : "";
+
+    const prompt = `당신은 비즈니스 통화 녹음 정밀 분석 및 화자 분리(Speaker Diarization)${isVipForRecording ? " · 음성 감정 · 관계 인텔리전스" : ""} 전문 AI입니다.
+첨부된 통화 녹음 파일("${fileName}")의 음성을 분석하여, 통화 참여자인 '본인(기기 소유자)'과 '상대방(${contactName})'의 발화를 타임라인 순서대로 명확히 구분하여 다음 JSON 포맷으로만 답변하세요. 마크다운 따옴표나 기타 텍스트 없이 순수 JSON만 반환하세요:
+{
+  "summary": "1. [주요 문의 및 통화 목적]\\n2. [협의 및 결정 사항]\\n3. [기타 특이사항]",
+  "actionItems": "• [후속 조치 1]\\n• [후속 조치 2]",
+  "transcript": "[상대방 (${contactName})]: [발화 내용]\\n[본인]: [발화 내용]\\n..."${vipJsonSchemaExt}
 }
 
 화자 판별 및 전사 필수 준수사항:

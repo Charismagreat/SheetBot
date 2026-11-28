@@ -303,21 +303,31 @@ class CallEndedPromptActivity : Activity() {
         binding.chipPreOutboundCoach.setOnClickListener {
             pauseCountdownForEditing()
             val email = prefs.userEmail?.takeIf { it.isNotBlank() }
-            if (email.isNullOrBlank()) {
-                Toast.makeText(this, "계정 연동 후 AI 발송 코칭을 이용할 수 있습니다.", Toast.LENGTH_SHORT).show()
+            if (!useFtsMode && email.isNullOrBlank()) {
+                Toast.makeText(this, "계정 또는 파투 연동 후 AI 발송 코칭을 이용할 수 있습니다.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val currentDraft = binding.tvMessagePreview.text?.toString()?.trim().orEmpty()
             val cName = contactName ?: ContactHelper.formatPhoneNumber(targetPhone)
             binding.tvRelationshipQuickTitle.text = "✨ AI가 발송 전 리스크와 톤을 점검 중..."
             CoroutineScope(Dispatchers.IO).launch {
-                val coach = ApiClient.requestPreOutboundCoach(
-                    userEmail = email,
-                    channel = "SMS",
-                    contactName = cName,
-                    contactKey = targetPhone,
-                    draftText = currentDraft
-                )
+                val coach = if (useFtsMode && !ftsOwner.isNullOrBlank()) {
+                    FileToSheetClient.requestFtsPreOutboundCoach(
+                        ownerPhone = ftsOwner,
+                        channel = "SMS",
+                        contactName = cName,
+                        contactKey = targetPhone,
+                        draftText = currentDraft
+                    )
+                } else {
+                    ApiClient.requestPreOutboundCoach(
+                        userEmail = email!!,
+                        channel = "SMS",
+                        contactName = cName,
+                        contactKey = targetPhone,
+                        draftText = currentDraft
+                    )
+                }
                 withContext(Dispatchers.Main) {
                     if (isFinishing || isDestroyed) return@withContext
                     if (!coach.success) {

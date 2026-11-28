@@ -3303,4 +3303,58 @@ object FileToSheetClient {
         }
         false
     }
+
+    suspend fun requestFtsPreOutboundCoach(
+        ownerPhone: String,
+        channel: String,
+        contactName: String,
+        contactKey: String,
+        draftText: String,
+        goal: String = ""
+    ): ApiClient.PreOutboundCoachDto = withContext(Dispatchers.IO) {
+        val cleanOwner = ownerPhone.replace("[^0-9]".toRegex(), "")
+        if (cleanOwner.isBlank()) return@withContext ApiClient.PreOutboundCoachDto(success = false)
+        val bases = listOf(FTS_OFFICIAL_DOMAIN, FTS_TUNNEL_BASE)
+        for (base in bases) {
+            try {
+                val payload = JSONObject().apply {
+                    put("action", "pre_outbound_coach")
+                    put("ownerPhone", cleanOwner)
+                    put("channel", channel)
+                    put("contactName", contactName)
+                    put("contactKey", contactKey)
+                    put("draftText", draftText)
+                    put("goal", goal)
+                }
+                val req = Request.Builder()
+                    .url("${base.trimEnd('/')}/api/relationship")
+                    .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .addHeader("x-fts-owner-phone", cleanOwner)
+                    .build()
+                val res = httpClient.newCall(req).execute()
+                val bodyStr = res.body?.string() ?: ""
+                if (res.code == 403 && bodyStr.contains("VIP_REQUIRED")) {
+                    return@withContext ApiClient.PreOutboundCoachDto(success = false, vipRequired = true)
+                }
+                if (res.isSuccessful && bodyStr.isNotBlank()) {
+                    val obj = JSONObject(bodyStr)
+                    if (obj.optBoolean("success", false)) {
+                        val coach = obj.optJSONObject("coach") ?: JSONObject()
+                        val rw = coach.optJSONObject("rewriteOptions") ?: JSONObject()
+                        val warns = coach.optJSONArray("riskWarnings")
+                        val firstWarn = if (warns != null && warns.length() > 0) warns.optString(0, "") else ""
+                        return@withContext ApiClient.PreOutboundCoachDto(
+                            success = true,
+                            keyStrategy = coach.optString("keyStrategy", ""),
+                            riskWarning = firstWarn,
+                            soft = rw.optString("soft", ""),
+                            firm = rw.optString("firm", ""),
+                            concise = rw.optString("concise", "")
+                        )
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        ApiClient.PreOutboundCoachDto(success = false)
+    }
 }
