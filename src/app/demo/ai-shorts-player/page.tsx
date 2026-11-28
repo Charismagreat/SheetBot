@@ -889,7 +889,7 @@ function ShortsPlayerContent() {
 
           if (analyserRef.current && audioDataArrayRef.current && isPlaying && !isMuted) {
             try {
-              analyserRef.current.getByteFrequencyData(audioDataArrayRef.current);
+              analyserRef.current.getByteFrequencyData(audioDataArrayRef.current as Uint8Array<ArrayBuffer>);
             } catch {}
           }
 

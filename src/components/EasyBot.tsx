@@ -603,22 +603,22 @@ export default function EasyBot() {
     isPollingBusyRef.current = true;
     try {
       const [entRes, taxRes, genRes, devRes] = await Promise.all([
-        queryTable<any>("sheetbot_enterprise_inquiries", {
+        queryTable("sheetbot_enterprise_inquiries", {
           orderBy: "id",
           orderDirection: "DESC",
           limit: 10,
         }).catch(() => ({ rows: [] })),
-        queryTable<any>("sheetbot_tax_invoices", {
+        queryTable("sheetbot_tax_invoices", {
           orderBy: "id",
           orderDirection: "DESC",
           limit: 10,
         }).catch(() => ({ rows: [] })),
-        queryTable<any>("sheetbot_inquiries", {
+        queryTable("sheetbot_inquiries", {
           orderBy: "id",
           orderDirection: "DESC",
           limit: 20,
         }).catch(() => ({ rows: [] })),
-        queryTable<any>("sheetbot_user_devices", {
+        queryTable("sheetbot_user_devices", {
           limit: 10,
         }).catch(() => ({ rows: [] })),
       ]);

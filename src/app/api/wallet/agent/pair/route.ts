@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const pinHash = crypto.createHash("md5").update(`${cleanEmail}-${token}`).digest("hex");
     const pinCode = "SB-" + (parseInt(pinHash.slice(0, 6), 16) % 900000 + 100000);
 
-    const wsOptions = await getWorkspaceCallOptionsForEmail(cleanEmail, req).catch(() => ({}));
+    const wsOptions: any = await getWorkspaceCallOptionsForEmail(cleanEmail, req).catch(() => ({}));
     const visitorSessionId = wsOptions.visitorSessionId || null;
     const sidParam = visitorSessionId ? `&sid=${encodeURIComponent(visitorSessionId)}` : "";
 
@@ -213,7 +213,7 @@ export async function POST(req: NextRequest) {
         { filters: { email: cleanEmail } }
       ).catch(() => {});
     }
-    const wsOptions = await getWorkspaceCallOptionsForEmail(cleanEmail, req).catch(() => ({}));
+    const wsOptions: any = await getWorkspaceCallOptionsForEmail(cleanEmail, req).catch(() => ({}));
     const resolvedVisitorSid = wsOptions.visitorSessionId || incomingSid || null;
 
     const res = NextResponse.json({

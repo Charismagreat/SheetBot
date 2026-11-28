@@ -1066,7 +1066,7 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
         const keywordTokens = fileKeyword
           .split(/\s+/)
           .filter(
-            (w) =>
+            (w: string) =>
               w.length >= 2 &&
               !["이거", "그거", "저거", "해당", "최근", "최신"].includes(w) &&
               (!folderKeyword || w.toLowerCase() !== folderKeyword.toLowerCase())
@@ -1273,7 +1273,7 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
 
           // 4-A. 요약 요청인 경우 (SUMMARIZE)
           if (operation === "SUMMARIZE") {
-            const aiSummaryText = `📄 [${primaryFile.name}] 파일 요약\n• 형식: ${primaryFile.iconType.toUpperCase()} (${primaryFile.sizeFormatted || "크기 미확인"})\n• 최종 수정일: ${primaryFile.modifiedTime}\n• 바로보기 링크가 스마트폰으로 전송되었습니다.`;
+            const aiSummaryText = `📄 [${primaryFile.name}] 파일 요약\n• 형식: ${(primaryFile.iconType || "file").toUpperCase()} (${primaryFile.sizeFormatted || "크기 미확인"})\n• 최종 수정일: ${primaryFile.modifiedTime}\n• 바로보기 링크가 스마트폰으로 전송되었습니다.`;
             primaryFile.summary = aiSummaryText;
             plan.explanation = aiSummaryText;
             plan.spokenResult = `구글 드라이브에서 '${primaryFile.name}' 파일을 찾아 요약해 드렸습니다.`;
@@ -1764,11 +1764,11 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
           userEmail: cleanEmail,
           title: taskTitle,
           description: `[AI 비서 음성/자연어 등록] "${command}"`,
-          sourceType: "MANUAL",
+          sourceType: "MANUAL" as any,
           priority: "MEDIUM",
           dueDate: dueDate || undefined,
-          assignee: assignee || undefined,
-          phoneNumber: cleanPhone || undefined,
+          contactName: assignee || undefined,
+          userPhone: cleanPhone || undefined,
         });
 
         plan.explanation =
@@ -1782,7 +1782,7 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
           type: "SHEET_WRITE",
           operation: "ADD_ROW",
           sheetName: "통합할일대장",
-          taskId: createdTask?.id,
+          taskId: createdTask?.taskId,
           status: "SUCCESS",
         };
       } else {
@@ -1921,16 +1921,17 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
       let resolvedRoomName = targetRoomOrPerson;
 
       // 파투 [카카오톡대화대장] 및 전체 시트에서 해당 상대방의 최근 카톡 대화 맥락 자동 탐색
-      const kakaoRows = (ftsContext.allRows || []).filter(
-        (r) =>
-          r.sheetName.includes("카카오") ||
-          r.sheetName.includes("카톡") ||
-          r.sheetType?.includes("KAKAO")
+      const allFtsRows: any[] = ((ftsContext as any).allRows || []);
+      const kakaoRows = allFtsRows.filter(
+        (r: any) =>
+          String(r.sheetName || "").includes("카카오") ||
+          String(r.sheetName || "").includes("카톡") ||
+          String(r.sheetType || "").includes("KAKAO")
       );
 
       if (kakaoRows.length > 0) {
         const matchedRow = targetRoomOrPerson
-          ? kakaoRows.find((r) => {
+          ? kakaoRows.find((r: any) => {
               const rowStr = JSON.stringify(r.row || {});
               return rowStr.includes(targetRoomOrPerson);
             })

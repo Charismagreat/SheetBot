@@ -84,11 +84,11 @@ export default function PricingWalletPage() {
       const cleanEmail = email.toLowerCase().trim();
 
       const [walletsRes, ordersRes] = await Promise.all([
-        queryTable<any>("sheetbot_user_wallets", {
+        queryTable("sheetbot_user_wallets", {
           filters: { user_email: cleanEmail },
           limit: 5,
         }).catch(() => ({ rows: [] })),
-        queryTable<any>("sheetbot_payment_orders", {
+        queryTable("sheetbot_payment_orders", {
           filters: { user_email: cleanEmail },
           orderBy: "id",
           orderDirection: "DESC",

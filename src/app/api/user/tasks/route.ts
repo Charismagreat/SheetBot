@@ -447,6 +447,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: "taskId가 필요합니다." }, { status: 400 });
     }
 
+    const nowStr = getKoreanTimeString();
     await callUserDataTool("user_data_update_rows", {
       tableName: "sheetbot_tasks",
       filters: { id: String(taskIdStr), user_email: cleanEmail },
