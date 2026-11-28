@@ -82,6 +82,10 @@ object ApiClient {
             if (!email.isNullOrBlank() && original.header("x-sheetbot-user-email") == null) {
                 reqBuilder.header("x-sheetbot-user-email", email)
             }
+            val deviceId = prefs.deviceToken
+            if (!deviceId.isNullOrBlank() && original.header("x-sheetbot-device-id") == null) {
+                reqBuilder.header("x-sheetbot-device-id", deviceId)
+            }
         } catch (_: Exception) {}
 
         val startMs = System.currentTimeMillis()
@@ -4144,15 +4148,11 @@ object ApiClient {
                     put("draftText", draftText.take(2000))
                     put("goal", goal.take(500))
                 }
-                val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
-                val reqBuilder = Request.Builder()
+                val request = Request.Builder()
                     .url("$host/api/user/relationship")
                     .post(json.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-sheetbot-user-email", userEmail)
-                prefs?.deviceToken?.takeIf { it.isNotBlank() }?.let {
-                    reqBuilder.addHeader("x-sheetbot-device-id", it)
-                }
-                val request = reqBuilder.build()
+                    .build()
                 val response = client.newCall(request).execute()
                 val bodyStr = response.body?.string() ?: ""
                 if (response.code == 403 && bodyStr.contains("VIP_REQUIRED")) {

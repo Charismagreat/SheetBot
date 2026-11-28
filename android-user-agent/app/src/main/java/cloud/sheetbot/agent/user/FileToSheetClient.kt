@@ -141,7 +141,22 @@ object FileToSheetClient {
     }
 
     private val ftsSuccessInterceptor = okhttp3.Interceptor { chain ->
-        val req = chain.request()
+        val original = chain.request()
+        val reqBuilder = original.newBuilder()
+        // 🛡️ 모든 파투 API 요청에 소유자 전화번호·활성 인박스 토큰 인증 헤더 자동 주입
+        try {
+            val prefs = PreferencesManager(SheetBotApp.appContext)
+            val ftsPhone = prefs.ftsPhoneNumber?.replace("[^0-9]".toRegex(), "")
+            if (!ftsPhone.isNullOrBlank() && original.header("x-fts-owner-phone") == null) {
+                reqBuilder.header("x-fts-owner-phone", ftsPhone)
+            }
+            val ftsTok = prefs.ftsToken
+            if (!ftsTok.isNullOrBlank() && original.header("x-fts-inbox-token") == null) {
+                reqBuilder.header("x-fts-inbox-token", ftsTok)
+            }
+        } catch (_: Exception) {}
+
+        val req = reqBuilder.build()
         val startMs = System.currentTimeMillis()
         val res = chain.proceed(req)
         try {
@@ -3326,15 +3341,11 @@ object FileToSheetClient {
                     put("draftText", draftText.take(2000))
                     put("goal", goal.take(500))
                 }
-                val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
-                val reqBuilder = Request.Builder()
+                val req = Request.Builder()
                     .url("${base.trimEnd('/')}/api/relationship")
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-fts-owner-phone", cleanOwner)
-                prefs?.ftsToken?.takeIf { it.isNotBlank() }?.let {
-                    reqBuilder.addHeader("x-fts-inbox-token", it)
-                }
-                val req = reqBuilder.build()
+                    .build()
                 val res = client.newCall(req).execute()
                 val bodyStr = res.body?.string() ?: ""
                 if (res.code == 403 && bodyStr.contains("VIP_REQUIRED")) {
