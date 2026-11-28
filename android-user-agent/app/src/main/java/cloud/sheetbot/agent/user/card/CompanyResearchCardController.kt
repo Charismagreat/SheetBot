@@ -11,7 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import cloud.sheetbot.agent.user.ApiClient
 import cloud.sheetbot.agent.user.MainActivity
 import cloud.sheetbot.agent.user.PreferencesManager
-import cloud.sheetbot.agent.user.databinding.ActivityMainBinding
+import cloud.sheetbot.agent.user.datacardBinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +31,7 @@ class CompanyResearchCardController(
     private val onPickFile: () -> Unit = {},
     private val onOpenSheetChooser: (sheetType: String, defaultTitle: String) -> Unit
 ) {
+    private val cardBinding get() = binding.cardCompanyResearch
     private var selectedFile: File? = null
     private var selectedFileName: String? = null
     private var selectedMimeType: String = "image/jpeg"
@@ -40,18 +41,18 @@ class CompanyResearchCardController(
      */
     fun setup() {
         val toggleCollapse = {
-            val isHidden = binding.layoutCompanyResearchSettings.visibility != View.VISIBLE
+            val isHidden = cardBinding.layoutCompanyResearchSettings.visibility != View.VISIBLE
             activity.updateCardCollapseState(
-                binding.layoutCompanyResearchSettings,
-                binding.btnToggleCompanyResearchDetails,
+                cardBinding.layoutCompanyResearchSettings,
+                cardBinding.btnToggleCompanyResearchDetails,
                 !isHidden
             )
         }
 
-        binding.layoutCompanyResearchHeader.setOnClickListener { toggleCollapse() }
-        binding.btnToggleCompanyResearchDetails.setOnClickListener { toggleCollapse() }
+        cardBinding.layoutCompanyResearchHeader.setOnClickListener { toggleCollapse() }
+        cardBinding.btnToggleCompanyResearchDetails.setOnClickListener { toggleCollapse() }
 
-        binding.btnAttachResearchFile.setOnClickListener {
+        cardBinding.btnAttachResearchFile.setOnClickListener {
             try {
                 onPickFile()
             } catch (e: Exception) {
@@ -59,16 +60,16 @@ class CompanyResearchCardController(
             }
         }
 
-        binding.btnRemoveResearchAttachedFile.setOnClickListener {
+        cardBinding.btnRemoveResearchAttachedFile.setOnClickListener {
             clearAttachedFile()
             Toast.makeText(activity, "첨부 자료가 제거되었습니다.", Toast.LENGTH_SHORT).show()
         }
 
-        binding.btnStartCompanyResearch.setOnClickListener {
+        cardBinding.btnStartCompanyResearch.setOnClickListener {
             startCompanyResearch()
         }
 
-        binding.btnOpenResearchSheetAlways.setOnClickListener {
+        cardBinding.btnOpenResearchSheetAlways.setOnClickListener {
             onOpenSheetChooser("COMPANY_RESEARCH", "[SheetBot] 기업 리서치 관리 대장")
         }
     }
@@ -77,7 +78,7 @@ class CompanyResearchCardController(
         selectedFile = null
         selectedFileName = null
         selectedMimeType = "image/jpeg"
-        binding.layoutResearchAttachedFile.visibility = View.GONE
+        cardBinding.layoutResearchAttachedFile.visibility = View.GONE
     }
 
     /**
@@ -174,8 +175,8 @@ class CompanyResearchCardController(
                 val sizeKb = (preparedFile.length() / 1024).coerceAtLeast(1)
 
                 withContext(Dispatchers.Main) {
-                    binding.layoutResearchAttachedFile.visibility = View.VISIBLE
-                    binding.tvResearchAttachedName.text = "$icon $displayName ($sizeKb KB)"
+                    cardBinding.layoutResearchAttachedFile.visibility = View.VISIBLE
+                    cardBinding.tvResearchAttachedName.text = "$icon $displayName ($sizeKb KB)"
                     Toast.makeText(activity, "자료 첨부 완료: $displayName", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
@@ -190,9 +191,9 @@ class CompanyResearchCardController(
      * AI 멀티모달 기업 심층 리서치 요청 및 결과 UI 갱신
      */
     private fun startCompanyResearch() {
-        val companyName = binding.etResearchCompanyName.text.toString().trim()
-        val domainOrUrl = binding.etResearchDomain.text.toString().trim()
-        val sourceText = binding.etResearchSourceText.text.toString().trim()
+        val companyName = cardBinding.etResearchCompanyName.text.toString().trim()
+        val domainOrUrl = cardBinding.etResearchDomain.text.toString().trim()
+        val sourceText = cardBinding.etResearchSourceText.text.toString().trim()
         val userEmail = prefs.userEmail
 
         if (companyName.isBlank() && domainOrUrl.isBlank() && sourceText.isBlank() && selectedFile == null) {
@@ -208,12 +209,12 @@ class CompanyResearchCardController(
             return
         }
 
-        binding.pbResearchLoading.visibility = View.VISIBLE
-        binding.tvResearchStatus.visibility = View.VISIBLE
-        binding.tvResearchStatus.text =
+        cardBinding.pbResearchLoading.visibility = View.VISIBLE
+        cardBinding.tvResearchStatus.visibility = View.VISIBLE
+        cardBinding.tvResearchStatus.text =
             "🔍 AI 자료 추출 → 국민연금·국세청·SMPP·나라장터·기업마당·웹 진단 → HTML 보고서 생성 중..."
-        binding.btnStartCompanyResearch.isEnabled = false
-        binding.layoutResearchResultContainer.visibility = View.GONE
+        cardBinding.btnStartCompanyResearch.isEnabled = false
+        cardBinding.layoutResearchResultContainer.visibility = View.GONE
 
         val attachedFile = selectedFile
         val attachedName = selectedFileName
@@ -232,27 +233,27 @@ class CompanyResearchCardController(
                     mimeType = attachedMime
                 )
 
-                binding.pbResearchLoading.visibility = View.GONE
-                binding.tvResearchStatus.visibility = View.GONE
-                binding.btnStartCompanyResearch.isEnabled = true
+                cardBinding.pbResearchLoading.visibility = View.GONE
+                cardBinding.tvResearchStatus.visibility = View.GONE
+                cardBinding.btnStartCompanyResearch.isEnabled = true
 
                 if (result.success) {
-                    binding.layoutResearchResultContainer.visibility = View.VISIBLE
-                    binding.tvResultCompanyTitle.text = result.companyName.ifBlank { "기업 리서치 완료" }
-                    binding.tvResultTaxBadge.text = result.taxStatus.ifBlank { "조회 완료" }
-                    binding.tvResultMetrics.text =
+                    cardBinding.layoutResearchResultContainer.visibility = View.VISIBLE
+                    cardBinding.tvResultCompanyTitle.text = result.companyName.ifBlank { "기업 리서치 완료" }
+                    cardBinding.tvResultTaxBadge.text = result.taxStatus.ifBlank { "조회 완료" }
+                    cardBinding.tvResultMetrics.text =
                         "고용: ${result.employeeCount} | 급여: ${result.avgSalary}\nSMPP: ${result.smppSummary} | 조달: ${result.contractSummary}"
-                    binding.tvResultAiSummary.text = result.summary
+                    cardBinding.tvResultAiSummary.text = result.summary
 
                     val reportUrl = result.shareUrl.ifBlank { result.docUrl }
                     if (reportUrl.isNotBlank()) {
-                        binding.btnOpenResearchDoc.visibility = View.VISIBLE
-                        binding.btnOpenResearchDoc.setOnClickListener {
+                        cardBinding.btnOpenResearchDoc.visibility = View.VISIBLE
+                        cardBinding.btnOpenResearchDoc.setOnClickListener {
                             openUrl(reportUrl, "HTML 보고서 열기 실패")
                         }
 
-                        binding.btnShareResearchReport.visibility = View.VISIBLE
-                        binding.btnShareResearchReport.setOnClickListener {
+                        cardBinding.btnShareResearchReport.visibility = View.VISIBLE
+                        cardBinding.btnShareResearchReport.setOnClickListener {
                             val shareText = "[SheetBot 기업 심층 리서치] ${result.companyName}\n$reportUrl"
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -262,26 +263,26 @@ class CompanyResearchCardController(
                             activity.startActivity(Intent.createChooser(shareIntent, "HTML 보고서 링크 공유"))
                         }
                     } else {
-                        binding.btnOpenResearchDoc.visibility = View.GONE
-                        binding.btnShareResearchReport.visibility = View.GONE
+                        cardBinding.btnOpenResearchDoc.visibility = View.GONE
+                        cardBinding.btnShareResearchReport.visibility = View.GONE
                     }
 
                     if (result.driveHtmlUrl.isNotBlank()) {
-                        binding.btnOpenResearchDriveHtml.visibility = View.VISIBLE
-                        binding.btnOpenResearchDriveHtml.setOnClickListener {
+                        cardBinding.btnOpenResearchDriveHtml.visibility = View.VISIBLE
+                        cardBinding.btnOpenResearchDriveHtml.setOnClickListener {
                             openUrl(result.driveHtmlUrl, "드라이브 HTML 열기 실패")
                         }
                     } else {
-                        binding.btnOpenResearchDriveHtml.visibility = View.GONE
+                        cardBinding.btnOpenResearchDriveHtml.visibility = View.GONE
                     }
 
                     if (result.sheetUrl.isNotBlank()) {
-                        binding.btnOpenResearchSheet.visibility = View.VISIBLE
-                        binding.btnOpenResearchSheet.setOnClickListener {
+                        cardBinding.btnOpenResearchSheet.visibility = View.VISIBLE
+                        cardBinding.btnOpenResearchSheet.setOnClickListener {
                             openUrl(result.sheetUrl, "시트 열기 실패")
                         }
                     } else {
-                        binding.btnOpenResearchSheet.visibility = View.GONE
+                        cardBinding.btnOpenResearchSheet.visibility = View.GONE
                     }
 
                     Toast.makeText(
@@ -293,9 +294,9 @@ class CompanyResearchCardController(
                     Toast.makeText(activity, "기업 리서치 실패: ${result.error ?: "오류 발생"}", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
-                binding.pbResearchLoading.visibility = View.GONE
-                binding.tvResearchStatus.visibility = View.GONE
-                binding.btnStartCompanyResearch.isEnabled = true
+                cardBinding.pbResearchLoading.visibility = View.GONE
+                cardBinding.tvResearchStatus.visibility = View.GONE
+                cardBinding.btnStartCompanyResearch.isEnabled = true
                 Toast.makeText(activity, "조사 중 오류: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
