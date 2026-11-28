@@ -3,131 +3,20 @@
 import { apiFetch } from '@/lib/api';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-
-interface ContactProfile {
-  id: number;
-  uuid?: string;
-  contact_key: string;
-  contact_name: string;
-  phone_number?: string;
-  multi_labels_json?: string;
-  locked_labels_json?: string;
-  closeness: number;
-  favorability: number;
-  interest: number;
-  economic_value: number;
-  risk_urgency: number;
-  reliability: number;
-  fraud_risk: number;
-  authenticity_consistency: number;
-  final_trust_score: number;
-  final_risk_score: number;
-  risk_grade: string;
-  trend: string;
-  signal_count: number;
-  last_emotion_json?: string;
-  evidence_summary?: string;
-  last_interaction_at?: string;
-}
-
-interface ContactSignal {
-  id: number;
-  source_type: string;
-  source_ref?: string;
-  multi_labels_json?: string;
-  emotion_json?: string;
-  favorability: number;
-  fraud_risk: number;
-  detected_red_flags_json?: string;
-  evidence_text?: string;
-  occurred_at?: string;
-}
-
-interface FactCheckItem {
-  id: string;
-  category: string;
-  question: string;
-  whyImportant: string;
-  passRiskDelta: number;
-  failRiskDelta: number;
-}
-
-interface TestQuestionItem {
-  id: string;
-  targetSuspicion: string;
-  script: string;
-  goodReaction: string;
-  redFlagReaction: string;
-}
-
-interface SelfCheckQuestionItem {
-  id: string;
-  question: string;
-  options: {
-    code: string;
-    label: string;
-    riskDelta: number;
-    trustDelta: number;
-  }[];
-}
-
-interface VerificationRow {
-  id?: number;
-  uuid: string;
-  contact_key: string;
-  contact_name: string;
-  trigger_reason: string;
-  ai_initial_risk_score: number;
-  ai_initial_trust_score: number;
-  fact_checklist_json?: string;
-  test_questions_json?: string;
-  self_check_questions_json?: string;
-  user_responses_json?: string;
-  recalculated_risk_score?: number | null;
-  recalculated_trust_score?: number | null;
-  final_recommendation?: string | null;
-  status: string;
-  created_at?: string;
-  completed_at?: string | null;
-}
-
-const ALL_RELATIONSHIP_TAGS = [
-  "가족",
-  "지인",
-  "잠재고객",
-  "기존고객",
-  "VIP",
-  "거래처·공급사",
-  "물류·기사",
-  "파트너",
-  "채권자",
-  "채무자",
-  "투자자",
-  "전문가",
-];
-
-function safeJson<T>(raw: any, fallback: T): T {
-  if (!raw) return fallback;
-  if (typeof raw === "object") return raw as T;
-  try {
-    return JSON.parse(String(raw)) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function getGradeBadgeClass(grade: string): string {
-  switch (grade) {
-    case "고위험":
-      return "bg-rose-500/20 text-rose-300 border-rose-500/40";
-    case "주의":
-      return "bg-amber-500/20 text-amber-300 border-amber-500/40";
-    case "안전":
-      return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-    default:
-      return "bg-sky-500/20 text-sky-300 border-sky-500/40";
-  }
-}
+import {
+  ALL_RELATIONSHIP_TAGS,
+  type ContactProfile,
+  type ContactSignal,
+  type FactCheckItem,
+  type SelfCheckQuestionItem,
+  type TestQuestionItem,
+  type VerificationRow,
+  getGradeBadgeClass,
+  safeJson,
+} from "@/components/relationship/types";
+import { VipLockScreen } from "@/components/relationship/VipLockScreen";
+import { PreOutboundCoachTab } from "@/components/relationship/PreOutboundCoachTab";
+import { SuiteTabsSection } from "@/components/relationship/SuiteTabsSection";
 
 export default function RelationshipCopilotPage() {
   const [profiles, setProfiles] = useState<ContactProfile[]>([]);
@@ -549,46 +438,7 @@ export default function RelationshipCopilotPage() {
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {vipBlocked ? (
-          <div className="mx-auto max-w-2xl rounded-3xl border border-amber-500/40 bg-gradient-to-b from-slate-900 to-slate-950 p-8 text-center shadow-2xl">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/20 text-3xl">
-              👑
-            </div>
-            <h2 className="mt-4 text-2xl font-extrabold text-amber-300">
-              VIP 회원 전용 · 관계 코파일럿
-            </h2>
-            <p className="mt-2 text-sm text-slate-300">{vipBlocked.message}</p>
-            <div className="mt-2 text-xs text-slate-400">
-              현재 회원 등급: <strong className="text-white">{vipBlocked.tier}</strong>
-            </div>
-            <div className="mt-6 grid gap-2.5 text-left text-xs sm:grid-cols-2">
-              {[
-                "🎙️ 통화 녹음 네이티브 음성 감정 분석",
-                "🛡️ AI 상대방 의심 검증 체크리스트 & 자가체크",
-                "🌐 언론·공공·SNS 공개 평판 스캔 (동명이인 차단)",
-                "✍️ 전화·문자·이메일 발신 전 AI 코칭",
-                "🎯 전화 수신 시 5초 대응 전략 오버레이",
-                "🔒 분쟁·미수 대응 원클릭 증거 보존 PDF 패키지",
-              ].map((feat) => (
-                <div key={feat} className="rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5 text-slate-200">
-                  {feat}
-                </div>
-              ))}
-            </div>
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/dashboard/pricing"
-                className="rounded-xl bg-amber-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
-              >
-                👑 VIP 등급 업그레이드 안내
-              </Link>
-              <Link
-                href="/contact"
-                className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
-              >
-                VIP 승격 문의하기
-              </Link>
-            </div>
-          </div>
+          <VipLockScreen tier={vipBlocked.tier} message={vipBlocked.message} />
         ) : (
         <>
         {/* KPI 요약 바 */}
@@ -697,334 +547,36 @@ export default function RelationshipCopilotPage() {
 
         {/* [탭 1-B] ✍️ 발신 전 AI 코칭 (전화 걸기 전 · 문자 발송 전 · 이메일 작성 시) */}
         {activeTab === "coach" && (
-          <div className="mb-6 rounded-2xl border border-sky-500/40 bg-slate-900/90 p-5">
-            <h2 className="text-base font-bold text-sky-300">
-              ✍️ 발신 전 AI 코칭 (전화 걸기 전 · 문자/카톡 발송 전 · 이메일 작성 시)
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              상대방의 누적 위험도·감정·과거 약속 이력을 반영하여 말실수·불리한 양보·감정 과열을 사전에 점검하고 3가지 톤의 완성 멘트를 제안합니다.
-            </p>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {([
-                { id: "CALL", label: "📞 전화 걸기 전" },
-                { id: "SMS", label: "💬 문자·카톡 발송 전" },
-                { id: "EMAIL", label: "📧 이메일 작성 시" },
-              ] as const).map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setCoachChannel(c.id)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
-                    coachChannel === c.id
-                      ? "border-sky-400 bg-sky-500/20 text-sky-200"
-                      : "border-slate-700 bg-slate-950 text-slate-400"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-3 grid gap-2.5 md:grid-cols-2">
-              <input
-                value={coachContactName}
-                onChange={(e) => setCoachContactName(e.target.value)}
-                placeholder="상대방 이름 (예: 김성호 대표)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-              />
-              <input
-                value={coachContactKey}
-                onChange={(e) => setCoachContactKey(e.target.value)}
-                placeholder="전화번호 또는 이메일 (프로필 자동 매칭용, 선택)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-              />
-            </div>
-
-            <input
-              value={coachGoal}
-              onChange={(e) => setCoachGoal(e.target.value)}
-              placeholder="이번 연락의 목적/용건 (예: 미수 잔금 300만 원 이번 주 금요일까지 입금 요청)"
-              className="mt-2.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-            />
-
-            {coachChannel === "EMAIL" && (
-              <input
-                value={coachSubject}
-                onChange={(e) => setCoachSubject(e.target.value)}
-                placeholder="작성 중인 이메일 제목 (선택)"
-                className="mt-2.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-              />
-            )}
-
-            <textarea
-              value={coachDraft}
-              onChange={(e) => setCoachDraft(e.target.value)}
-              rows={4}
-              placeholder="작성 중인 문자/이메일 초안이나 하려던 말을 입력하세요 (비워두면 목적에 맞춰 AI가 새로 작성합니다)"
-              className="mt-2.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
-            />
-
-            <div className="mt-3 flex justify-end">
-              <button
-                disabled={busyAction === "pre_outbound_coach"}
-                onClick={async () => {
-                  setBusyAction("pre_outbound_coach");
-                  try {
-                    const r = await apiFetch("/api/user/relationship", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        action: "pre_outbound_coach",
-                        channel: coachChannel,
-                        contactName: coachContactName,
-                        contactKey: coachContactKey || coachContactName,
-                        goal: coachGoal,
-                        draftSubject: coachSubject,
-                        draftText: coachDraft,
-                      }),
-                    });
-                    const d = await r.json();
-                    if (d.success && d.coach) {
-                      setCoachResult(d.coach);
-                      showToast("✨ 발신 전 AI 코칭 분석이 완료되었습니다.");
-                    } else {
-                      showToast(d.error || "AI 코칭 실패");
-                    }
-                  } finally {
-                    setBusyAction(null);
-                  }
-                }}
-                className="rounded-xl bg-sky-600 px-5 py-2 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
-              >
-                {busyAction === "pre_outbound_coach" ? "AI 코칭 분석 중..." : "✨ 발신 전 AI 코칭 받기"}
-              </button>
-            </div>
-
-            {coachResult && (
-              <div className="mt-5 space-y-3 border-t border-slate-800 pt-4 text-xs">
-                {coachResult.attachmentReminder && (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-amber-200">
-                    {coachResult.attachmentReminder}
-                  </div>
-                )}
-                {Array.isArray(coachResult.riskWarnings) && coachResult.riskWarnings.length > 0 && (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-rose-200">
-                    <div className="font-bold">⚠️ 발송 전 주의 경고</div>
-                    <ul className="mt-1 list-disc pl-4 space-y-1">
-                      {coachResult.riskWarnings.map((w: string, i: number) => (
-                        <li key={i}>{w}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                    <div className="font-bold text-sky-300">
-                      {coachResult.channel === "EMAIL" ? "📧 추천 이메일 제목" : "🎙️ 추천 오프닝 멘트"}
-                    </div>
-                    <div className="mt-1 text-white">{coachResult.openingOrSubject}</div>
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                    <div className="font-bold text-emerald-300">🧭 핵심 전략 &amp; 금지어</div>
-                    <div className="mt-1 text-slate-200">{coachResult.keyStrategy}</div>
-                    <div className="mt-1 text-[11px] text-amber-300">
-                      🚫 피해야 할 표현: {(coachResult.avoidPhrases || []).join(" · ")}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-3">
-                  {[
-                    { key: "soft", title: "🤝 부드럽게 · 관계 회복", color: "text-emerald-300" },
-                    { key: "firm", title: "⚖️ 단호 · 증거 보존형", color: "text-amber-300" },
-                    { key: "concise", title: "⚡ 핵심 3줄 요약", color: "text-sky-300" },
-                  ].map((opt) => {
-                    const txt = coachResult.rewriteOptions?.[opt.key] || "";
-                    return (
-                      <div key={opt.key} className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950 p-3">
-                        <div>
-                          <div className={`font-bold ${opt.color}`}>{opt.title}</div>
-                          <p className="mt-1.5 whitespace-pre-wrap text-slate-200">{txt}</p>
-                        </div>
-                        <button
-                          onClick={() => {
-                            void navigator.clipboard.writeText(txt);
-                            showToast(`📋 [${opt.title}] 문구가 복사되었습니다.`);
-                          }}
-                          className="mt-3 w-full rounded-lg bg-slate-800 py-1.5 text-[11px] font-bold text-white hover:bg-slate-700"
-                        >
-                          📋 복사하기
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          <PreOutboundCoachTab
+            coachChannel={coachChannel}
+            setCoachChannel={setCoachChannel}
+            coachContactName={coachContactName}
+            setCoachContactName={setCoachContactName}
+            coachContactKey={coachContactKey}
+            setCoachContactKey={setCoachContactKey}
+            coachGoal={coachGoal}
+            setCoachGoal={setCoachGoal}
+            coachSubject={coachSubject}
+            setCoachSubject={setCoachSubject}
+            coachDraft={coachDraft}
+            setCoachDraft={setCoachDraft}
+            coachResult={coachResult}
+            setCoachResult={setCoachResult}
+            busyAction={busyAction}
+            setBusyAction={setBusyAction}
+            showToast={showToast}
+          />
         )}
 
-        {/* [탭 2] ⏳ 관계 냉각 경보 & 안부 초안 */}
-        {activeTab === "decay" && (
-          <div className="mb-6 rounded-2xl border border-amber-500/30 bg-slate-900/80 p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-amber-300">⏳ 관계 냉각 경보 &amp; 원터치 안부 초안</h2>
-                <p className="text-xs text-slate-400">21일 이상 공백이거나 온도가 하락 중인 주요 인맥과 맞춤 안부 멘트입니다.</p>
-              </div>
-              <button
-                onClick={async () => {
-                  setBusyAction("decay_ai");
-                  try {
-                    const r = await apiFetch("/api/user/relationship", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ action: "decay_radar", withAiDraft: true }),
-                    });
-                    const d = await r.json();
-                    if (d.success) {
-                      setSuiteData((prev: any) => ({ ...(prev || {}), decayRadar: d.decayRadar }));
-                      showToast("✨ AI 맞춤 안부 초안이 갱신되었습니다.");
-                    }
-                  } finally {
-                    setBusyAction(null);
-                  }
-                }}
-                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"
-              >
-                {busyAction === "decay_ai" ? "AI 초안 작성 중..." : "✨ AI 맞춤 안부 초안 생성"}
-              </button>
-            </div>
-            <div className="mt-4 space-y-3">
-              {(suiteData?.decayRadar?.items || []).length === 0 ? (
-                <div className="text-xs text-slate-400">현재 냉각 주의 대상이 없습니다.</div>
-              ) : (
-                suiteData.decayRadar.items.map((it: any) => (
-                  <div key={it.contactKey} className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">
-                        {it.contactName} <span className="text-amber-300">({it.idleDays}일 공백 · 추세 {it.trend})</span>
-                      </span>
-                      <button
-                        onClick={() => {
-                          void navigator.clipboard.writeText(it.draftMessage);
-                          showToast("📋 안부 멘트가 복사되었습니다.");
-                        }}
-                        className="rounded bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-sky-300"
-                      >
-                        📋 안부 멘트 복사
-                      </button>
-                    </div>
-                    <p className="mt-2 rounded bg-slate-900 p-2.5 text-slate-200">“{it.draftMessage}”</p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* [탭 3] 🕸️ 인맥 연결망 & 연쇄 리스크 */}
-        {activeTab === "network" && (
-          <div className="mb-6 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-rose-500/30 bg-slate-900/80 p-5">
-              <h2 className="text-base font-bold text-rose-300">🕸️ 연쇄 리스크 경보 (Network Contagion)</h2>
-              <p className="mt-1 text-xs text-slate-400">같은 소속·이메일 도메인 라인에서 고위험 인물이 발견된 연결망입니다.</p>
-              <div className="mt-3 space-y-2.5">
-                {(suiteData?.networkContagion?.contagionAlerts || []).length === 0 ? (
-                  <div className="text-xs text-slate-400">현재 감지된 연쇄 리스크가 없습니다.</div>
-                ) : (
-                  suiteData.networkContagion.contagionAlerts.map((a: any, i: number) => (
-                    <div key={i} className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-100">
-                      <div className="font-bold">{a.alertMessage}</div>
-                      <div className="mt-1 text-[11px] text-rose-200">
-                        연계 대상: {a.affectedContacts.map((c: any) => c.contactName).join(", ")}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-emerald-500/30 bg-slate-900/80 p-5">
-              <h2 className="text-base font-bold text-emerald-300">🏆 숨은 귀인 (Super Connector TOP 5)</h2>
-              <p className="mt-1 text-xs text-slate-400">대화·메모에서 소개/추천 연결이 가장 많이 포착된 핵심 인맥입니다.</p>
-              <div className="mt-3 space-y-2">
-                {(suiteData?.networkContagion?.superConnectors || []).length === 0 ? (
-                  <div className="text-xs text-slate-400">아직 집계된 소개 연결 이력이 없습니다.</div>
-                ) : (
-                  suiteData.networkContagion.superConnectors.map((sc: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between rounded-lg bg-slate-950 p-2.5 text-xs">
-                      <span className="font-bold text-white">{idx + 1}. {sc.name}</span>
-                      <span className="text-emerald-300">{sc.referralCount}건 소개</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* [탭 4] 💰 수익성 vs 감정 소모 4분면 매트릭스 */}
-        {activeTab === "roi" && (
-          <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
-            <h2 className="text-base font-bold text-cyan-300">💰 수익성 vs 감정 소모 4분면 매트릭스</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              핵심 VIP({suiteData?.roiMatrix?.vipCount ?? 0}명) vs 에너지 뱀파이어 주의({suiteData?.roiMatrix?.vampireCount ?? 0}명)
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {["핵심 VIP", "고수익·고스트레스 관리", "안정 유지", "에너지 뱀파이어 주의"].map((q) => {
-                const list = (suiteData?.roiMatrix?.points || []).filter((p: any) => p.quadrant === q);
-                return (
-                  <div key={q} className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                    <div className="mb-2 text-xs font-bold text-white">
-                      {q} ({list.length}명)
-                    </div>
-                    <div className="space-y-1.5">
-                      {list.slice(0, 6).map((p: any) => (
-                        <div key={p.contactKey} className="flex justify-between text-[11px] text-slate-300">
-                          <span>{p.contactName}</span>
-                          <span>수익 {p.roiScore} / 감정비용 {p.emotionalCost}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* [탭 5] 🪞 내 소통 패턴 미러링 */}
-        {activeTab === "mirror" && (
-          <div className="mb-6 rounded-2xl border border-violet-500/30 bg-slate-900/80 p-5">
-            <h2 className="text-base font-bold text-violet-300">🪞 이용자 본인 소통 패턴 미러링 (Self-Coaching)</h2>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-              <div className="rounded-xl bg-slate-950 p-3">
-                <div className="text-slate-400">분석된 소통</div>
-                <div className="mt-1 text-lg font-bold text-white">{suiteData?.selfMirror?.analyzedSignalCount ?? 0}건</div>
-              </div>
-              <div className="rounded-xl bg-slate-950 p-3">
-                <div className="text-slate-400">주간 평균 우호도</div>
-                <div className="mt-1 text-lg font-bold text-emerald-300">{suiteData?.selfMirror?.daytimeAvgFav ?? 0}</div>
-              </div>
-              <div className="rounded-xl bg-slate-950 p-3">
-                <div className="text-slate-400">야간(18시+) 우호도</div>
-                <div className="mt-1 text-lg font-bold text-amber-300">{suiteData?.selfMirror?.eveningAvgFav ?? 0}</div>
-              </div>
-              <div className="rounded-xl bg-slate-950 p-3">
-                <div className="text-slate-400">완료된 자가 검증</div>
-                <div className="mt-1 text-lg font-bold text-sky-300">{suiteData?.selfMirror?.completedVerifications ?? 0}건</div>
-              </div>
-            </div>
-            <div className="mt-4 space-y-2">
-              {(suiteData?.selfMirror?.insights || []).map((ins: string, idx: number) => (
-                <div key={idx} className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-200">
-                  {ins}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* [탭 2~5] 냉각 경보 · 인맥 연결망 · 수익성 4분면 · 내 소통 패턴 미러링 */}
+        <SuiteTabsSection
+          activeTab={activeTab}
+          suiteData={suiteData}
+          setSuiteData={setSuiteData}
+          busyAction={busyAction}
+          setBusyAction={setBusyAction}
+          showToast={showToast}
+        />
 
         <div className={activeTab === "profiles" ? "grid gap-6 lg:grid-cols-12" : "hidden"}>
           {/* 좌측: 상대방 목록 */}
