@@ -6,6 +6,7 @@ import { resolveUserSpreadsheet } from "@/lib/sheet-binding-helper";
 import { callSheetsTool, queryTable } from "@/lib/egdesk-helpers";
 import { resolveUserFtsPhoneNumber } from "@/lib/task-hub-helper";
 import { buildInCallTacticalCoach } from "@/lib/relationship-copilot-suite";
+import { checkVipAccess } from "@/lib/token-wallet";
 
 const FTS_INTERNAL_ENDPOINTS = [
   process.env.FILETOSHEET_INTERNAL_URL,
@@ -434,59 +435,64 @@ async function handleCallSummary(req: NextRequest) {
       console.warn("[CallSummary] Task Hub lookup warning:", taskErr.message);
     }
 
-    // 6. [RELATIONSHIP_COPILOT] 상대방 관계 인텔리전스 프로필 및 대기 검증 체크리스트 조회
+    // 6. [RELATIONSHIP_COPILOT] 상대방 관계 인텔리전스 프로필 및 대기 검증 체크리스트 조회 — 👑 VIP 전용
     let relationshipProfile: any = null;
     try {
-      const [relProfileRes, relVerifyRes] = await Promise.all([
-        queryTable("sheetbot_contact_profiles", {
-          filters: { user_email: resolvedEmail, contact_key: cleanPhone },
-          orderBy: "id",
-          orderDirection: "DESC",
-          limit: 1,
-        }).catch(() => ({ rows: [] })),
-        queryTable("sheetbot_contact_verifications", {
-          filters: { user_email: resolvedEmail, contact_key: cleanPhone, status: "PENDING" },
-          orderBy: "id",
-          orderDirection: "DESC",
-          limit: 5,
-        }).catch(() => ({ rows: [] })),
-      ]);
+      const vipCheck = await checkVipAccess(resolvedEmail).catch(() => ({ allowed: false }));
+      if (!vipCheck.allowed) {
+        relationshipProfile = null;
+      } else {
+        const [relProfileRes, relVerifyRes] = await Promise.all([
+          queryTable("sheetbot_contact_profiles", {
+            filters: { user_email: resolvedEmail, contact_key: cleanPhone },
+            orderBy: "id",
+            orderDirection: "DESC",
+            limit: 1,
+          }).catch(() => ({ rows: [] })),
+          queryTable("sheetbot_contact_verifications", {
+            filters: { user_email: resolvedEmail, contact_key: cleanPhone, status: "PENDING" },
+            orderBy: "id",
+            orderDirection: "DESC",
+            limit: 5,
+          }).catch(() => ({ rows: [] })),
+        ]);
 
-      const relRow = (relProfileRes.rows || []).find((r: any) => !r.deleted_at);
-      const pendingVerifies = (relVerifyRes.rows || []).filter((r: any) => !r.deleted_at);
+        const relRow = (relProfileRes.rows || []).find((r: any) => !r.deleted_at);
+        const pendingVerifies = (relVerifyRes.rows || []).filter((r: any) => !r.deleted_at);
 
-      if (relRow) {
-        let labels: string[] = [];
-        try {
-          labels = JSON.parse(String(relRow.multi_labels_json || "[]"));
-        } catch {
-          labels = [];
+        if (relRow) {
+          let labels: string[] = [];
+          try {
+            labels = JSON.parse(String(relRow.multi_labels_json || "[]"));
+          } catch {
+            labels = [];
+          }
+          const tacticalCoach = buildInCallTacticalCoach({
+            labels,
+            riskGrade: relRow.risk_grade || "보통",
+            riskScore: Number(relRow.final_risk_score ?? 20),
+            trustScore: Number(relRow.final_trust_score ?? 50),
+            favorability: Number(relRow.favorability ?? 0),
+            trend: relRow.trend || "유지",
+            lastInteractionAt: relRow.last_interaction_at || relRow.updated_at,
+            evidenceSummary: relRow.evidence_summary,
+            pendingVerificationCount: pendingVerifies.length,
+          });
+          relationshipProfile = {
+            contactKey: relRow.contact_key,
+            labels,
+            riskGrade: relRow.risk_grade || "보통",
+            riskScore: Number(relRow.final_risk_score ?? 20),
+            trustScore: Number(relRow.final_trust_score ?? 50),
+            favorability: Number(relRow.favorability ?? 0),
+            interest: Number(relRow.interest ?? 40),
+            trend: relRow.trend || "유지",
+            pendingVerificationCount: pendingVerifies.length,
+            tacticalTip: tacticalCoach.tacticalTip,
+            tacticalHeadline: tacticalCoach.headline,
+          };
+          isFoundInSheet = true;
         }
-        const tacticalCoach = buildInCallTacticalCoach({
-          labels,
-          riskGrade: relRow.risk_grade || "보통",
-          riskScore: Number(relRow.final_risk_score ?? 20),
-          trustScore: Number(relRow.final_trust_score ?? 50),
-          favorability: Number(relRow.favorability ?? 0),
-          trend: relRow.trend || "유지",
-          lastInteractionAt: relRow.last_interaction_at || relRow.updated_at,
-          evidenceSummary: relRow.evidence_summary,
-          pendingVerificationCount: pendingVerifies.length,
-        });
-        relationshipProfile = {
-          contactKey: relRow.contact_key,
-          labels,
-          riskGrade: relRow.risk_grade || "보통",
-          riskScore: Number(relRow.final_risk_score ?? 20),
-          trustScore: Number(relRow.final_trust_score ?? 50),
-          favorability: Number(relRow.favorability ?? 0),
-          interest: Number(relRow.interest ?? 40),
-          trend: relRow.trend || "유지",
-          pendingVerificationCount: pendingVerifies.length,
-          tacticalTip: tacticalCoach.tacticalTip,
-          tacticalHeadline: tacticalCoach.headline,
-        };
-        isFoundInSheet = true;
       }
     } catch (relErr: any) {
       console.warn("[CallSummary] Relationship profile lookup warning:", relErr?.message);

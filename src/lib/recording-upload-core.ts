@@ -17,7 +17,7 @@ import {
 } from "@/lib/egdesk-helpers";
 import { getWorkspaceCallOptionsForEmail } from "@/lib/auth";
 import { resolveUserSpreadsheet } from "@/lib/sheet-binding-helper";
-import { checkTokenBalance, deductTokens } from "@/lib/token-wallet";
+import { checkTokenBalance, checkVipAccess, deductTokens } from "@/lib/token-wallet";
 import { recordAiUsageLog } from "@/lib/ai-usage";
 import { getAiModelSettings } from "@/lib/ai-settings";
 import { calculateBillableTokens } from "@/lib/token-calculator";
@@ -965,47 +965,50 @@ ${voiceProfileHint}
       }
     }
 
-    // [관계 인텔리전스 & 감정·신뢰 시그널 자동 적재 + 의심 시 맞춤 검증 체크리스트 생성]
+    // [관계 인텔리전스 & 감정·신뢰 시그널 자동 적재 + 의심 시 맞춤 검증 체크리스트 생성 — 👑 VIP 전용 (비-VIP 0토큰)]
     if (parsedJson && (parsedJson.relationshipIntelligence || parsedJson.emotionAnalysis)) {
-      const rel = parsedJson.relationshipIntelligence || {};
-      const emo = parsedJson.emotionAnalysis || null;
-      const redFlags: string[] = Array.isArray(rel.detectedRedFlags) ? rel.detectedRedFlags : [];
-      void ingestContactSignal({
-        userEmail: cleanEmail,
-        contactName,
-        sourceType: "CALL_RECORDING",
-        sourceRef: fileName,
-        multiLabels: Array.isArray(rel.multiLabels) ? rel.multiLabels : [],
-        emotion: emo,
-        closeness: rel.closeness,
-        favorability: rel.favorability,
-        interest: rel.interest,
-        riskUrgency: rel.riskUrgency,
-        fraudRisk: rel.fraudRisk,
-        authenticityConsistency: rel.authenticityConsistency,
-        flatteryDetected: Boolean(rel.flatteryDetected),
-        insincerityDetected: Boolean(rel.insincerityDetected),
-        detectedRedFlags: redFlags,
-        evidenceText: rel.evidenceText || summary,
-        confidence: emo?.confidence ?? 0.85,
-      })
-        .then((ingested) => {
-          const highRisk =
-            Number(rel.fraudRisk ?? 0) >= 45 ||
-            Number(ingested?.profile?.final_risk_score ?? 0) >= 50 ||
-            redFlags.length > 0;
-          if (highRisk) {
-            return generateCounterpartyVerificationKit({
-              userEmail: cleanEmail,
-              contactName,
-              recentContextText: `${summary}\n근거: ${rel.evidenceText || ""}`,
-              persist: true,
-            });
-          }
+      const vipStatus = await checkVipAccess(cleanEmail).catch(() => ({ allowed: false }));
+      if (vipStatus.allowed) {
+        const rel = parsedJson.relationshipIntelligence || {};
+        const emo = parsedJson.emotionAnalysis || null;
+        const redFlags: string[] = Array.isArray(rel.detectedRedFlags) ? rel.detectedRedFlags : [];
+        void ingestContactSignal({
+          userEmail: cleanEmail,
+          contactName,
+          sourceType: "CALL_RECORDING",
+          sourceRef: fileName,
+          multiLabels: Array.isArray(rel.multiLabels) ? rel.multiLabels : [],
+          emotion: emo,
+          closeness: rel.closeness,
+          favorability: rel.favorability,
+          interest: rel.interest,
+          riskUrgency: rel.riskUrgency,
+          fraudRisk: rel.fraudRisk,
+          authenticityConsistency: rel.authenticityConsistency,
+          flatteryDetected: Boolean(rel.flatteryDetected),
+          insincerityDetected: Boolean(rel.insincerityDetected),
+          detectedRedFlags: redFlags,
+          evidenceText: rel.evidenceText || summary,
+          confidence: emo?.confidence ?? 0.85,
         })
-        .catch((e: any) =>
-          console.warn("[AiAudioAnalysis] Relationship intelligence hook warning:", e?.message)
-        );
+          .then((ingested) => {
+            const highRisk =
+              Number(rel.fraudRisk ?? 0) >= 45 ||
+              Number(ingested?.profile?.final_risk_score ?? 0) >= 50 ||
+              redFlags.length > 0;
+            if (highRisk) {
+              return generateCounterpartyVerificationKit({
+                userEmail: cleanEmail,
+                contactName,
+                recentContextText: `${summary}\n근거: ${rel.evidenceText || ""}`,
+                persist: true,
+              });
+            }
+          })
+          .catch((e: any) =>
+            console.warn("[AiAudioAnalysis] Relationship intelligence hook warning:", e?.message)
+          );
+      }
     }
 
     const baseMultiplier = (aiSettings as any).tokenMultiplier || 1.0;

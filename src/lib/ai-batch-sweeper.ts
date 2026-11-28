@@ -8,7 +8,7 @@
 
 import { queryTable, insertRows } from './setup-db';
 import { callAiBatchGet, callAiBatchList, callSheetsTool, updateRows } from './egdesk-helpers';
-import { deductTokens } from './token-wallet';
+import { checkVipAccess, deductTokens } from './token-wallet';
 import { recordAiUsageLog } from './ai-usage';
 import { calculateBillableTokens } from './token-calculator';
 import { getKoreanTimeString } from './date-utils';
@@ -522,47 +522,50 @@ export async function processPendingBatchJobs(): Promise<{
                 }).catch((e: any) => console.warn("[BatchSweeper] createTaskItem error:", e.message));
               }
 
-              // 3. 관계 인텔리전스 · 음성 감정 시그널 자동 적재 + 의심 감지 시 검증 체크리스트 생성
+              // 3. 관계 인텔리전스 · 음성 감정 시그널 자동 적재 — 👑 VIP 전용 (비-VIP 0토큰)
               if (
                 parsedRecordingJson &&
                 (parsedRecordingJson.relationshipIntelligence || parsedRecordingJson.emotionAnalysis)
               ) {
-                const rel = parsedRecordingJson.relationshipIntelligence || {};
-                const emo = parsedRecordingJson.emotionAnalysis || null;
-                const redFlags: string[] = Array.isArray(rel.detectedRedFlags) ? rel.detectedRedFlags : [];
-                const ingested = await ingestContactSignal({
-                  userEmail,
-                  contactName: detectedContact,
-                  sourceType: "CALL_RECORDING",
-                  sourceRef: fileName,
-                  multiLabels: Array.isArray(rel.multiLabels) ? rel.multiLabels : [],
-                  emotion: emo,
-                  closeness: rel.closeness,
-                  favorability: rel.favorability,
-                  interest: rel.interest,
-                  riskUrgency: rel.riskUrgency,
-                  fraudRisk: rel.fraudRisk,
-                  authenticityConsistency: rel.authenticityConsistency,
-                  flatteryDetected: Boolean(rel.flatteryDetected),
-                  insincerityDetected: Boolean(rel.insincerityDetected),
-                  detectedRedFlags: redFlags,
-                  evidenceText: rel.evidenceText || summary,
-                  confidence: emo?.confidence ?? 0.85,
-                }).catch(() => null);
-
-                const highRisk =
-                  Number(rel.fraudRisk ?? 0) >= 45 ||
-                  Number(ingested?.profile?.final_risk_score ?? 0) >= 50 ||
-                  redFlags.length > 0;
-                if (highRisk) {
-                  await generateCounterpartyVerificationKit({
+                const vipStatus = await checkVipAccess(userEmail).catch(() => ({ allowed: false }));
+                if (vipStatus.allowed) {
+                  const rel = parsedRecordingJson.relationshipIntelligence || {};
+                  const emo = parsedRecordingJson.emotionAnalysis || null;
+                  const redFlags: string[] = Array.isArray(rel.detectedRedFlags) ? rel.detectedRedFlags : [];
+                  const ingested = await ingestContactSignal({
                     userEmail,
                     contactName: detectedContact,
-                    recentContextText: `${summary}\n근거: ${rel.evidenceText || ""}`,
-                    persist: true,
-                  }).catch((e: any) =>
-                    console.warn("[BatchSweeper] verification kit error:", e?.message)
-                  );
+                    sourceType: "CALL_RECORDING",
+                    sourceRef: fileName,
+                    multiLabels: Array.isArray(rel.multiLabels) ? rel.multiLabels : [],
+                    emotion: emo,
+                    closeness: rel.closeness,
+                    favorability: rel.favorability,
+                    interest: rel.interest,
+                    riskUrgency: rel.riskUrgency,
+                    fraudRisk: rel.fraudRisk,
+                    authenticityConsistency: rel.authenticityConsistency,
+                    flatteryDetected: Boolean(rel.flatteryDetected),
+                    insincerityDetected: Boolean(rel.insincerityDetected),
+                    detectedRedFlags: redFlags,
+                    evidenceText: rel.evidenceText || summary,
+                    confidence: emo?.confidence ?? 0.85,
+                  }).catch(() => null);
+
+                  const highRisk =
+                    Number(rel.fraudRisk ?? 0) >= 45 ||
+                    Number(ingested?.profile?.final_risk_score ?? 0) >= 50 ||
+                    redFlags.length > 0;
+                  if (highRisk) {
+                    await generateCounterpartyVerificationKit({
+                      userEmail,
+                      contactName: detectedContact,
+                      recentContextText: `${summary}\n근거: ${rel.evidenceText || ""}`,
+                      persist: true,
+                    }).catch((e: any) =>
+                      console.warn("[BatchSweeper] verification kit error:", e?.message)
+                    );
+                  }
                 }
               }
             } catch (taskErr: any) {

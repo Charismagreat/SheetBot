@@ -149,7 +149,7 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <span className="text-xs text-slate-400 font-bold">등급:</span>
-          {["ALL", "FREE", "PRO", "ENTERPRISE"].map((t) => (
+          {["ALL", "FREE", "PRO", "VIP", "ENTERPRISE"].map((t) => (
             <button
               key={t}
               onClick={() => setTierFilter(t)}
@@ -212,14 +212,16 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
-                            u.tier === "PRO"
+                            u.tier === "VIP"
+                              ? "bg-amber-400/20 text-amber-800 border border-amber-400"
+                              : u.tier === "PRO"
                               ? "bg-purple-100 text-purple-800 border border-purple-200"
                               : u.tier === "ENTERPRISE"
                               ? "bg-amber-100 text-amber-900 border border-amber-300"
                               : "bg-slate-100 text-slate-600"
                           }`}
                         >
-                          {u.tier}
+                          {u.tier === "VIP" ? "👑 VIP" : u.tier}
                         </span>
                       </td>
 
@@ -479,6 +481,7 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                   >
                     <option value="FREE">FREE (무료)</option>
                     <option value="PRO">PRO (프로)</option>
+                    <option value="VIP">👑 VIP (관계 코파일럿 전용)</option>
                     <option value="ENTERPRISE">ENTERPRISE (기업)</option>
                   </select>
                 </div>

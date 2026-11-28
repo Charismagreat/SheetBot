@@ -28,7 +28,69 @@ export interface UserWallet {
   balanceTokens: number;
   totalPurchasedTokens: number;
   totalUsedTokens: number;
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "VIP" | "ENTERPRISE";
+}
+
+export const TIER_PRIORITY: Record<string, number> = {
+  ENTERPRISE: 4,
+  VIP: 3,
+  PRO: 2,
+  FREE: 1,
+};
+
+/**
+ * 👑 VIP 전용 기능(관계 코파일럿 등) 접근 권한 검증 헬퍼
+ * - VIP, ENTERPRISE, ADMIN 역할 또는 호스트 소유자(chachogreat@gmail.com) 허용
+ */
+export async function checkVipAccess(userEmail: string): Promise<{
+  allowed: boolean;
+  tier: string;
+  role: string;
+  reason?: string;
+}> {
+  const email = String(userEmail || "").toLowerCase().trim();
+  if (!email) {
+    return { allowed: false, tier: "FREE", role: "USER", reason: "인증 이메일 없음" };
+  }
+  if (email === "chachogreat@gmail.com") {
+    return { allowed: true, tier: "VIP", role: "ADMIN" };
+  }
+
+  try {
+    const [userRes, wallet] = await Promise.all([
+      queryTable("sheetbot_users", {
+        filters: { email },
+        limit: 1,
+      }).catch(() => ({ rows: [] })),
+      getOrCreateUserWallet(email).catch(() => null),
+    ]);
+
+    const userRow = (userRes.rows || []).find((r: any) => !r.deleted_at);
+    const role = String(userRow?.role || "USER").toUpperCase();
+    const userTier = String(userRow?.tier || "").toUpperCase();
+    const walletTier = String(wallet?.tier || "FREE").toUpperCase();
+    const effectiveTier =
+      (TIER_PRIORITY[userTier] || 0) >= (TIER_PRIORITY[walletTier] || 0)
+        ? userTier || walletTier
+        : walletTier;
+
+    if (role === "ADMIN" || effectiveTier === "VIP" || effectiveTier === "ENTERPRISE") {
+      return { allowed: true, tier: effectiveTier || "VIP", role };
+    }
+    return {
+      allowed: false,
+      tier: effectiveTier || "FREE",
+      role,
+      reason: "관계 코파일럿은 VIP 회원 전용 프리미엄 기능입니다.",
+    };
+  } catch {
+    return {
+      allowed: false,
+      tier: "FREE",
+      role: "USER",
+      reason: "회원 등급 확인 중 오류가 발생했습니다.",
+    };
+  }
 }
 
 export interface PaymentPackage {
@@ -98,13 +160,13 @@ export async function getOrCreateUserWallet(userEmail: string): Promise<UserWall
       const validRows = (res.rows || []).filter((r: any) => !r.deleted_at);
 
       if (validRows.length > 0) {
-        // 잔액이 가장 크고 유효한 지갑을 메인으로 선택 (PRO 우선)
+        // 등급 우선순위(ENTERPRISE > VIP > PRO > FREE) 및 잔액 기준 메인 지갑 선택
         validRows.sort((a: any, b: any) => {
+          const rankDiff = (TIER_PRIORITY[String(b.tier || "FREE").toUpperCase()] || 0) - (TIER_PRIORITY[String(a.tier || "FREE").toUpperCase()] || 0);
+          if (rankDiff !== 0) return rankDiff;
           const balA = Number(a.balance_tokens) || 0;
           const balB = Number(b.balance_tokens) || 0;
           if (balB !== balA) return balB - balA;
-          if (a.tier === "PRO" && b.tier !== "PRO") return -1;
-          if (b.tier === "PRO" && a.tier !== "PRO") return 1;
           return String(b.id || "").localeCompare(String(a.id || ""));
         });
 

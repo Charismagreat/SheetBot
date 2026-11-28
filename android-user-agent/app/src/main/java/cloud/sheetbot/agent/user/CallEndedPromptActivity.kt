@@ -321,7 +321,12 @@ class CallEndedPromptActivity : Activity() {
                 withContext(Dispatchers.Main) {
                     if (isFinishing || isDestroyed) return@withContext
                     if (!coach.success) {
-                        binding.tvRelationshipQuickTitle.text = "🧠 관계 코파일럿 · AI 코칭 재시도 필요"
+                        if (coach.vipRequired) {
+                            binding.tvRelationshipQuickTitle.text = "👑 VIP 회원 전용 기능입니다"
+                            Toast.makeText(this@CallEndedPromptActivity, "👑 관계 코파일럿 AI 코칭은 VIP 회원 전용 기능입니다.", Toast.LENGTH_LONG).show()
+                        } else {
+                            binding.tvRelationshipQuickTitle.text = "🧠 관계 코파일럿 · AI 코칭 재시도 필요"
+                        }
                         return@withContext
                     }
                     binding.tvRelationshipQuickTitle.text = if (coach.riskWarning.isNotBlank()) {

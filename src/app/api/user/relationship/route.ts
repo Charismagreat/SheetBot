@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserEmail } from "@/lib/auth";
 import { queryTable, updateRows } from "@/lib/egdesk-helpers";
 import { getKoreanTimeString } from "@/lib/date-utils";
+import { checkVipAccess } from "@/lib/token-wallet";
 import {
   applyConfirmedPublicReputation,
   generateCounterpartyVerificationKit,
@@ -51,6 +52,20 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: "인증된 사용자 이메일이 필요합니다." },
         { status: 401 }
+      );
+    }
+
+    // 👑 VIP 전용 강제 게이팅 (방안 A: 비-VIP 접근 차단)
+    const vipCheck = await checkVipAccess(userEmail);
+    if (!vipCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "VIP_REQUIRED",
+          currentTier: vipCheck.tier,
+          error: vipCheck.reason || "관계 코파일럿은 VIP 회원 전용 기능입니다.",
+        },
+        { status: 403 }
       );
     }
 
@@ -174,6 +189,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: "인증된 사용자 이메일이 필요합니다." },
         { status: 401 }
+      );
+    }
+
+    // 👑 VIP 전용 강제 게이팅 (방안 A: 비-VIP 접근 차단)
+    const vipCheck = await checkVipAccess(userEmail);
+    if (!vipCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "VIP_REQUIRED",
+          currentTier: vipCheck.tier,
+          error: vipCheck.reason || "관계 코파일럿은 VIP 회원 전용 기능입니다.",
+        },
+        { status: 403 }
       );
     }
 

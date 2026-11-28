@@ -4115,6 +4115,7 @@ object ApiClient {
      */
     data class PreOutboundCoachDto(
         val success: Boolean,
+        val vipRequired: Boolean = false,
         val keyStrategy: String = "",
         val riskWarning: String = "",
         val soft: String = "",
@@ -4149,6 +4150,9 @@ object ApiClient {
                     .build()
                 val response = client.newCall(request).execute()
                 val bodyStr = response.body?.string() ?: ""
+                if (response.code == 403 && bodyStr.contains("VIP_REQUIRED")) {
+                    return@withContext PreOutboundCoachDto(success = false, vipRequired = true)
+                }
                 if (response.isSuccessful && bodyStr.isNotBlank()) {
                     val obj = JSONObject(bodyStr)
                     if (obj.optBoolean("success", false)) {

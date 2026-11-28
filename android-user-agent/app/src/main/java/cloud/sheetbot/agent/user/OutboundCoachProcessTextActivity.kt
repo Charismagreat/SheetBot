@@ -60,7 +60,12 @@ class OutboundCoachProcessTextActivity : Activity() {
                 if (isFinishing || isDestroyed) return@withContext
 
                 if (!coach.success) {
-                    Toast.makeText(this@OutboundCoachProcessTextActivity, "AI 코칭 응답을 받지 못했습니다.", Toast.LENGTH_SHORT).show()
+                    val msg = if (coach.vipRequired) {
+                        "👑 시트봇 AI 발신 코칭은 VIP 회원 전용 기능입니다."
+                    } else {
+                        "AI 코칭 응답을 받지 못했습니다."
+                    }
+                    Toast.makeText(this@OutboundCoachProcessTextActivity, msg, Toast.LENGTH_LONG).show()
                     finish()
                     return@withContext
                 }
