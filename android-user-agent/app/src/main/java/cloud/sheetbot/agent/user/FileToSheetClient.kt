@@ -3194,7 +3194,7 @@ object FileToSheetClient {
                     .get()
                     .addHeader("x-fts-owner-phone", cleanOwner)
                     .build()
-                val res = httpClient.newCall(req).execute()
+                val res = client.newCall(req).execute()
                 val bodyStr = res.body?.string() ?: ""
                 if (res.isSuccessful && bodyStr.isNotBlank()) {
                     val json = JSONObject(bodyStr)
@@ -3260,7 +3260,7 @@ object FileToSheetClient {
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-fts-owner-phone", cleanOwner)
                     .build()
-                val res = httpClient.newCall(req).execute()
+                val res = client.newCall(req).execute()
                 val bodyStr = res.body?.string() ?: ""
                 if (res.isSuccessful && bodyStr.contains("\"success\":true")) {
                     return@withContext true
@@ -3294,7 +3294,7 @@ object FileToSheetClient {
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-fts-owner-phone", cleanOwner)
                     .build()
-                val res = httpClient.newCall(req).execute()
+                val res = client.newCall(req).execute()
                 val bodyStr = res.body?.string() ?: ""
                 if (res.isSuccessful && bodyStr.contains("\"success\":true")) {
                     return@withContext true
@@ -3331,7 +3331,7 @@ object FileToSheetClient {
                     .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .addHeader("x-fts-owner-phone", cleanOwner)
                     .build()
-                val res = httpClient.newCall(req).execute()
+                val res = client.newCall(req).execute()
                 val bodyStr = res.body?.string() ?: ""
                 if (res.code == 403 && bodyStr.contains("VIP_REQUIRED")) {
                     return@withContext ApiClient.PreOutboundCoachDto(success = false, vipRequired = true)
