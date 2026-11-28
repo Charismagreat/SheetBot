@@ -11,7 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import cloud.sheetbot.agent.user.ApiClient
 import cloud.sheetbot.agent.user.MainActivity
 import cloud.sheetbot.agent.user.PreferencesManager
-import cloud.sheetbot.agent.user.datacardBinding.ActivityMainBinding
+import cloud.sheetbot.agent.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
