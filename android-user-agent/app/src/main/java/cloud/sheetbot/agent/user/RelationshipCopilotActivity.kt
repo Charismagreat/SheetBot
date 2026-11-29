@@ -1,32 +1,47 @@
 package cloud.sheetbot.agent.user
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.webkit.CookieManager
-import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 /**
- * 👑 초청 VIP 전용 관계 코파일럿 인앱 대시보드 액티비티
+ * 👑 초청 VIP 전용 관계 코파일럿 네이티브 전용 화면 (하이브리드 v2.4.99)
  *
- * - 외부 브라우저로 이탈하지 않고 시트봇 앱 내부 WebView에서 관계 코파일럿 대장을 바로 표시합니다.
- * - 파투 모드 시 fts_user_phone 인증 쿠키를 CookieManager에 사전 주입해 별도 로그인 없이 1초 진입을 지원합니다.
+ * - 핵심 90% 기능(목록 · 초성 검색 · 필터 · 다중 제외 · 소급 분석 · 시트 동기화 · 인물 상세 ·
+ *   전화/문자 바로가기 · 12종 태그 원터치 잠금 · 공개 평판 스캔 · 의심 검증 취소/생성)을
+ *   100% 네이티브 UI로 0.2초 초고속 렌더링합니다.
+ * - 시각적 인터랙티브 [🗺️ 전체 관계도]만 상단 버튼으로 풀스크린 WebView 모달로 제공합니다.
  */
 class RelationshipCopilotActivity : AppCompatActivity() {
 
@@ -34,207 +49,1272 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         const val EXTRA_TARGET_URL = "extra_target_url"
         const val EXTRA_FTS_PHONE = "extra_fts_phone"
         const val EXTRA_IS_FTS_MODE = "extra_is_fts_mode"
+
+        private val ALL_TAGS = listOf(
+            "가족", "지인", "잠재고객", "기존고객", "VIP",
+            "거래처·공급사", "물류·기사", "파트너", "채권자", "채무자", "투자자", "전문가"
+        )
+        private val CHOSUNG = charArrayOf(
+            'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ',
+            'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'
+        )
     }
 
-    private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
-    private var initialUrl: String = "https://file2sheet.cloud/relationship-copilot"
+    private lateinit var api: RelationshipApiClient
+    private var isFtsMode: Boolean = true
+    private var ftsPhone: String = ""
 
-    private fun dp(value: Int): Int =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            value.toFloat(),
-            resources.displayMetrics
-        ).toInt()
+    private var allProfiles: List<RelProfile> = emptyList()
+    private var pendingVerifications: List<RelVerification> = emptyList()
+    private var filterMode: String = "ALL" // ALL | VIP | RISK | PENDING
+    private var searchQuery: String = ""
+    private var multiSelectMode: Boolean = false
+    private val selectedKeys = mutableSetOf<String>()
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private lateinit var loadingBar: ProgressBar
+    private lateinit var contentContainer: LinearLayout
+    private lateinit var listContainer: LinearLayout
+    private lateinit var batchBar: LinearLayout
+    private lateinit var tvBatchCount: TextView
+    private lateinit var btnMultiToggle: TextView
+    private lateinit var kpiTotalVal: TextView
+    private lateinit var kpiRiskVal: TextView
+    private lateinit var kpiPendingVal: TextView
+    private lateinit var pendingBanner: LinearLayout
+    private lateinit var vipLockContainer: LinearLayout
+    private lateinit var mainContentScroll: ScrollView
+    private lateinit var tvVipMsg: TextView
+    private lateinit var tvVipMeta: TextView
+    private val filterChips = mutableMapOf<String, TextView>()
+
+    private fun dp(v: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+    private fun roundBg(fillHex: String, strokeHex: String? = null, radiusDp: Int = 14, strokeDp: Int = 1): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(Color.parseColor(fillHex))
+            if (strokeHex != null) setStroke(dp(strokeDp), Color.parseColor(strokeHex))
+        }
+
+    private fun toChosung(text: String): String {
+        val sb = StringBuilder()
+        for (ch in text) {
+            val code = ch.code
+            if (code in 0xAC00..0xD7A3) {
+                sb.append(CHOSUNG[(code - 0xAC00) / 588])
+            } else if (!ch.isWhitespace()) {
+                sb.append(ch.lowercaseChar())
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun matchesQuery(p: RelProfile, rawQ: String): Boolean {
+        val q = rawQ.trim().lowercase()
+        if (q.isEmpty()) return true
+        val qNoSpace = q.replace(" ", "")
+        val tagsText = (p.lockedLabels + p.autoLabels).joinToString(" ").lowercase()
+        if (p.contactName.lowercase().contains(q) ||
+            p.contactName.lowercase().replace(" ", "").contains(qNoSpace) ||
+            p.contactPhone.contains(qNoSpace) ||
+            tagsText.contains(q)
+        ) return true
+        if (qNoSpace.all { it in 'ㄱ'..'ㅎ' }) {
+            if (toChosung(p.contactName).contains(qNoSpace) || toChosung(tagsText).contains(qNoSpace)) {
+                return true
+            }
+        }
+        return false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val prefs = PreferencesManager(this)
-        val isFtsMode = intent.getBooleanExtra(
+        isFtsMode = intent.getBooleanExtra(
             EXTRA_IS_FTS_MODE,
             (prefs.isDestinationFileToSheet && prefs.isFtsPaired) ||
                 (!prefs.isPaired && !prefs.ftsPhoneNumber.isNullOrBlank())
         )
-        val ftsPhone = (intent.getStringExtra(EXTRA_FTS_PHONE) ?: prefs.ftsPhoneNumber ?: "")
+        ftsPhone = (intent.getStringExtra(EXTRA_FTS_PHONE) ?: prefs.ftsPhoneNumber ?: "")
             .replace(Regex("[^0-9]"), "")
+        api = RelationshipApiClient(this, isFtsMode, ftsPhone)
 
-        initialUrl = intent.getStringExtra(EXTRA_TARGET_URL)?.takeIf { it.isNotBlank() } ?: if (isFtsMode) {
-            if (ftsPhone.length >= 10) {
-                "https://file2sheet.cloud/relationship-copilot?ownerPhone=${Uri.encode(ftsPhone)}"
-            } else {
-                "https://file2sheet.cloud/relationship-copilot"
-            }
-        } else {
-            "https://sheetbot.cloud/relationship-copilot"
-        }
+        setContentView(buildRootView())
+        loadData()
+    }
 
+    private fun buildRootView(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(if (isFtsMode) Color.parseColor("#F8FAFC") else Color.parseColor("#020617"))
+            setBackgroundColor(Color.parseColor("#F8FAFC"))
         }
 
-        // 상단 네이티브 툴바
+        // 1. 상단 네이티브 툴바
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setBackgroundColor(if (isFtsMode) Color.WHITE else Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             elevation = dp(2).toFloat()
         }
 
-        val btnBack = TextView(this).apply {
+        val btnClose = TextView(this).apply {
             text = "← 닫기"
-            setTextColor(if (isFtsMode) Color.parseColor("#334155") else Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#334155"))
             textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(8), dp(6), dp(10), dp(6))
+            setPadding(dp(6), dp(6), dp(10), dp(6))
             setOnClickListener { finish() }
         }
 
         val tvTitle = TextView(this).apply {
             text = if (isFtsMode) "👑 파투 관계 코파일럿" else "👑 시트봇 관계 코파일럿"
-            setTextColor(if (isFtsMode) Color.parseColor("#0F172A") else Color.WHITE)
-            textSize = 15f
+            setTextColor(Color.parseColor("#0F172A"))
+            textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(6)
+                marginStart = dp(4)
             }
+        }
+
+        val btnMap = TextView(this).apply {
+            text = "🗺️ 관계도"
+            setTextColor(Color.parseColor("#4338CA"))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            background = roundBg("#EEF2FF", "#C7D2FE", 10)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener { openNetworkMapModal() }
         }
 
         val btnRefresh = TextView(this).apply {
             text = "🔄"
             textSize = 16f
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(10), dp(6), dp(6), dp(6))
+            setOnClickListener { loadData() }
+        }
+
+        toolbar.addView(btnClose)
+        toolbar.addView(tvTitle)
+        toolbar.addView(btnMap)
+        toolbar.addView(btnRefresh)
+        root.addView(toolbar)
+
+        loadingBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3))
+            visibility = View.GONE
+        }
+        root.addView(loadingBar)
+
+        // 2. VIP 미승인 안내 영역
+        vipLockContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(dp(18), dp(36), dp(18), dp(24))
+            }
+            background = roundBg("#FFFBEB", "#FDE68A", 20)
+            setPadding(dp(22), dp(28), dp(22), dp(28))
+        }
+        vipLockContainer.addView(TextView(this).apply {
+            text = "👑"
+            textSize = 36f
+            gravity = Gravity.CENTER
+        })
+        vipLockContainer.addView(TextView(this).apply {
+            text = "초청 VIP (CEO · 최고경영진) 전용\n관계 코파일럿"
+            setTextColor(Color.parseColor("#0F172A"))
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        tvVipMsg = TextView(this).apply {
+            setTextColor(Color.parseColor("#92400E"))
+            textSize = 13f
+            gravity = Gravity.CENTER
+        }
+        vipLockContainer.addView(tvVipMsg)
+        tvVipMeta = TextView(this).apply {
+            setTextColor(Color.parseColor("#64748B"))
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(18))
+        }
+        vipLockContainer.addView(tvVipMeta)
+        vipLockContainer.addView(TextView(this).apply {
+            text = "🔄 VIP 승인 상태 다시 확인"
+            setTextColor(Color.WHITE)
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = roundBg("#4F46E5", null, 12)
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            setOnClickListener { loadData() }
+        })
+        root.addView(vipLockContainer)
+
+        // 3. 메인 스크롤 콘텐츠
+        mainContentScroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        contentContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(28))
+        }
+
+        // 3-1. 상단 KPI 3칸
+        val kpiRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        fun makeKpiCard(label: String, valueColor: String): Pair<LinearLayout, TextView> {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = roundBg("#FFFFFF", "#E2E8F0", 14)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(6)
+                }
+            }
+            box.addView(TextView(this).apply {
+                text = label
+                textSize = 11f
+                setTextColor(Color.parseColor("#64748B"))
+            })
+            val tv = TextView(this).apply {
+                text = "0"
+                textSize = 17f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(valueColor))
+            }
+            box.addView(tv)
+            return box to tv
+        }
+        val (k1, v1) = makeKpiCard("전체 인맥", "#0F172A")
+        val (k2, v2) = makeKpiCard("주의·고위험", "#E11D48")
+        val (k3, v3) = makeKpiCard("검증 대기", "#D97706")
+        (k3.layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+        kpiTotalVal = v1; kpiRiskVal = v2; kpiPendingVal = v3
+        kpiRow.addView(k1); kpiRow.addView(k2); kpiRow.addView(k3)
+        contentContainer.addView(kpiRow)
+
+        // 3-2. 원클릭 액션 바 (소급 분석 · 시트 동기화 · + 의심 검증)
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        fun makeActionBtn(label: String, bgHex: String, strokeHex: String, textHex: String, onClick: () -> Unit): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(textHex))
+                gravity = Gravity.CENTER
+                background = roundBg(bgHex, strokeHex, 11)
+                setPadding(dp(6), dp(9), dp(6), dp(9))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(6)
+                }
+                setOnClickListener { onClick() }
+            }
+
+        val btnBackfill = makeActionBtn("🔄 소급 분석", "#FFFBEB", "#FDE68A", "#92400E") { runBackfill() }
+        val btnSync = makeActionBtn("📊 시트 동기화", "#ECFDF5", "#A7F3D0", "#065F46") { runSyncSheet() }
+        val btnNewVerify = makeActionBtn("🛡️ + 의심 검증", "#EEF2FF", "#C7D2FE", "#3730A3") { openNewVerificationDialog() }
+        (btnNewVerify.layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+        actionRow.addView(btnBackfill); actionRow.addView(btnSync); actionRow.addView(btnNewVerify)
+        contentContainer.addView(actionRow)
+
+        // 3-3. 자동 포착 검증 대기 경보 배너
+        pendingBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = roundBg("#FFFBEB", "#F59E0B", 14)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        contentContainer.addView(pendingBanner)
+
+        // 3-4. 초성 검색창
+        val etSearch = EditText(this).apply {
+            hint = "🔍 이름 · 초성(ㄱㅅㄹ) · 번호 · 태그 검색"
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#0F172A"))
+            textSize = 13f
+            isSingleLine = true
+            background = roundBg("#FFFFFF", "#CBD5E1", 12)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    searchQuery = s?.toString() ?: ""
+                    renderList()
+                }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        }
+        contentContainer.addView(etSearch)
+
+        // 3-5. 필터 칩 + 다중 선택 버튼
+        val filterScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            "ALL" to "전체",
+            "VIP" to "👑 VIP",
+            "RISK" to "🚨 주의·위험",
+            "PENDING" to "🛡️ 검증대기"
+        ).forEach { (code, label) ->
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    filterMode = code
+                    updateFilterChipStyles()
+                    renderList()
+                }
+            }
+            filterChips[code] = chip
+            filterRow.addView(chip)
+        }
+        btnMultiToggle = TextView(this).apply {
+            text = "☑️ 다중 선택"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#475569"))
+            background = roundBg("#FFFFFF", "#CBD5E1", 20)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener {
-                if (::webView.isInitialized) webView.reload()
+                multiSelectMode = !multiSelectMode
+                selectedKeys.clear()
+                updateMultiUi()
+                renderList()
+            }
+        }
+        filterRow.addView(btnMultiToggle)
+        filterScroll.addView(filterRow)
+        contentContainer.addView(filterScroll)
+        updateFilterChipStyles()
+
+        // 3-6. 다중 선택 일괄 제외 액션 바
+        batchBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            background = roundBg("#EEF2FF", "#C7D2FE", 12)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        tvBatchCount = TextView(this).apply {
+            text = "0명 선택됨"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3730A3"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val btnBatchExclude = TextView(this).apply {
+            text = "🙈 선택 즉시 제외"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = roundBg("#E11D48", null, 10)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setOnClickListener { runBatchExclude() }
+        }
+        batchBar.addView(tvBatchCount)
+        batchBar.addView(btnBatchExclude)
+        contentContainer.addView(batchBar)
+
+        // 3-7. 프로필 카드 리스트 컨테이너
+        listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        contentContainer.addView(listContainer)
+
+        mainContentScroll.addView(contentContainer)
+        root.addView(mainContentScroll)
+        return root
+    }
+
+    private fun updateFilterChipStyles() {
+        filterChips.forEach { (code, chip) ->
+            if (code == filterMode) {
+                chip.background = roundBg("#4F46E5", null, 20)
+                chip.setTextColor(Color.WHITE)
+            } else {
+                chip.background = roundBg("#FFFFFF", "#CBD5E1", 20)
+                chip.setTextColor(Color.parseColor("#334155"))
+            }
+        }
+    }
+
+    private fun updateMultiUi() {
+        btnMultiToggle.text = if (multiSelectMode) "선택 완료" else "☑️ 다중 선택"
+        btnMultiToggle.background = if (multiSelectMode) roundBg("#EEF2FF", "#4F46E5", 20) else roundBg("#FFFFFF", "#CBD5E1", 20)
+        btnMultiToggle.setTextColor(if (multiSelectMode) Color.parseColor("#4338CA") else Color.parseColor("#475569"))
+        batchBar.visibility = if (multiSelectMode) View.VISIBLE else View.GONE
+        tvBatchCount.text = "${selectedKeys.size}명 선택됨"
+    }
+
+    private fun setLoading(busy: Boolean) {
+        loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
+    }
+
+    private fun loadData() {
+        setLoading(true)
+        lifecycleScope.launch {
+            val res = api.fetchList()
+            setLoading(false)
+            if (res.vipBlocked) {
+                mainContentScroll.visibility = View.GONE
+                vipLockContainer.visibility = View.VISIBLE
+                tvVipMsg.text = res.vipMessage
+                tvVipMeta.text = "현재 요금제 등급: ${res.vipTier} · VIP 권한: 미승인\n※ 요금제와 무관하게 별도 초청·승인된 VIP 계정께만 제공됩니다."
+                return@launch
+            }
+            if (!res.success) {
+                Toast.makeText(this@RelationshipCopilotActivity, res.error ?: "데이터 조회 실패", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            vipLockContainer.visibility = View.GONE
+            mainContentScroll.visibility = View.VISIBLE
+            allProfiles = res.profiles
+            pendingVerifications = res.pendingVerifications
+            renderSummaryAndPending()
+            renderList()
+        }
+    }
+
+    private fun renderSummaryAndPending() {
+        val riskCount = allProfiles.count { it.riskScore >= 40 || it.riskGrade.contains("주의") || it.riskGrade.contains("위험") }
+        kpiTotalVal.text = "${allProfiles.size}명"
+        kpiRiskVal.text = "${riskCount}명"
+        kpiPendingVal.text = "${pendingVerifications.size}건"
+
+        pendingBanner.removeAllViews()
+        if (pendingVerifications.isEmpty()) {
+            pendingBanner.visibility = View.GONE
+        } else {
+            pendingBanner.visibility = View.VISIBLE
+            pendingBanner.addView(TextView(this).apply {
+                text = "🚨 자동 포착된 의심 검증 대기 (${pendingVerifications.size}건)"
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#92400E"))
+                setPadding(0, 0, 0, dp(6))
+            })
+            val row = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val inner = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pendingVerifications.take(8).forEach { v ->
+                inner.addView(TextView(this).apply {
+                    text = "🛡️ ${v.contactName} (위험 ${v.initialRisk})"
+                    textSize = 11.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#92400E"))
+                    background = roundBg("#FFFFFF", "#F59E0B", 10)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(6) }
+                    setOnClickListener { openProfileDetailDialog(v.contactKey, v.contactName) }
+                })
+            }
+            row.addView(inner)
+            pendingBanner.addView(row)
+        }
+    }
+
+    private fun renderList() {
+        listContainer.removeAllViews()
+        val pendingKeys = pendingVerifications.map { it.contactKey }.toSet()
+        val filtered = allProfiles.filter { p ->
+            if (!matchesQuery(p, searchQuery)) return@filter false
+            when (filterMode) {
+                "VIP" -> p.lockedLabels.contains("VIP") || (p.trustScore >= 75 && p.riskScore < 40)
+                "RISK" -> p.riskScore >= 40 || p.riskGrade.contains("주의") || p.riskGrade.contains("위험")
+                "PENDING" -> p.contactKey in pendingKeys
+                else -> true
             }
         }
 
-        val btnExternal = TextView(this).apply {
-            text = "↗"
-            setTextColor(if (isFtsMode) Color.parseColor("#4F46E5") else Color.parseColor("#38BDF8"))
-            textSize = 17f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(10), dp(6), dp(8), dp(6))
+        if (filtered.isEmpty()) {
+            listContainer.addView(TextView(this).apply {
+                text = if (allProfiles.isEmpty()) {
+                    "아직 등록된 관계 프로필이 없습니다.\n상단의 [🔄 소급 분석] 버튼을 눌러 기존 시트 이력을 불러와 보세요."
+                } else {
+                    "검색/필터 조건과 일치하는 프로필이 없습니다."
+                }
+                textSize = 13f
+                setTextColor(Color.parseColor("#64748B"))
+                gravity = Gravity.CENTER
+                background = roundBg("#FFFFFF", "#E2E8F0", 14)
+                setPadding(dp(20), dp(28), dp(20), dp(28))
+            })
+            return
+        }
+
+        filtered.forEach { p ->
+            listContainer.addView(buildProfileCard(p))
+        }
+    }
+
+    private fun buildProfileCard(p: RelProfile): View {
+        val isChecked = p.contactKey in selectedKeys
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = if (multiSelectMode && isChecked) {
+                roundBg("#FFF1F2", "#FB7185", 14)
+            } else {
+                roundBg("#FFFFFF", "#E2E8F0", 14)
+            }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
             setOnClickListener {
-                try {
-                    val current = if (::webView.isInitialized && !webView.url.isNullOrBlank()) webView.url else initialUrl
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(current)))
-                } catch (e: Exception) {
-                    Toast.makeText(this@RelationshipCopilotActivity, "외부 브라우저를 열 수 없습니다.", Toast.LENGTH_SHORT).show()
+                if (multiSelectMode) {
+                    if (p.contactKey in selectedKeys) selectedKeys.remove(p.contactKey) else selectedKeys.add(p.contactKey)
+                    updateMultiUi()
+                    renderList()
+                } else {
+                    openProfileDetailDialog(p.contactKey, p.contactName)
                 }
             }
         }
 
-        toolbar.addView(btnBack)
-        toolbar.addView(tvTitle)
-        toolbar.addView(btnRefresh)
-        toolbar.addView(btnExternal)
-        root.addView(toolbar)
-
-        // 상단 로딩 프로그레스 바
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(3)
-            )
-            max = 100
-            visibility = View.GONE
+        if (multiSelectMode) {
+            card.addView(CheckBox(this).apply {
+                this.isChecked = isChecked
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedKeys.add(p.contactKey) else selectedKeys.remove(p.contactKey)
+                    updateMultiUi()
+                }
+            })
         }
-        root.addView(progressBar)
 
-        // 풀스크린 인앱 WebView
-        webView = WebView(this).apply {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topRow.addView(TextView(this).apply {
+            text = p.contactName
+            textSize = 14.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+
+        val (badgeBg, badgeBorder, badgeText) = when {
+            p.riskScore >= 65 || p.riskGrade.contains("고위험") -> Triple("#FFE4E6", "#FDA4AF", "#BE123C")
+            p.riskScore >= 40 || p.riskGrade.contains("주의") -> Triple("#FEF3C7", "#FCD34D", "#B45309")
+            else -> Triple("#ECFDF5", "#A7F3D0", "#047857")
+        }
+        topRow.addView(TextView(this).apply {
+            text = "${p.riskGrade} (위험 ${p.riskScore})"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(badgeText))
+            background = roundBg(badgeBg, badgeBorder, 20)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+        })
+        body.addView(topRow)
+
+        body.addView(TextView(this).apply {
+            text = "신뢰 ${p.trustScore} · 우호 ${p.favorability} · 관심 ${p.interest}" +
+                if (p.contactPhone.isNotBlank()) " · ${p.contactPhone}" else ""
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#64748B"))
+            setPadding(0, dp(4), 0, 0)
+        })
+
+        if (p.lockedLabels.isNotEmpty() || p.autoLabels.isNotEmpty()) {
+            val tagRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            p.lockedLabels.take(4).forEach { tag ->
+                tagRow.addView(TextView(this).apply {
+                    text = "🔒 $tag"
+                    textSize = 10.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    background = roundBg("#4F46E5", null, 20)
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(4) }
+                })
+            }
+            p.autoLabels.take(2).forEach { tag ->
+                tagRow.addView(TextView(this).apply {
+                    text = "#$tag"
+                    textSize = 10.5f
+                    setTextColor(Color.parseColor("#475569"))
+                    background = roundBg("#F1F5F9", null, 20)
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = dp(4) }
+                })
+            }
+            body.addView(tagRow)
+        }
+
+        card.addView(body)
+        return card
+    }
+
+    private fun runBackfill() {
+        setLoading(true)
+        lifecycleScope.launch {
+            val res = api.backfillHistorical()
+            setLoading(false)
+            Toast.makeText(this@RelationshipCopilotActivity, res.message.ifBlank { res.error ?: "완료" }, Toast.LENGTH_LONG).show()
+            if (res.success) loadData()
+        }
+    }
+
+    private fun runSyncSheet() {
+        setLoading(true)
+        lifecycleScope.launch {
+            val res = api.syncSheet()
+            setLoading(false)
+            Toast.makeText(this@RelationshipCopilotActivity, res.message.ifBlank { res.error ?: "완료" }, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun runBatchExclude() {
+        if (selectedKeys.isEmpty()) {
+            Toast.makeText(this, "제외할 인물을 1명 이상 선택해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("프로필 일괄 제외")
+            .setMessage("선택한 ${selectedKeys.size}명을 목록·관계도에서 영구 제외하시겠습니까?")
+            .setPositiveButton("제외") { _, _ ->
+                setLoading(true)
+                val keys = selectedKeys.toList()
+                lifecycleScope.launch {
+                    val res = api.excludeProfiles(keys)
+                    setLoading(false)
+                    Toast.makeText(this@RelationshipCopilotActivity, res.message.ifBlank { res.error ?: "완료" }, Toast.LENGTH_SHORT).show()
+                    if (res.success) {
+                        multiSelectMode = false
+                        selectedKeys.clear()
+                        updateMultiUi()
+                        loadData()
+                    }
+                }
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    private fun openNewVerificationDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(4))
+        }
+        val etName = EditText(this).apply { hint = "상대방 이름 (예: 김성호 대표)" }
+        val etPhone = EditText(this).apply { hint = "상대방 전화번호 (선택)" }
+        val etCtx = EditText(this).apply {
+            hint = "의심 정황 입력 (예: 선입금 압박, 개인 계좌 요구)"
+            minLines = 3
+        }
+        box.addView(etName); box.addView(etPhone); box.addView(etCtx)
+
+        AlertDialog.Builder(this)
+            .setTitle("🛡️ AI 맞춤 의심 검증 생성")
+            .setView(box)
+            .setPositiveButton("생성") { _, _ ->
+                val name = etName.text.toString().trim()
+                if (name.isEmpty()) {
+                    Toast.makeText(this, "상대방 이름을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                setLoading(true)
+                lifecycleScope.launch {
+                    val res = api.generateVerification(name, etPhone.text.toString().trim(), etCtx.text.toString().trim())
+                    setLoading(false)
+                    Toast.makeText(this@RelationshipCopilotActivity, res.message.ifBlank { res.error ?: "완료" }, Toast.LENGTH_LONG).show()
+                    if (res.success) loadData()
+                }
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    private fun openProfileDetailDialog(contactKey: String, fallbackName: String) {
+        setLoading(true)
+        lifecycleScope.launch {
+            val detail = api.fetchDetail(contactKey)
+            setLoading(false)
+            val profile = detail.profile ?: allProfiles.find { it.contactKey == contactKey }
+            if (profile == null) {
+                Toast.makeText(this@RelationshipCopilotActivity, detail.error ?: "상세 정보를 불러올 수 없습니다.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            showNativeDetailModal(profile, detail.verifications)
+        }
+    }
+
+    private fun showNativeDetailModal(initialProfile: RelProfile, initialVerifications: List<RelVerification>) {
+        var currentProfile = initialProfile
+        var currentVerifications = initialVerifications
+        val dialog = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F8FAFC"))
+        }
+
+        // 상단 헤더
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            elevation = dp(2).toFloat()
+        }
+        header.addView(TextView(this).apply {
+            text = "← 목록"
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#334155"))
+            setPadding(dp(6), dp(6), dp(10), dp(6))
+            setOnClickListener { dialog.dismiss() }
+        })
+        header.addView(TextView(this).apply {
+            text = currentProfile.contactName
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(this).apply {
+            text = "🙈 본인/제외"
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#BE123C"))
+            background = roundBg("#FFF1F2", "#FECDD3", 10)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener {
+                AlertDialog.Builder(this@RelationshipCopilotActivity)
+                    .setTitle("프로필 제외")
+                    .setMessage("'${currentProfile.contactName}' 프로필을 목록에서 영구 제외하시겠습니까?")
+                    .setPositiveButton("제외") { _, _ ->
+                        lifecycleScope.launch {
+                            val r = api.excludeProfiles(listOf(currentProfile.contactKey))
+                            Toast.makeText(this@RelationshipCopilotActivity, r.message.ifBlank { r.error ?: "" }, Toast.LENGTH_SHORT).show()
+                            if (r.success) {
+                                dialog.dismiss()
+                                loadData()
+                            }
+                        }
+                    }
+                    .setNegativeButton("취소", null)
+                    .show()
+            }
+        })
+        root.addView(header)
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(28))
+        }
+
+        // 1. 점수 & 바로가기 (전화/문자) 카드
+        val infoCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg("#FFFFFF", "#E2E8F0", 16)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        infoCard.addView(TextView(this).apply {
+            text = "${currentProfile.riskGrade}  |  신뢰 ${currentProfile.trustScore}  ·  위험 ${currentProfile.riskScore}  ·  친밀 ${currentProfile.closeness}"
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+        })
+        if (currentProfile.evidenceSummary.isNotBlank()) {
+            infoCard.addView(TextView(this).apply {
+                text = currentProfile.evidenceSummary
+                textSize = 12f
+                setTextColor(Color.parseColor("#475569"))
+                background = roundBg("#F8FAFC", null, 10)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
+            })
+        }
+
+        if (currentProfile.contactPhone.isNotBlank()) {
+            val commRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(10), 0, 0)
+            }
+            commRow.addView(TextView(this).apply {
+                text = "📞 전화 걸기 (${currentProfile.contactPhone})"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#065F46"))
+                gravity = Gravity.CENTER
+                background = roundBg("#ECFDF5", "#A7F3D0", 10)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${currentProfile.contactPhone}")))
+                }
+            })
+            commRow.addView(TextView(this).apply {
+                text = "💬 문자 보내기"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#3730A3"))
+                gravity = Gravity.CENTER
+                background = roundBg("#EEF2FF", "#C7D2FE", 10)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${currentProfile.contactPhone}")))
+                }
+            })
+            infoCard.addView(commRow)
+        }
+
+        // 2. 12종 관계 태그 원터치 잠금 영역
+        infoCard.addView(TextView(this).apply {
+            text = "🏷️ 관계 태그 잠금 (클릭 시 영구 고정)"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#334155"))
+            setPadding(0, dp(12), 0, dp(6))
+        })
+        val tagsWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun renderTags() {
+            tagsWrap.removeAllViews()
+            ALL_TAGS.chunked(4).forEach { rowTags ->
+                val r = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(6) }
+                }
+                rowTags.forEach { tag ->
+                    val locked = tag in currentProfile.lockedLabels
+                    r.addView(TextView(this).apply {
+                        text = if (locked) "🔒 $tag" else tag
+                        textSize = 11f
+                        setTypeface(null, if (locked) Typeface.BOLD else Typeface.NORMAL)
+                        setTextColor(if (locked) Color.WHITE else Color.parseColor("#475569"))
+                        gravity = Gravity.CENTER
+                        background = if (locked) roundBg("#4F46E5", null, 20) else roundBg("#F8FAFC", "#CBD5E1", 20)
+                        setPadding(dp(6), dp(6), dp(6), dp(6))
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) }
+                        setOnClickListener {
+                            val next = if (locked) currentProfile.lockedLabels - tag else currentProfile.lockedLabels + tag
+                            lifecycleScope.launch {
+                                val res = api.lockLabels(currentProfile, next)
+                                if (res.success) {
+                                    currentProfile = res.profile ?: currentProfile.copy(lockedLabels = next)
+                                    renderTags()
+                                    loadData()
+                                    Toast.makeText(this@RelationshipCopilotActivity, "🏷️ '$tag' 업데이트 완료", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(this@RelationshipCopilotActivity, res.error ?: "태그 저장 실패", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    })
+                }
+                tagsWrap.addView(r)
+            }
+        }
+        renderTags()
+        infoCard.addView(tagsWrap)
+        body.addView(infoCard)
+
+        // 3. 🌐 공개 평판 스캔 카드
+        val repCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg("#FFFFFF", "#E2E8F0", 16)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        repCard.addView(TextView(this).apply {
+            text = "🌐 언론 · 공공 · SNS 공개 평판 스캔"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#4338CA"))
+        })
+        val repInputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val etAffil = EditText(this).apply {
+            hint = "소속/회사명 입력 (동명이인 차단)"
+            textSize = 12f
+            isSingleLine = true
+            background = roundBg("#F8FAFC", "#CBD5E1", 10)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+        }
+        val repResultBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val btnScan = TextView(this).apply {
+            text = "🔍 스캔"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = roundBg("#4F46E5", null, 10)
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            setOnClickListener {
+                repResultBox.removeAllViews()
+                repResultBox.addView(TextView(this@RelationshipCopilotActivity).apply {
+                    text = "🔍 공개 평판 스캔 중..."
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#64748B"))
+                })
+                lifecycleScope.launch {
+                    val r = api.scanPublicReputation(currentProfile, etAffil.text.toString().trim())
+                    repResultBox.removeAllViews()
+                    if (!r.success) {
+                        repResultBox.addView(TextView(this@RelationshipCopilotActivity).apply {
+                            text = r.error ?: "스캔 실패"
+                            textSize = 12f
+                            setTextColor(Color.parseColor("#E11D48"))
+                        })
+                        return@launch
+                    }
+                    if (r.repItems.isEmpty()) {
+                        repResultBox.addView(TextView(this@RelationshipCopilotActivity).apply {
+                            text = "발견된 공개 특이 이력이 없습니다."
+                            textSize = 12f
+                            setTextColor(Color.parseColor("#64748B"))
+                        })
+                    } else {
+                        r.repItems.forEach { item ->
+                            val itemView = LinearLayout(this@RelationshipCopilotActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                background = roundBg("#F8FAFC", "#E2E8F0", 10)
+                                setPadding(dp(10), dp(8), dp(10), dp(8))
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = dp(6) }
+                            }
+                            itemView.addView(TextView(this@RelationshipCopilotActivity).apply {
+                                text = "[${item.category}] ${item.sourceName} (${item.publishedAt})"
+                                textSize = 11.5f
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(Color.parseColor("#B45309"))
+                            })
+                            itemView.addView(TextView(this@RelationshipCopilotActivity).apply {
+                                text = item.summary
+                                textSize = 12f
+                                setTextColor(Color.parseColor("#334155"))
+                                setPadding(0, dp(4), 0, dp(6))
+                            })
+                            val btnRow = LinearLayout(this@RelationshipCopilotActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                            btnRow.addView(TextView(this@RelationshipCopilotActivity).apply {
+                                text = "✅ 동일인 반영"
+                                textSize = 11f
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(Color.WHITE)
+                                background = roundBg("#059669", null, 8)
+                                setPadding(dp(10), dp(5), dp(10), dp(5))
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { marginEnd = dp(6) }
+                                setOnClickListener {
+                                    lifecycleScope.launch {
+                                        val cr = api.confirmPublicReputation(currentProfile, item)
+                                        Toast.makeText(this@RelationshipCopilotActivity, cr.message.ifBlank { cr.error ?: "" }, Toast.LENGTH_SHORT).show()
+                                        if (cr.success) loadData()
+                                    }
+                                }
+                            })
+                            if (item.sourceUrl.isNotBlank()) {
+                                btnRow.addView(TextView(this@RelationshipCopilotActivity).apply {
+                                    text = "원문 ↗"
+                                    textSize = 11f
+                                    setTypeface(null, Typeface.BOLD)
+                                    setTextColor(Color.parseColor("#4F46E5"))
+                                    setPadding(dp(8), dp(5), dp(8), dp(5))
+                                    setOnClickListener {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.sourceUrl)))
+                                    }
+                                })
+                            }
+                            itemView.addView(btnRow)
+                            repResultBox.addView(itemView)
+                        }
+                    }
+                }
+            }
+        }
+        repInputRow.addView(etAffil); repInputRow.addView(btnScan)
+        repCard.addView(repInputRow)
+        repCard.addView(repResultBox)
+        body.addView(repCard)
+
+        // 4. 🛡️ 의심 검증 체크리스트 카드 (있을 경우)
+        val verifyContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun renderVerificationBox() {
+            verifyContainer.removeAllViews()
+            val v = currentVerifications.firstOrNull() ?: return
+            val vCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = roundBg("#FFFFFF", "#FCD34D", 16)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+            }
+            val vHead = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            vHead.addView(TextView(this).apply {
+                text = "🛡️ 의심 검증 (위험 ${v.initialRisk})"
+                textSize = 13.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#92400E"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            vHead.addView(TextView(this).apply {
+                text = "✕ 검증 취소 · 삭제"
+                textSize = 11f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#BE123C"))
+                background = roundBg("#FFF1F2", "#FECDD3", 8)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                setOnClickListener {
+                    AlertDialog.Builder(this@RelationshipCopilotActivity)
+                        .setTitle("검증 체크리스트 취소")
+                        .setMessage("이 의심 검증 체크리스트를 취소하고 삭제하시겠습니까?")
+                        .setPositiveButton("삭제") { _, _ ->
+                            lifecycleScope.launch {
+                                val r = api.dismissVerification(v.uuid)
+                                Toast.makeText(this@RelationshipCopilotActivity, r.message.ifBlank { r.error ?: "" }, Toast.LENGTH_SHORT).show()
+                                if (r.success) {
+                                    currentVerifications = currentVerifications.filter { it.uuid != v.uuid }
+                                    renderVerificationBox()
+                                    loadData()
+                                }
+                            }
+                        }
+                        .setNegativeButton("취소", null)
+                        .show()
+                }
+            })
+            vCard.addView(vHead)
+
+            if (v.triggerReason.isNotBlank()) {
+                vCard.addView(TextView(this).apply {
+                    text = v.triggerReason
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#78350F"))
+                    background = roundBg("#FFFBEB", null, 10)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(8) }
+                })
+            }
+
+            if (v.factQuestions.isNotEmpty()) {
+                vCard.addView(TextView(this).apply {
+                    text = "① 팩트 체크 항목"
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#334155"))
+                    setPadding(0, dp(10), 0, dp(4))
+                })
+                v.factQuestions.forEach { q ->
+                    vCard.addView(TextView(this).apply {
+                        text = "• $q"
+                        textSize = 12f
+                        setTextColor(Color.parseColor("#1E293B"))
+                        setPadding(dp(4), dp(2), dp(4), dp(2))
+                    })
+                }
+            }
+
+            if (v.testScripts.isNotEmpty()) {
+                vCard.addView(TextView(this).apply {
+                    text = "② 실전 대화 테스트 멘트 (터치 시 복사)"
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#334155"))
+                    setPadding(0, dp(10), 0, dp(4))
+                })
+                v.testScripts.forEach { (target, script) ->
+                    vCard.addView(TextView(this).apply {
+                        text = "[$target]\n“$script”"
+                        textSize = 12f
+                        setTextColor(Color.parseColor("#1E293B"))
+                        background = roundBg("#F8FAFC", "#E2E8F0", 10)
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = dp(6) }
+                        setOnClickListener {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("test_script", script))
+                            Toast.makeText(this@RelationshipCopilotActivity, "📋 테스트 멘트가 복사되었습니다.", Toast.LENGTH_SHORT).show()
+                        }
+                    })
+                }
+            }
+
+            verifyContainer.addView(vCard)
+        }
+        renderVerificationBox()
+        body.addView(verifyContainer)
+
+        scroll.addView(body)
+        root.addView(scroll)
+        dialog.setContentView(root)
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        dialog.show()
+    }
+
+    /** 🗺️ 인터랙티브 전체 관계도(네트워크 맵)만 선택적으로 풀스크린 WebView 모달 오픈 */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openNetworkMapModal() {
+        val dialog = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            elevation = dp(2).toFloat()
+        }
+        bar.addView(TextView(this).apply {
+            text = "← 닫기"
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#334155"))
+            setPadding(dp(6), dp(6), dp(10), dp(6))
+            setOnClickListener { dialog.dismiss() }
+        })
+        bar.addView(TextView(this).apply {
+            text = "🗺️ 전체 인맥 관계도"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        root.addView(bar)
+
+        val wv = WebView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
-                loadWithOverviewMode = true
                 useWideViewPort = true
+                loadWithOverviewMode = true
                 setSupportZoom(true)
                 builtInZoomControls = true
                 displayZoomControls = false
                 allowFileAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+            }
         }
-
-        // 쿠키 세션 활성화 및 파투 휴대폰 인증 쿠키 사전 주입
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setAcceptThirdPartyCookies(wv, true)
         if (ftsPhone.length >= 10) {
-            cookieManager.setCookie(
-                "https://file2sheet.cloud",
-                "fts_user_phone=$ftsPhone; Path=/; Max-Age=2592000; SameSite=Lax"
-            )
-            cookieManager.flush()
+            cm.setCookie("https://file2sheet.cloud", "fts_user_phone=$ftsPhone; Path=/; Max-Age=2592000; SameSite=Lax")
+            cm.flush()
         }
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                progressBar.progress = newProgress
-            }
+        val mapUrl = if (isFtsMode) {
+            "https://file2sheet.cloud/relationship-copilot?ownerPhone=${Uri.encode(ftsPhone)}"
+        } else {
+            "https://sheetbot.cloud/relationship-copilot"
         }
+        wv.loadUrl(mapUrl)
+        root.addView(wv)
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val uri = request?.url ?: return false
-                val host = (uri.host ?: "").lowercase()
-                val isInternalHost =
-                    host.endsWith("file2sheet.cloud") ||
-                        host.endsWith("sheetbot.cloud") ||
-                        host.endsWith("google.com") ||
-                        host.endsWith("googleusercontent.com")
-                if (isInternalHost) {
-                    return false
-                }
-                // 공개 평판 기사 원문 등 외부 링크는 외부 브라우저로 열기
-                return try {
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    true
-                } catch (_: Exception) {
-                    false
-                }
-            }
+        dialog.setOnDismissListener {
+            try {
+                wv.stopLoading()
+                wv.destroy()
+            } catch (_: Throwable) {}
         }
-
-        root.addView(webView)
-        setContentView(root)
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    finish()
-                }
-            }
-        })
-
-        webView.loadUrl(initialUrl)
-    }
-
-    override fun onDestroy() {
-        try {
-            if (::webView.isInitialized) {
-                webView.stopLoading()
-                webView.destroy()
-            }
-        } catch (_: Throwable) {
-        }
-        super.onDestroy()
+        dialog.setContentView(root)
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        dialog.show()
     }
 }
