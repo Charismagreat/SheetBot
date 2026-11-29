@@ -139,14 +139,27 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
         }
     }
 
+    private fun optCleanString(obj: JSONObject, key: String, fallback: String = ""): String {
+        if (!obj.has(key) || obj.isNull(key)) return fallback
+        val v = obj.optString(key, "").trim()
+        return if (v.isEmpty() || v.equals("null", ignoreCase = true) || v.equals("undefined", ignoreCase = true)) {
+            fallback
+        } else {
+            v
+        }
+    }
+
     private fun parseProfile(obj: JSONObject): RelProfile {
         val locked = parseStringList(obj.opt("locked_labels_json"))
         val auto = parseStringList(obj.opt("multi_labels_json")).filter { it !in locked }
+        val rawPhone = optCleanString(obj, "contact_phone").ifBlank { optCleanString(obj, "phone_number") }
+        val digits = rawPhone.replace(Regex("[^0-9]"), "")
+        val validPhone = if (digits.length >= 8) rawPhone else ""
         return RelProfile(
-            id = obj.optString("id", ""),
-            contactKey = obj.optString("contact_key", ""),
-            contactName = obj.optString("contact_name", "이름 없음"),
-            contactPhone = obj.optString("contact_phone", obj.optString("phone_number", "")),
+            id = optCleanString(obj, "id"),
+            contactKey = optCleanString(obj, "contact_key"),
+            contactName = optCleanString(obj, "contact_name", "이름 없음"),
+            contactPhone = validPhone,
             lockedLabels = locked,
             autoLabels = auto,
             closeness = obj.optInt("closeness", 0),
@@ -154,9 +167,9 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
             interest = obj.optInt("interest", 0),
             trustScore = obj.optInt("final_trust_score", 50),
             riskScore = obj.optInt("final_risk_score", 15),
-            riskGrade = obj.optString("risk_grade", "안전"),
+            riskGrade = optCleanString(obj, "risk_grade", "안전"),
             signalCount = obj.optInt("signal_count", 0),
-            evidenceSummary = obj.optString("evidence_summary", "")
+            evidenceSummary = optCleanString(obj, "evidence_summary")
         )
     }
 

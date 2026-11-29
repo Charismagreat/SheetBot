@@ -905,7 +905,8 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             })
         }
 
-        if (currentProfile.contactPhone.isNotBlank()) {
+        val cleanDialPhone = currentProfile.contactPhone.replace(Regex("[^0-9]"), "")
+        if (cleanDialPhone.length >= 8) {
             val commRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, dp(10), 0, 0)
@@ -920,7 +921,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
                 setOnClickListener {
-                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${currentProfile.contactPhone}")))
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanDialPhone")))
                 }
             })
             commRow.addView(TextView(this).apply {
@@ -933,7 +934,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
-                    startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${currentProfile.contactPhone}")))
+                    startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleanDialPhone")))
                 }
             })
             infoCard.addView(commRow)
@@ -1014,6 +1015,8 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         }
         val etAffil = EditText(this).apply {
             hint = "소속/회사명 입력 (동명이인 차단)"
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#0F172A"))
             textSize = 12f
             isSingleLine = true
             background = roundBg("#F8FAFC", "#CBD5E1", 10)
