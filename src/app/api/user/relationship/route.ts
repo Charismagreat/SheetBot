@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { queryTable, updateRows } from "@/lib/egdesk-helpers";
 import { getKoreanTimeString } from "@/lib/date-utils";
 import { checkVipAccess } from "@/lib/token-wallet";
+import { backfillSheetBotRelationships } from "@/lib/relationship/backfill";
 import {
   checkApiRateLimit,
   clampInputText,
@@ -314,6 +315,12 @@ export async function POST(req: NextRequest) {
     if (action === "sync_sheet") {
       const sheetRes = await syncRelationshipLedgerToSheet(userEmail);
       return NextResponse.json(sheetRes);
+    }
+
+    if (action === "backfill_historical") {
+      const maxContacts = Math.min(100, Math.max(10, Number(body.maxContacts) || 50));
+      const summary = await backfillSheetBotRelationships(userEmail, maxContacts);
+      return NextResponse.json({ success: true, summary });
     }
 
     if (action === "ingest_contacts_metadata") {

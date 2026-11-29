@@ -1,0 +1,213 @@
+/**
+ * 🔄 시트봇(SheetBot) 기존 DB 이력(할 일 허브 · 발송/수신 로그) 원클릭 소급 분석(Backfill) 엔진
+ *
+ * - VIP 승인 이전에 이미 누적되어 있던 sheetbot_tasks 및 sheetbot_user_dispatch_logs를 스캔해
+ *   상대방별 관계 프로필·신뢰도·위험도를 일괄 생성합니다.
+ */
+
+import { queryTable } from "@/lib/egdesk-helpers";
+import {
+  extractPhoneFromContactText,
+  ingestContactSignal,
+  SignalSourceType,
+} from "@/lib/relationship-intelligence";
+
+const IGNORE_NAMES = new Set([
+  "",
+  "나",
+  "me",
+  "회원님",
+  "카카오톡",
+  "시스템",
+  "system",
+  "알림",
+  "미지정",
+  "미확인",
+  "unknown",
+]);
+
+const RED_FLAG_KEYWORDS = [
+  "선입금",
+  "개인계좌",
+  "급전",
+  "독촉",
+  "미수",
+  "연체",
+  "소송",
+  "내용증명",
+  "사기",
+  "분쟁",
+  "클레임",
+];
+
+function mapSourceType(raw?: string): SignalSourceType {
+  const s = String(raw || "").toUpperCase();
+  if (s.includes("KAKAO")) return "KAKAO";
+  if (s.includes("CALL") || s.includes("VOICE") || s.includes("MISSED")) return "CALL_RECORDING";
+  if (s.includes("EMAIL") || s.includes("MAIL")) return "EMAIL";
+  if (s.includes("SMS") || s.includes("MMS")) return "SMS";
+  if (s.includes("CARD")) return "BUSINESS_CARD";
+  return "MANUAL";
+}
+
+export interface SheetBotBackfillSummary {
+  scannedTasks: number;
+  scannedLogs: number;
+  processedContacts: number;
+  skippedContacts: number;
+  sampleContacts: string[];
+}
+
+export async function backfillSheetBotRelationships(
+  userEmail: string,
+  maxContacts = 50
+): Promise<SheetBotBackfillSummary> {
+  const cleanEmail = String(userEmail || "").trim().toLowerCase();
+  if (!cleanEmail) {
+    return { scannedTasks: 0, scannedLogs: 0, processedContacts: 0, skippedContacts: 0, sampleContacts: [] };
+  }
+
+  const [tasksRes, logsRes] = await Promise.all([
+    queryTable("sheetbot_tasks", {
+      filters: { user_email: cleanEmail },
+      limit: 300,
+      orderBy: "id",
+      orderDirection: "DESC",
+    }).catch(() => ({ rows: [] })),
+    queryTable("sheetbot_user_dispatch_logs", {
+      filters: { user_email: cleanEmail },
+      limit: 300,
+      orderBy: "id",
+      orderDirection: "DESC",
+    }).catch(() => ({ rows: [] })),
+  ]);
+
+  const tasks = (tasksRes?.rows || []).filter((r: any) => !r.deleted_at);
+  const logs = (logsRes?.rows || []).filter((r: any) => !r.deleted_at);
+
+  interface Agg {
+    contactName: string;
+    phoneNumber: string | null;
+    sourceType: SignalSourceType;
+    snippets: string[];
+    redFlags: Set<string>;
+    count: number;
+    latestOccurredAt?: string;
+  }
+
+  const map = new Map<string, Agg>();
+
+  const pushEntry = (params: {
+    name: string;
+    phone?: string | null;
+    sourceType: SignalSourceType;
+    snippet: string;
+    occurredAt?: string;
+  }) => {
+    const cleanName = String(params.name || "").trim();
+    const extractedPhone =
+      extractPhoneFromContactText(params.phone || "") ||
+      extractPhoneFromContactText(cleanName) ||
+      extractPhoneFromContactText(params.snippet);
+
+    const effectiveName = cleanName || extractedPhone || "";
+    if (!effectiveName || IGNORE_NAMES.has(effectiveName.toLowerCase())) return;
+    // 마스킹만 남은 이름(예: "***")은 제외
+    if (/^[\s*•\-()\[\]]+$/.test(effectiveName)) return;
+
+    const key = (extractedPhone || effectiveName).toLowerCase().replace(/\s+/g, "");
+    const flags = RED_FLAG_KEYWORDS.filter((kw) => params.snippet.includes(kw));
+    const existing = map.get(key);
+    if (existing) {
+      existing.count++;
+      if (!existing.phoneNumber && extractedPhone) existing.phoneNumber = extractedPhone;
+      if (params.snippet && existing.snippets.length < 4) existing.snippets.push(params.snippet.slice(0, 140));
+      for (const f of flags) existing.redFlags.add(f);
+      if (params.occurredAt) existing.latestOccurredAt = params.occurredAt;
+    } else {
+      map.set(key, {
+        contactName: effectiveName.slice(0, 80),
+        phoneNumber: extractedPhone,
+        sourceType: params.sourceType,
+        snippets: params.snippet ? [params.snippet.slice(0, 140)] : [],
+        redFlags: new Set(flags),
+        count: 1,
+        latestOccurredAt: params.occurredAt,
+      });
+    }
+  };
+
+  for (const t of tasks) {
+    const name = String(t.contact_name || t.sender_name || t.chat_room_name || "").trim();
+    const phone = String(t.contact_phone || t.phone_number || "").trim();
+    const snippet = [t.title, t.description, t.summary].filter(Boolean).join(" - ");
+    pushEntry({
+      name,
+      phone,
+      sourceType: mapSourceType(t.source_type),
+      snippet,
+      occurredAt: String(t.created_at || ""),
+    });
+  }
+
+  for (const l of logs) {
+    const rawRecip = String(l.recipient || "").trim();
+    // "[1:1 채팅] 홍길동 (홍*동)" 형태에서 채팅방명 우선 추출
+    const roomMatch = rawRecip.match(/^\[[^\]]+\]\s*([^(]+)/);
+    const name = (roomMatch?.[1] || rawRecip).trim();
+    const snippet = [l.rule_name, l.content].filter(Boolean).join(" - ");
+    pushEntry({
+      name,
+      phone: extractPhoneFromContactText(rawRecip),
+      sourceType: mapSourceType(l.rule_id),
+      snippet,
+      occurredAt: String(l.created_at || ""),
+    });
+  }
+
+  const sorted = Array.from(map.values()).sort((a, b) => b.count - a.count);
+  const targets = sorted.slice(0, maxContacts);
+  const skippedContacts = Math.max(0, sorted.length - targets.length);
+
+  let processedContacts = 0;
+  const sampleContacts: string[] = [];
+
+  for (const c of targets) {
+    const closeness = Math.min(92, 35 + Math.round(Math.log2(c.count + 1) * 14));
+    const hasRed = c.redFlags.size > 0;
+    const riskUrgency = hasRed ? Math.min(85, 40 + c.redFlags.size * 15) : 18;
+    const fraudRisk = hasRed ? Math.min(75, 25 + c.redFlags.size * 15) : 12;
+
+    try {
+      await ingestContactSignal({
+        userEmail: cleanEmail,
+        contactName: c.contactName,
+        phoneNumber: c.phoneNumber || undefined,
+        sourceType: c.sourceType,
+        sourceRef: "backfill:history",
+        closeness,
+        favorability: hasRed ? -15 : Math.min(45, 10 + c.count * 3),
+        interest: Math.min(85, 40 + c.count * 4),
+        riskUrgency,
+        fraudRisk,
+        authenticityConsistency: hasRed ? 55 : 76,
+        detectedRedFlags: hasRed ? Array.from(c.redFlags) : undefined,
+        evidenceText: `[기존 이력 소급분석 · 누적 ${c.count}건] ${c.snippets.join(" | ")}`.slice(0, 600),
+        confidence: 0.78,
+        occurredAt: c.latestOccurredAt,
+      });
+      processedContacts++;
+      if (sampleContacts.length < 8) sampleContacts.push(c.contactName);
+    } catch (e: any) {
+      console.warn("[SheetBotBackfill] 개별 프로필 적재 경고:", c.contactName, e?.message);
+    }
+  }
+
+  return {
+    scannedTasks: tasks.length,
+    scannedLogs: logs.length,
+    processedContacts,
+    skippedContacts,
+    sampleContacts,
+  };
+}

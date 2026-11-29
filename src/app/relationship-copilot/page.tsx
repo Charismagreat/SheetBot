@@ -17,6 +17,7 @@ import {
 import { VipLockScreen } from "@/components/relationship/VipLockScreen";
 import { PreOutboundCoachTab } from "@/components/relationship/PreOutboundCoachTab";
 import { SuiteTabsSection } from "@/components/relationship/SuiteTabsSection";
+import { RelationshipNetworkMap } from "@/components/relationship/RelationshipNetworkMap";
 
 export default function RelationshipCopilotPage() {
   const [profiles, setProfiles] = useState<ContactProfile[]>([]);
@@ -51,8 +52,8 @@ export default function RelationshipCopilotPage() {
   const [dismissedRepIds, setDismissedRepIds] = useState<string[]>([]);
   const [confirmedRepIds, setConfirmedRepIds] = useState<string[]>([]);
 
-  // 🚀 7대 고급 코파일럿 스위트 상태 (5초 코치 · 약속 성적표 · 냉각 레이더 · 연결망 · ROI 매트릭스 · 내 소통 미러링)
-  const [activeTab, setActiveTab] = useState<"profiles" | "coach" | "decay" | "network" | "roi" | "mirror">("profiles");
+  // 🚀 7대 고급 코파일럿 스위트 상태 (5초 코치 · 약속 성적표 · 냉각 레이더 · 연결망 · ROI 매트릭스 · 내 소통 미러링 · 전체 관계도)
+  const [activeTab, setActiveTab] = useState<"profiles" | "map" | "coach" | "decay" | "network" | "roi" | "mirror">("profiles");
   const [tacticalCoach, setTacticalCoach] = useState<any>(null);
   const [promiseLedger, setPromiseLedger] = useState<any>(null);
   const [suiteData, setSuiteData] = useState<any>(null);
@@ -410,6 +411,35 @@ export default function RelationshipCopilotPage() {
               + 새 상대방 의심 검증 생성
             </button>
             <button
+              onClick={async () => {
+                setBusyAction("backfill");
+                try {
+                  const res = await apiFetch("/api/user/relationship", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "backfill_historical", maxContacts: 60 }),
+                  });
+                  const data = await res.json();
+                  if (data.success && data.summary) {
+                    const s = data.summary;
+                    showToast(
+                      `🔄 기존 데이터 소급 분석 완료! (할 일 ${s.scannedTasks}건 · 로그 ${s.scannedLogs}건 → ${s.processedContacts}명 프로필 반영)`
+                    );
+                    await loadList();
+                  } else {
+                    showToast(data?.error || "소급 분석에 실패했습니다.");
+                  }
+                } finally {
+                  setBusyAction(null);
+                }
+              }}
+              disabled={busyAction === "backfill"}
+              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+              title="VIP 승인 이전에 이미 쌓여 있던 할 일 허브·카톡/문자/통화 로그를 스캔해 관계 프로필을 일괄 생성합니다."
+            >
+              {busyAction === "backfill" ? "소급 분석 중..." : "🔄 기존 데이터 소급 분석"}
+            </button>
+            <button
               onClick={handleSyncSheet}
               disabled={busyAction === "sync_sheet"}
               className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
@@ -518,6 +548,7 @@ export default function RelationshipCopilotPage() {
         <div className="mb-5 flex flex-wrap gap-2">
           {[
             { id: "profiles", label: "📋 프로필 · 5초 코치 · 자가체크" },
+            { id: "map", label: `🗺️ 전체 관계도 (${profiles.length}명)` },
             { id: "coach", label: "✍️ 발신 전 AI 코칭 (전화·문자·메일)" },
             { id: "decay", label: `⏳ 관계 냉각 레이더 (${suiteData?.decayRadar?.coolingCount ?? 0})` },
             { id: "network", label: `🕸️ 연결망 · 연쇄 리스크 (${suiteData?.networkContagion?.contagionAlerts?.length ?? 0})` },
@@ -532,7 +563,7 @@ export default function RelationshipCopilotPage() {
                   setCoachContactName(selectedProfile.contact_name);
                   setCoachContactKey(selectedProfile.contact_key);
                 }
-                if (tab.id !== "profiles" && tab.id !== "coach" && !suiteData) void loadSuiteData();
+                if (tab.id !== "profiles" && tab.id !== "map" && tab.id !== "coach" && !suiteData) void loadSuiteData();
               }}
               className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                 activeTab === tab.id
@@ -544,6 +575,18 @@ export default function RelationshipCopilotPage() {
             </button>
           ))}
         </div>
+
+        {/* [탭 1-A] 🗺️ 인터랙티브 전체 관계도 (네트워크 그래프 맵) */}
+        {activeTab === "map" && (
+          <RelationshipNetworkMap
+            profiles={profiles}
+            selectedKey={selectedKey}
+            onSelectProfile={(cKey) => {
+              setActiveTab("profiles");
+              void loadContactDetail(cKey);
+            }}
+          />
+        )}
 
         {/* [탭 1-B] ✍️ 발신 전 AI 코칭 (전화 걸기 전 · 문자 발송 전 · 이메일 작성 시) */}
         {activeTab === "coach" && (
