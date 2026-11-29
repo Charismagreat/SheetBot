@@ -5,7 +5,8 @@
  *   상대방별 관계 프로필·신뢰도·위험도를 일괄 생성합니다.
  */
 
-import { queryTable } from "@/lib/egdesk-helpers";
+import { queryTable, updateRows } from "@/lib/egdesk-helpers";
+import { getKoreanTimeString } from "@/lib/date-utils";
 import {
   extractPhoneFromContactText,
   ingestContactSignal,
@@ -50,11 +51,51 @@ function mapSourceType(raw?: string): SignalSourceType {
   return "MANUAL";
 }
 
+export async function resolveSheetBotSelfTokens(userEmail: string): Promise<Set<string>> {
+  const cleanEmail = String(userEmail || "").trim().toLowerCase();
+  const tokens = new Set<string>();
+  if (cleanEmail) {
+    tokens.add(cleanEmail);
+    const localPart = cleanEmail.split("@")[0];
+    if (localPart) tokens.add(localPart);
+  }
+  try {
+    const res = await queryTable("sheetbot_users", {
+      filters: { email: cleanEmail },
+      limit: 1,
+    });
+    const u = (res?.rows || []).find((r: any) => !r.deleted_at) || res?.rows?.[0];
+    const name = String(u?.name || u?.nickname || "").trim().toLowerCase().replace(/\s+/g, "");
+    if (name) tokens.add(name);
+    const phone = String(u?.phone || u?.phone_number || "").replace(/\D/g, "");
+    if (phone.length >= 10) tokens.add(phone);
+  } catch {
+    // 무시
+  }
+  return tokens;
+}
+
+export function isSheetBotSelfContact(
+  tokens: Set<string>,
+  name?: string | null,
+  phone?: string | null,
+  contactKey?: string | null
+): boolean {
+  const n = String(name || "").trim().toLowerCase().replace(/\s+/g, "");
+  const p = String(phone || "").replace(/\D/g, "");
+  const k = String(contactKey || "").trim().toLowerCase().replace(/\s+/g, "");
+  if (n && tokens.has(n)) return true;
+  if (p && tokens.has(p)) return true;
+  if (k && tokens.has(k)) return true;
+  return false;
+}
+
 export interface SheetBotBackfillSummary {
   scannedTasks: number;
   scannedLogs: number;
   processedContacts: number;
   skippedContacts: number;
+  removedSelfProfiles: number;
   sampleContacts: string[];
 }
 
@@ -64,7 +105,37 @@ export async function backfillSheetBotRelationships(
 ): Promise<SheetBotBackfillSummary> {
   const cleanEmail = String(userEmail || "").trim().toLowerCase();
   if (!cleanEmail) {
-    return { scannedTasks: 0, scannedLogs: 0, processedContacts: 0, skippedContacts: 0, sampleContacts: [] };
+    return {
+      scannedTasks: 0,
+      scannedLogs: 0,
+      processedContacts: 0,
+      skippedContacts: 0,
+      removedSelfProfiles: 0,
+      sampleContacts: [],
+    };
+  }
+
+  const selfTokens = await resolveSheetBotSelfTokens(cleanEmail);
+  let removedSelfProfiles = 0;
+  try {
+    const existing = await queryTable("sheetbot_contact_profiles", {
+      filters: { user_email: cleanEmail },
+      limit: 200,
+    });
+    const selfRows = (existing?.rows || []).filter(
+      (r: any) => !r.deleted_at && isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key)
+    );
+    if (selfRows.length > 0) {
+      const nowStr = getKoreanTimeString();
+      await updateRows(
+        "sheetbot_contact_profiles",
+        { deleted_at: nowStr, deleted_by: `self_filter:${cleanEmail}`, updated_at: nowStr },
+        { ids: selfRows.map((r: any) => Number(r.id)).filter(Boolean) }
+      );
+      removedSelfProfiles = selfRows.length;
+    }
+  } catch {
+    // 무시
   }
 
   const [tasksRes, logsRes] = await Promise.all([
@@ -112,6 +183,7 @@ export async function backfillSheetBotRelationships(
 
     const effectiveName = cleanName || extractedPhone || "";
     if (!effectiveName || IGNORE_NAMES.has(effectiveName.toLowerCase())) return;
+    if (isSheetBotSelfContact(selfTokens, effectiveName, extractedPhone, effectiveName)) return;
     // 마스킹만 남은 이름(예: "***")은 제외
     if (/^[\s*•\-()\[\]]+$/.test(effectiveName)) return;
 
@@ -208,6 +280,7 @@ export async function backfillSheetBotRelationships(
     scannedLogs: logs.length,
     processedContacts,
     skippedContacts,
+    removedSelfProfiles,
     sampleContacts,
   };
 }

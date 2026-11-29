@@ -4,7 +4,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { queryTable, updateRows } from "@/lib/egdesk-helpers";
 import { getKoreanTimeString } from "@/lib/date-utils";
 import { checkVipAccess } from "@/lib/token-wallet";
-import { backfillSheetBotRelationships } from "@/lib/relationship/backfill";
+import {
+  backfillSheetBotRelationships,
+  isSheetBotSelfContact,
+  resolveSheetBotSelfTokens,
+} from "@/lib/relationship/backfill";
 import {
   checkApiRateLimit,
   clampInputText,
@@ -143,7 +147,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const [profilesRes, pendingVerificationsRes] = await Promise.all([
+    const [profilesRes, pendingVerificationsRes, selfTokens] = await Promise.all([
       queryTable("sheetbot_contact_profiles", {
         filters: { user_email: userEmail },
         orderBy: "id",
@@ -156,11 +160,14 @@ export async function GET(req: NextRequest) {
         orderDirection: "DESC",
         limit: 30,
       }).catch(() => ({ rows: [] })),
+      resolveSheetBotSelfTokens(userEmail),
     ]);
 
     return NextResponse.json({
       success: true,
-      profiles: (profilesRes.rows || []).filter((r: any) => !r.deleted_at),
+      profiles: (profilesRes.rows || []).filter(
+        (r: any) => !r.deleted_at && !isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key)
+      ),
       pendingVerifications: (pendingVerificationsRes.rows || []).filter(
         (r: any) => !r.deleted_at
       ),
@@ -321,6 +328,30 @@ export async function POST(req: NextRequest) {
       const maxContacts = Math.min(100, Math.max(10, Number(body.maxContacts) || 50));
       const summary = await backfillSheetBotRelationships(userEmail, maxContacts);
       return NextResponse.json({ success: true, summary });
+    }
+
+    if (action === "exclude_profile") {
+      const contactKey = normalizeContactKey(body.contactKey || body.contactName || "");
+      if (!contactKey || contactKey === "unknown") {
+        return NextResponse.json({ success: false, error: "제외할 프로필 키가 필요합니다." }, { status: 400 });
+      }
+      const existing = await queryTable("sheetbot_contact_profiles", {
+        filters: { user_email: userEmail, contact_key: contactKey },
+        limit: 10,
+      });
+      const ids = (existing.rows || [])
+        .filter((r: any) => !r.deleted_at)
+        .map((r: any) => Number(r.id))
+        .filter(Boolean);
+      if (ids.length > 0) {
+        const nowStr = getKoreanTimeString();
+        await updateRows(
+          "sheetbot_contact_profiles",
+          { deleted_at: nowStr, deleted_by: userEmail, updated_at: nowStr },
+          { ids }
+        );
+      }
+      return NextResponse.json({ success: true, excludedCount: ids.length });
     }
 
     if (action === "ingest_contacts_metadata") {
