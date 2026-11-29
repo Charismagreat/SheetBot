@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { apiFetch } from '@/lib/api';
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserEmail } from "@/lib/auth";
 import {
@@ -18,6 +19,7 @@ import {
   getKakaoMediaUserSettings,
   KakaoMediaUserSettings,
 } from "@/lib/kakao-media-analyzer";
+import { ingestKakaoRelationshipSignalIfVip } from "@/lib/relationship/kakao-signal-hook";
 
 /**
  * 이용자 맞춤형 원클릭 Windows 실행 배치 파일(.bat) 생성
@@ -193,7 +195,7 @@ function buildGuideHtml(
       const autoTaskFromAttachment = document.getElementById('toggleAutoTask').checked;
       statusEl.textContent = '저장 중...';
       try {
-        const res = await fetch('/api/user/messages/kakao/settings', {
+        const res = await apiFetch('/api/user/messages/kakao/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -440,7 +442,19 @@ export async function POST(req: NextRequest) {
           pcName: String(pcName || "내 PC"),
           req,
         });
-        if (res.synced) syncedCount++;
+        if (res.synced) {
+          syncedCount++;
+          // 👑 VIP 전용 관계 코파일럿 비동기 자동 적재 (PC 카톡 브리지 실시간 대화, Non-blocking)
+          void ingestKakaoRelationshipSignalIfVip({
+            userEmail: resolvedEmail || email,
+            roomName: String(m.roomName || m.room || ""),
+            senderName: String(m.senderName || m.sender || ""),
+            message: String(m.message || m.text || ""),
+            mine: Boolean(m.mine),
+            occurredAt: String(m.sentAtStr || ""),
+            sourceRef: `kakao_pc:${String(m.roomName || m.room || "")}`,
+          });
+        }
         if (res.deduplicated) deduplicatedCount++;
       }
 

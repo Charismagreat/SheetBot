@@ -14,6 +14,7 @@ import { resolveUserSpreadsheet } from "@/lib/sheet-binding-helper";
 import { getKoreanTimeString } from "@/lib/date-utils";
 import { extractAndCreateTasksFromMessage, resolveUserFtsPhoneNumber } from "@/lib/task-hub-helper";
 import { isDuplicateAndRegisterKakaoMessage } from "@/lib/kakao-message-dedupe";
+import { ingestKakaoRelationshipSignalIfVip } from "@/lib/relationship/kakao-signal-hook";
 
 // 15초 이내 동일 카카오톡 메시지 중복 기록 방어 캐시 (키: userEmail:roomName:senderName:message, 값: timestamp)
 const recentKakaoDedupeCache = new Map<string, number>();
@@ -225,6 +226,18 @@ export async function POST(req: NextRequest) {
       timestamp: nowStr,
       deepLink: spreadsheetUrl || undefined,
     }).catch((err) => console.warn("[KakaoSync] Task extraction warning:", err?.message));
+
+    // 2-2. 👑 VIP 전용 관계 코파일럿 비동기 자동 적재 (전화번호 없는 카톡 상대방 포함, Non-blocking)
+    void ingestKakaoRelationshipSignalIfVip({
+      userEmail: cleanEmail,
+      roomName,
+      senderName,
+      message,
+      isGroupChat: Boolean(isGroupChat),
+      mine: false,
+      occurredAt: nowStr,
+      sourceRef: `kakao_mobile:${roomName}`,
+    });
 
     // 3. 실시간 SSE 브로드캐스트
     try {
