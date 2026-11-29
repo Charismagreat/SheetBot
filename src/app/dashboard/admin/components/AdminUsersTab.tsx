@@ -193,7 +193,8 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
               <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-100">
                 <tr>
                   <th className="py-3 px-4">회원 정보</th>
-                  <th className="py-3 px-4">권한/등급</th>
+                  <th className="py-3 px-4">요금제 등급</th>
+                  <th className="py-3 px-4">VIP 권한</th>
                   <th className="py-3 px-4">토큰 잔액</th>
                   <th className="py-3 px-4">프로젝트</th>
                   <th className="py-3 px-4">총 결제액</th>
@@ -223,23 +224,36 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
-                            u.tier === "VIP"
-                              ? "bg-amber-400/20 text-amber-800 border border-amber-400"
-                              : u.tier === "PRO"
+                            u.tier === "PRO"
                               ? "bg-purple-100 text-purple-800 border border-purple-200"
                               : u.tier === "ENTERPRISE"
-                              ? "bg-amber-100 text-amber-900 border border-amber-300"
+                              ? "bg-indigo-100 text-indigo-900 border border-indigo-200"
                               : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {u.tier === "VIP" ? "PRO" : u.tier}
                         </span>
-                        {(u.isVip || u.tier === "VIP") && (
-                          <span
-                            title={u.vipNote || "CEO·경영진 VIP 전용 권한"}
-                            className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-800 border border-amber-400"
-                          >
-                            👑 VIP
+                      </td>
+
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {u.isVip || u.tier === "VIP" ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span
+                              title={u.vipNote || "CEO·경영진 VIP 전용 권한"}
+                              className="inline-flex w-fit items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300"
+                            >
+                              👑 VIP
+                            </span>
+                            {(u.vipExpiresAt || u.vipNote) && (
+                              <span className="text-[10px] text-amber-700/80 max-w-[140px] truncate">
+                                {u.vipExpiresAt ? `~${u.vipExpiresAt}` : "영구"}
+                                {u.vipNote ? ` · ${u.vipNote}` : ""}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-400">
+                            일반
                           </span>
                         )}
                       </td>
