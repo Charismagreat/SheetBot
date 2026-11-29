@@ -9,6 +9,7 @@ import {
   isSheetBotSelfContact,
   resolveSheetBotSelfTokens,
 } from "@/lib/relationship/backfill";
+import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
 import {
   checkApiRateLimit,
   clampInputText,
@@ -166,7 +167,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       profiles: (profilesRes.rows || []).filter(
-        (r: any) => !r.deleted_at && !isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key)
+        (r: any) =>
+          !r.deleted_at &&
+          !isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key) &&
+          !isAutomatedNoticeOrSpam(r.contact_name, r.evidence_summary)
       ),
       pendingVerifications: (pendingVerificationsRes.rows || []).filter(
         (r: any) => !r.deleted_at

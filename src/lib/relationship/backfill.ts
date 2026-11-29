@@ -14,6 +14,7 @@ import {
   normalizeContactKey,
   SignalSourceType,
 } from "@/lib/relationship-intelligence";
+import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
 
 const IGNORE_NAMES = new Set([
   "",
@@ -124,17 +125,22 @@ export async function backfillSheetBotRelationships(
       filters: { user_email: cleanEmail },
       limit: 200,
     });
-    const selfRows = (existing?.rows || []).filter(
-      (r: any) => !r.deleted_at && isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key)
+    const selfOrNoiseRows = (existing?.rows || []).filter(
+      (r: any) =>
+        !r.deleted_at &&
+        (isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key) ||
+          isAutomatedNoticeOrSpam(r.contact_name, r.evidence_summary))
     );
-    if (selfRows.length > 0) {
+    if (selfOrNoiseRows.length > 0) {
       const nowStr = getKoreanTimeString();
-      await updateRows(
-        "sheetbot_contact_profiles",
-        { deleted_at: nowStr, deleted_by: `self_filter:${cleanEmail}`, updated_at: nowStr },
-        { ids: selfRows.map((r: any) => Number(r.id)).filter(Boolean) }
-      );
-      removedSelfProfiles = selfRows.length;
+      for (const sr of selfOrNoiseRows) {
+        await updateRows(
+          "sheetbot_contact_profiles",
+          { deleted_at: nowStr, deleted_by: `auto_filter:${cleanEmail}`, updated_at: nowStr },
+          { filters: { user_email: cleanEmail, contact_key: String(sr.contact_key) } }
+        );
+      }
+      removedSelfProfiles = selfOrNoiseRows.length;
     }
   } catch {
     // 무시
@@ -186,6 +192,7 @@ export async function backfillSheetBotRelationships(
     const effectiveName = cleanName || extractedPhone || "";
     if (!effectiveName || IGNORE_NAMES.has(effectiveName.toLowerCase())) return;
     if (isSheetBotSelfContact(selfTokens, effectiveName, extractedPhone, effectiveName)) return;
+    if (isAutomatedNoticeOrSpam(effectiveName, params.snippet)) return;
     // 마스킹만 남은 이름(예: "***")은 제외
     if (/^[\s*•\-()\[\]]+$/.test(effectiveName)) return;
 

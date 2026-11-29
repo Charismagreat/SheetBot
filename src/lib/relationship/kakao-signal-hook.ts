@@ -14,6 +14,7 @@ import {
   ingestContactSignal,
   normalizeContactKey,
 } from "@/lib/relationship-intelligence";
+import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
 
 const RED_FLAG_KEYWORDS = [
   "선입금",
@@ -77,6 +78,8 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     if (!candidateName || IGNORE_SENDERS.has(candidateName.toLowerCase())) return;
     // 단톡방에서 본인이 보낸 메시지는 특정 상대방을 지목하기 어려우므로 스킵
     if (params.mine && params.isGroupChat) return;
+    // 기업 알림톡·공지·법정 고지·인증·광고는 자동 제외
+    if (isAutomatedNoticeOrSpam(candidateName, text)) return;
 
     const extractedPhone =
       extractPhoneFromContactText(text) ||
