@@ -335,23 +335,34 @@ export async function POST(req: NextRequest) {
       if (!contactKey || contactKey === "unknown") {
         return NextResponse.json({ success: false, error: "제외할 프로필 키가 필요합니다." }, { status: 400 });
       }
-      const existing = await queryTable("sheetbot_contact_profiles", {
-        filters: { user_email: userEmail, contact_key: contactKey },
-        limit: 10,
-      });
-      const ids = (existing.rows || [])
-        .filter((r: any) => !r.deleted_at)
-        .map((r: any) => Number(r.id))
-        .filter(Boolean);
-      if (ids.length > 0) {
-        const nowStr = getKoreanTimeString();
+      const nowStr = getKoreanTimeString();
+      await updateRows(
+        "sheetbot_contact_profiles",
+        { deleted_at: nowStr, deleted_by: userEmail, updated_at: nowStr },
+        { filters: { user_email: userEmail, contact_key: contactKey } }
+      );
+      return NextResponse.json({ success: true, excludedCount: 1 });
+    }
+
+    if (action === "exclude_profiles_batch") {
+      const rawKeys: string[] = Array.isArray(body.contactKeys) ? body.contactKeys : [];
+      const uniqueKeys = Array.from(
+        new Set(rawKeys.map((k) => normalizeContactKey(String(k || ""))).filter((k) => k && k !== "unknown"))
+      ).slice(0, 100);
+      if (uniqueKeys.length === 0) {
+        return NextResponse.json({ success: false, error: "제외할 프로필을 1명 이상 선택해 주세요." }, { status: 400 });
+      }
+      const nowStr = getKoreanTimeString();
+      let excludedCount = 0;
+      for (const cKey of uniqueKeys) {
         await updateRows(
           "sheetbot_contact_profiles",
           { deleted_at: nowStr, deleted_by: userEmail, updated_at: nowStr },
-          { ids }
+          { filters: { user_email: userEmail, contact_key: cKey } }
         );
+        excludedCount++;
       }
-      return NextResponse.json({ success: true, excludedCount: ids.length });
+      return NextResponse.json({ success: true, excludedCount });
     }
 
     if (action === "ingest_contacts_metadata") {
