@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 export interface NetworkMapProfile {
   id: number;
@@ -86,6 +86,8 @@ export function RelationshipNetworkMap({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ dragging: boolean; startX: number; startY: number; origX: number; origY: number }>({
     dragging: false,
     startX: 0,
@@ -125,6 +127,32 @@ export function RelationshipNetworkMap({
       })
       .slice(0, 42);
   }, [profiles, filterMode, activeTag, search]);
+
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 0.12 : -0.12;
+      setZoom((z) => Math.max(0.5, Math.min(2.6, Number((z + step).toFixed(2)))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [filtered.length, isFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const width = 1160;
   const height = 680;
@@ -205,7 +233,13 @@ export function RelationshipNetworkMap({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 text-slate-100">
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex flex-col bg-slate-950 p-5 text-slate-100"
+          : "rounded-2xl border border-slate-800 bg-slate-900/80 p-5 text-slate-100"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-extrabold text-white">🗺️ 전체 인맥 관계도 (인터랙티브 네트워크 맵)</h3>
@@ -262,12 +296,23 @@ export function RelationshipNetworkMap({
             </button>
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.min(2.6, Number((z + 0.15).toFixed(2))))}
               className="px-2 py-1 hover:bg-slate-800"
             >
               +
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((v) => !v)}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+              isFullscreen
+                ? "border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                : "border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+            }`}
+          >
+            {isFullscreen ? "✕ 닫기 (Esc)" : "⛶ 전체화면"}
+          </button>
         </div>
       </div>
 
@@ -297,10 +342,15 @@ export function RelationshipNetworkMap({
           표시할 프로필이 없습니다. 상단의 <strong>🔄 기존 데이터 소급 분석</strong> 버튼을 눌러 기존 대화·업무 이력으로 전체 관계도를 자동 생성해 보세요.
         </div>
       ) : (
-        <div className="relative mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+        <div
+          ref={canvasWrapRef}
+          className={`relative mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950 ${
+            isFullscreen ? "flex-1 min-h-0" : ""
+          }`}
+        >
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="h-[580px] w-full cursor-grab select-none active:cursor-grabbing"
+            className={`${isFullscreen ? "h-full" : "h-[580px]"} w-full cursor-grab select-none active:cursor-grabbing`}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
@@ -373,7 +423,10 @@ export function RelationshipNetworkMap({
                     data-node="true"
                     className="cursor-pointer transition-opacity duration-150"
                     opacity={isDimmed ? 0.24 : 1}
-                    onClick={() => onSelectProfile(n.profile.contact_key)}
+                    onClick={() => {
+                      setIsFullscreen(false);
+                      onSelectProfile(n.profile.contact_key);
+                    }}
                     onMouseEnter={() => setHoveredKey(n.profile.contact_key)}
                     onMouseLeave={() => setHoveredKey(null)}
                   >
@@ -426,7 +479,7 @@ export function RelationshipNetworkMap({
               </>
             ) : (
               <div className="flex w-full items-center justify-between text-[11px] text-slate-400">
-                <span>💡 빈 배경을 드래그해 이동하거나 우측 상단 + / − 버튼으로 확대·축소할 수 있습니다.</span>
+                <span>💡 마우스 휠로 확대·축소, 빈 배경 드래그로 이동, 우측 상단 <strong>⛶ 전체화면</strong>으로 넓게 볼 수 있습니다.</span>
                 <span>표시 중: <strong>{nodes.length}명</strong> / 전체 {profiles.length}명</span>
               </div>
             )}
