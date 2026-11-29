@@ -30,19 +30,19 @@ const IGNORE_NAMES = new Set([
   "unknown",
 ]);
 
-const RED_FLAG_KEYWORDS = [
-  "선입금",
-  "개인계좌",
-  "급전",
-  "독촉",
-  "미수",
-  "연체",
-  "소송",
-  "내용증명",
-  "사기",
-  "분쟁",
-  "클레임",
+const HIGH_PRECISION_RED_FLAG_PATTERNS: Array<{ label: string; re: RegExp }> = [
+  { label: "개인계좌 입금 요구", re: /개인\s*계좌로?\s*(입금|송금|이체|보내|부탁)/i },
+  { label: "선입금 압박", re: /선입금\s*(요구|압박|먼저|해야|부탁|안\s*되면)/i },
+  { label: "현금 거래 강요", re: /현금으로만|무조건\s*현금|세금계산서\s*없이/i },
+  { label: "급전 차용 요구", re: /급전\s*(빌려|좀|부탁|필요|구해)/i },
+  { label: "원금·고수익 보장", re: /원금\s*보장|고수익\s*보장|무조건\s*수익/i },
+  { label: "법적 분쟁·사기 경보", re: /내용증명\s*(발송|보냈|받았)|고소장|형사\s*고소|사기\s*(신고|당했|꾼|의심)|가압류|압류\s*진행/i },
 ];
+
+function detectHighPrecisionRedFlags(text: string): string[] {
+  if (!text) return [];
+  return HIGH_PRECISION_RED_FLAG_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.label);
+}
 
 function mapSourceType(raw?: string): SignalSourceType {
   const s = String(raw || "").toUpperCase();
@@ -213,7 +213,7 @@ export async function backfillSheetBotRelationships(
     if (/^[\s*•\-()\[\]]+$/.test(effectiveName)) return;
 
     const key = (extractedPhone || effectiveName).toLowerCase().replace(/\s+/g, "");
-    const flags = RED_FLAG_KEYWORDS.filter((kw) => params.snippet.includes(kw));
+    const flags = detectHighPrecisionRedFlags(params.snippet);
     const existing = map.get(key);
     if (existing) {
       existing.count++;

@@ -16,22 +16,19 @@ import {
 } from "@/lib/relationship-intelligence";
 import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
 
-const RED_FLAG_KEYWORDS = [
-  "선입금",
-  "개인계좌",
-  "현금만",
-  "급전",
-  "지금 당장",
-  "원금보장",
-  "독촉",
-  "미수",
-  "연체",
-  "소송",
-  "내용증명",
-  "사기",
-  "분쟁",
-  "클레임",
+const HIGH_PRECISION_RED_FLAG_PATTERNS: Array<{ label: string; re: RegExp }> = [
+  { label: "개인계좌 입금 요구", re: /개인\s*계좌로?\s*(입금|송금|이체|보내|부탁)/i },
+  { label: "선입금 압박", re: /선입금\s*(요구|압박|먼저|해야|부탁|안\s*되면)/i },
+  { label: "현금 거래 강요", re: /현금으로만|무조건\s*현금|세금계산서\s*없이/i },
+  { label: "급전 차용 요구", re: /급전\s*(빌려|좀|부탁|필요|구해)/i },
+  { label: "원금·고수익 보장", re: /원금\s*보장|고수익\s*보장|무조건\s*수익/i },
+  { label: "법적 분쟁·사기 경보", re: /내용증명\s*(발송|보냈|받았)|고소장|형사\s*고소|사기\s*(신고|당했|꾼|의심)|가압류|압류\s*진행/i },
 ];
+
+function detectHighPrecisionRedFlags(text: string): string[] {
+  if (!text) return [];
+  return HIGH_PRECISION_RED_FLAG_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.label);
+}
 
 const IGNORE_SENDERS = new Set([
   "",
@@ -92,7 +89,7 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     const directionPrefix = params.mine ? "(내 발신) " : "";
     const evidenceText = `${evidencePrefix}${directionPrefix}${text}`.slice(0, 600);
 
-    const matchedFlags = RED_FLAG_KEYWORDS.filter((kw) => text.includes(kw));
+    const matchedFlags = detectHighPrecisionRedFlags(text);
     const hasRedFlags = matchedFlags.length > 0;
 
     const ingestRes = await ingestContactSignal({
@@ -112,7 +109,7 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     const finalRisk = Number(ingestRes?.profile?.final_risk_score ?? 0);
     const lockedLabelsStr = String(ingestRes?.profile?.locked_labels_json || "");
     const isLockedFamily = lockedLabelsStr.includes('"가족"');
-    if (!isLockedFamily && (hasRedFlags || finalRisk >= 50)) {
+    if (!isLockedFamily && (hasRedFlags || finalRisk >= 60)) {
       const cKey = normalizeContactKey(extractedPhone || candidateName);
       const existingPending = await queryTable("sheetbot_contact_verifications", {
         filters: { user_email: cleanEmail, contact_key: cKey, status: "PENDING" },
