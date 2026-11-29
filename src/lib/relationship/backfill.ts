@@ -9,7 +9,9 @@ import { queryTable, updateRows } from "@/lib/egdesk-helpers";
 import { getKoreanTimeString } from "@/lib/date-utils";
 import {
   extractPhoneFromContactText,
+  generateCounterpartyVerificationKit,
   ingestContactSignal,
+  normalizeContactKey,
   SignalSourceType,
 } from "@/lib/relationship-intelligence";
 
@@ -242,6 +244,7 @@ export async function backfillSheetBotRelationships(
   const skippedContacts = Math.max(0, sorted.length - targets.length);
 
   let processedContacts = 0;
+  let autoVerificationsCreated = 0;
   const sampleContacts: string[] = [];
 
   for (const c of targets) {
@@ -270,6 +273,25 @@ export async function backfillSheetBotRelationships(
       });
       processedContacts++;
       if (sampleContacts.length < 8) sampleContacts.push(c.contactName);
+
+      if (hasRed && autoVerificationsCreated < 3) {
+        const cKey = normalizeContactKey(c.phoneNumber || c.contactName);
+        const existingPending = await queryTable("sheetbot_contact_verifications", {
+          filters: { user_email: cleanEmail, contact_key: cKey, status: "PENDING" },
+          limit: 1,
+        }).catch(() => ({ rows: [] }));
+        const hasPending = (existingPending?.rows || []).some((r: any) => !r.deleted_at);
+        if (!hasPending) {
+          await generateCounterpartyVerificationKit({
+            userEmail: cleanEmail,
+            contactName: c.contactName,
+            phoneNumber: c.phoneNumber || undefined,
+            recentContextText: `[감지된 위험 키워드: ${Array.from(c.redFlags).join(", ")}] [기존 이력 소급분석] ${c.snippets.join(" | ")}`.slice(0, 600),
+            persist: true,
+          }).catch(() => {});
+          autoVerificationsCreated++;
+        }
+      }
     } catch (e: any) {
       console.warn("[SheetBotBackfill] 개별 프로필 적재 경고:", c.contactName, e?.message);
     }

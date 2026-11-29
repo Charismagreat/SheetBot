@@ -6,11 +6,31 @@
  * - 대화 본문에 전화번호 패턴이 포함되면 extractPhoneFromContactText로 자동 매칭.
  */
 
+import { queryTable } from "@/lib/egdesk-helpers";
 import { checkVipAccess } from "@/lib/token-wallet";
 import {
   extractPhoneFromContactText,
+  generateCounterpartyVerificationKit,
   ingestContactSignal,
+  normalizeContactKey,
 } from "@/lib/relationship-intelligence";
+
+const RED_FLAG_KEYWORDS = [
+  "선입금",
+  "개인계좌",
+  "현금만",
+  "급전",
+  "지금 당장",
+  "원금보장",
+  "독촉",
+  "미수",
+  "연체",
+  "소송",
+  "내용증명",
+  "사기",
+  "분쟁",
+  "클레임",
+];
 
 const IGNORE_SENDERS = new Set([
   "",
@@ -69,16 +89,41 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     const directionPrefix = params.mine ? "(내 발신) " : "";
     const evidenceText = `${evidencePrefix}${directionPrefix}${text}`.slice(0, 600);
 
-    await ingestContactSignal({
+    const matchedFlags = RED_FLAG_KEYWORDS.filter((kw) => text.includes(kw));
+    const hasRedFlags = matchedFlags.length > 0;
+
+    const ingestRes = await ingestContactSignal({
       userEmail: cleanEmail,
       contactName: candidateName.slice(0, 80),
       phoneNumber: extractedPhone || undefined,
       sourceType: "KAKAO",
       sourceRef: params.sourceRef || (rawRoom ? `kakao:${rawRoom}` : "kakao"),
+      riskUrgency: hasRedFlags ? Math.min(88, 48 + matchedFlags.length * 14) : undefined,
+      fraudRisk: hasRedFlags ? Math.min(82, 35 + matchedFlags.length * 15) : undefined,
+      detectedRedFlags: hasRedFlags ? matchedFlags : undefined,
       evidenceText,
       confidence: 0.72,
       occurredAt: params.occurredAt,
     });
+
+    const finalRisk = Number(ingestRes?.profile?.final_risk_score ?? 0);
+    if (hasRedFlags || finalRisk >= 50) {
+      const cKey = normalizeContactKey(extractedPhone || candidateName);
+      const existingPending = await queryTable("sheetbot_contact_verifications", {
+        filters: { user_email: cleanEmail, contact_key: cKey, status: "PENDING" },
+        limit: 1,
+      }).catch(() => ({ rows: [] }));
+      const hasPending = (existingPending?.rows || []).some((r: any) => !r.deleted_at);
+      if (!hasPending) {
+        await generateCounterpartyVerificationKit({
+          userEmail: cleanEmail,
+          contactName: candidateName.slice(0, 80),
+          phoneNumber: extractedPhone || undefined,
+          recentContextText: `${matchedFlags.length > 0 ? `[감지된 위험 키워드: ${matchedFlags.join(", ")}] ` : ""}${evidenceText}`,
+          persist: true,
+        }).catch((e) => console.warn("[RelationshipKakaoHook] 자동 검증 생성 경고:", e?.message));
+      }
+    }
   } catch (err: any) {
     console.warn("[RelationshipKakaoHook] 비동기 적재 경고:", err?.message || err);
   }
