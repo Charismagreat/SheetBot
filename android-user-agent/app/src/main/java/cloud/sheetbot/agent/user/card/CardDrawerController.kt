@@ -59,6 +59,7 @@ class CardDrawerController(
         CardInfo("cardTtsToggle", "실시간 AI 음성 안내 (TTS)", "🔊", "시스템 & 관제", R.id.cardTtsToggle),
         CardInfo("cardWallet", "내 토큰 지갑", "💰", "시스템 & 관제", R.id.layoutWalletCard, R.id.layoutWalletHeader),
         CardInfo("cardTasksHub", "스마트 통합 할 일 허브", "📋", "시스템 & 관제", R.id.cardTasksHub, R.id.btnOpenTasksHub),
+        CardInfo("cardRelationshipCopilot", "관계 코파일럿 대장 (VIP)", "👑", "시스템 & 관제", R.id.cardRelationshipCopilot),
         CardInfo("cardFtsWorkspace", "파일투시트 통합 워크스페이스 (결재·적재)", "⚡", "업무 & 장부", R.id.cardFtsWorkspace),
         CardInfo("cardCopilot", "말 한마디로 실행하는 AI 비서 & 파투 검색", "🎙️", "시스템 & 관제", R.id.cardCopilot, R.id.layoutCopilotHeader),
         CardInfo("cardLocalLogs", "실시간 감지 및 입금 로그", "📜", "시스템 & 관제", R.id.cardLocalLogs),

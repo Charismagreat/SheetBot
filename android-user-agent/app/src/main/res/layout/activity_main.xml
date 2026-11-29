@@ -535,8 +535,9 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 👑 초청 VIP 전용 관계 코파일럿 대시보드 원클릭 진입 카드 (Tag 기반 바인딩 파라미터 한계 보호) -->
+        <!-- 👑 초청 VIP 전용 관계 코파일럿 대시보드 원클릭 진입 카드 (스와이프·보관함·인앱 WebView 지원) -->
         <LinearLayout
+            android:id="@+id/cardRelationshipCopilot"
             android:tag="cardRelationshipCopilot"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -170,6 +170,13 @@
             android:theme="@style/Theme.SheetBotDepositAgent"
             android:launchMode="singleTop" />
 
+        <!-- 👑 초청 VIP 전용 관계 코파일럿 인앱 대시보드 액티비티 -->
+        <activity
+            android:name=".RelationshipCopilotActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SheetBotDepositAgent"
+            android:launchMode="singleTop" />
+
         <!-- 파일투시트 모바일 스마트 대장 뷰어 액티비티 -->
         <activity
             android:name=".FtsSheetViewerActivity"

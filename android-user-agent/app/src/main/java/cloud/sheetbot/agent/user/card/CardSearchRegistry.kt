@@ -155,6 +155,15 @@ object CardSearchRegistry {
             cardResId = R.id.cardFtsWorkspace
         ),
         SearchableCard(
+            index = 32,
+            key = "cardRelationshipCopilot",
+            title = "관계 코파일럿 대장 (VIP)",
+            icon = "👑",
+            chosung = "ㄱㄱㅋㅍㅇㄹㄷㅈ",
+            keywords = listOf("관계", "코파일럿", "VIP", "신뢰도", "위험도", "의심검증", "평판", "관계도", "인맥"),
+            cardResId = R.id.cardRelationshipCopilot
+        ),
+        SearchableCard(
             index = 27,
             key = "cardReceiptScanner",
             title = "스마트 경비 영수증 관리",
