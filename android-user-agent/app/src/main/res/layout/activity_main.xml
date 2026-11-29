@@ -535,6 +535,62 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 👑 초청 VIP 전용 관계 코파일럿 대시보드 원클릭 진입 카드 (Tag 기반 바인딩 파라미터 한계 보호) -->
+        <LinearLayout
+            android:tag="cardRelationshipCopilot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_card_scenario"
+            android:padding="13dp"
+            android:layout_marginBottom="12dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="👑"
+                android:textSize="20sp"
+                android:layout_marginEnd="10dp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="관계 코파일럿 대장 (VIP)"
+                    android:textColor="#F8FAFC"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="상대방 신뢰·위험도 · 의심 검증 · 공개 평판 스캔"
+                    android:textColor="#94A3B8"
+                    android:textSize="10.5sp"
+                    android:layout_marginTop="2dp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_badge_version"
+                android:backgroundTint="#D97706"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="4dp"
+                android:text="대장 열기 ›"
+                android:textColor="#FFFBEB"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <!-- ⚡ 파일투시트(FileToSheet) 통합 워크스페이스 & 결재/파일적재 센터 독립 카드 (Tag 기반 바인딩 파라미터 한계 보호) -->
         <LinearLayout
             android:id="@+id/cardFtsWorkspace"

@@ -77,6 +77,29 @@ class ServerStatusCardController(
         binding.btnOpenTasksHub.setOnClickListener { openTasksHub() }
         binding.cardTasksHub.setOnClickListener { openTasksHub() }
 
+        // 4-1. 👑 초청 VIP 전용 관계 코파일럿 대시보드 원클릭 진입 (현재 모드 자동 분기)
+        binding.root.findViewWithTag<View>("cardRelationshipCopilot")?.setOnClickListener {
+            try {
+                val isFtsMode = prefs.isDestinationFileToSheet && prefs.isFtsPaired
+                val ftsPhone = prefs.ftsPhoneNumber?.replace(Regex("[^0-9]"), "") ?: ""
+                val targetUrl = if (isFtsMode || (!prefs.isPaired && ftsPhone.length >= 10)) {
+                    if (ftsPhone.length >= 10) {
+                        "https://file2sheet.cloud/relationship-copilot?ownerPhone=${Uri.encode(ftsPhone)}"
+                    } else {
+                        "https://file2sheet.cloud/relationship-copilot"
+                    }
+                } else {
+                    "https://sheetbot.cloud/relationship-copilot"
+                }
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(intent)
+            } catch (e: Exception) {
+                Toast.makeText(activity, "관계 코파일럿 대시보드를 열 수 없습니다: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         // 5. ⚡ 파일투시트(FileToSheet) 통합 워크스페이스 카드 (전체 프로젝트 · 결재 · 파일 적재)
         val openFtsWorkspace: (Boolean, String?) -> Unit = { autoOpenIngest, initialFilter ->
             val intent = Intent(activity, FtsSheetViewerActivity::class.java).apply {

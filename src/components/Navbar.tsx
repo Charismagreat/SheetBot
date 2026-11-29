@@ -22,6 +22,7 @@ import {
   Smartphone,
   Trash2,
   CheckSquare,
+  Crown,
 } from "lucide-react";
 import SheetBotLogo from "@/components/SheetBotLogo";
 import WithdrawModal from "@/components/WithdrawModal";
@@ -280,6 +281,21 @@ export default function Navbar() {
               >
                 <CheckSquare className={`w-3.5 h-3.5 shrink-0 ${pathname === "/tasks" ? "text-white" : "text-emerald-600"}`} />
                 <span>할 일 허브</span>
+              </Link>
+
+              {/* 초청 VIP 전용 관계 코파일럿 바로가기 */}
+              <Link
+                href="/relationship-copilot"
+                prefetch={false}
+                className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition-all shadow-2xs whitespace-nowrap shrink-0 border ${
+                  pathname === "/relationship-copilot"
+                    ? "bg-amber-500 text-white border-amber-500"
+                    : "text-amber-800 bg-amber-50/90 hover:bg-amber-100 border-amber-200/80"
+                }`}
+                data-easybot-hint="관계 코파일럿 (초청 VIP 전용): 상대방 신뢰·위험도 분석, 의심 검증 체크리스트, 공개 평판 스캔 및 발신 코칭 대장입니다."
+              >
+                <Crown className={`w-3.5 h-3.5 shrink-0 ${pathname === "/relationship-copilot" ? "text-white" : "text-amber-600"}`} />
+                <span>관계 코파일럿</span>
               </Link>
 
               {isAdmin && (
@@ -590,6 +606,15 @@ export default function Navbar() {
                   <span>할 일 허브</span>
                 </Link>
               </div>
+              <Link
+                href="/relationship-copilot"
+                prefetch={false}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold hover:bg-amber-100 transition-colors"
+              >
+                <Crown className="w-3.5 h-3.5 text-amber-600" />
+                <span>관계 코파일럿 (VIP)</span>
+              </Link>
               <div className="flex items-center gap-2 pt-1">
                 <button
                   onClick={async () => {
