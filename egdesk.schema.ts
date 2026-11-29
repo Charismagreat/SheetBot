@@ -307,8 +307,8 @@ export const TABLES = {
   sheetbot_users: {
     name: 'sheetbot_users',
     displayName: 'SheetBot 회원 마스터 대장',
-    columns: ['id', 'email', 'name', 'role', 'business_name', 'phone', 'quote_image_url', 'estimate_image_url', 'naver_blog_id', 'instagram_id', 'status', 'tier', 'note', 'created_at', 'last_login_at', 'visitor_session_id', 'uuid', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by', 'restored_at', 'restored_by'],
-    columnCount: 23,
+    columns: ['id', 'email', 'name', 'role', 'business_name', 'phone', 'quote_image_url', 'estimate_image_url', 'naver_blog_id', 'instagram_id', 'status', 'tier', 'is_vip', 'vip_expires_at', 'vip_note', 'note', 'created_at', 'last_login_at', 'visitor_session_id', 'uuid', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by', 'restored_at', 'restored_by'],
+    columnCount: 26,
     rowCount: 0,
   },
 } as const;

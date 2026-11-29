@@ -35,6 +35,9 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
   const [editTier, setEditTier] = useState<string>("FREE");
   const [editRole, setEditRole] = useState<string>("USER");
   const [editNote, setEditNote] = useState<string>("");
+  const [editIsVip, setEditIsVip] = useState<boolean>(false);
+  const [editVipExpiresAt, setEditVipExpiresAt] = useState<string>("");
+  const [editVipNote, setEditVipNote] = useState<string>("");
   const [savingUserMeta, setSavingUserMeta] = useState<boolean>(false);
 
   // 회원 상태 변경 (정상 <-> 정지)
@@ -74,6 +77,9 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
           tier: editTier,
           role: editRole,
           note: editNote,
+          isVip: editIsVip,
+          vipExpiresAt: editVipExpiresAt,
+          vipNote: editVipNote,
         }),
       });
       const data = await res.json();
@@ -128,7 +134,12 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
     const matchesSearch =
       u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
       (u.name && u.name.toLowerCase().includes(userSearch.toLowerCase()));
-    const matchesTier = tierFilter === "ALL" ? true : u.tier === tierFilter;
+    const matchesTier =
+      tierFilter === "ALL"
+        ? true
+        : tierFilter === "VIP"
+          ? Boolean(u.isVip || u.tier === "VIP")
+          : u.tier === tierFilter;
     return matchesSearch && matchesTier;
   });
 
@@ -221,8 +232,16 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                               : "bg-slate-100 text-slate-600"
                           }`}
                         >
-                          {u.tier === "VIP" ? "👑 VIP" : u.tier}
+                          {u.tier === "VIP" ? "PRO" : u.tier}
                         </span>
+                        {(u.isVip || u.tier === "VIP") && (
+                          <span
+                            title={u.vipNote || "CEO·경영진 VIP 전용 권한"}
+                            className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-800 border border-amber-400"
+                          >
+                            👑 VIP
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -283,6 +302,9 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                             setEditTier(u.tier || "FREE");
                             setEditRole(u.role || "USER");
                             setEditNote(u.note || "");
+                            setEditIsVip(Boolean(u.isVip || u.tier === "VIP"));
+                            setEditVipExpiresAt(u.vipExpiresAt || "");
+                            setEditVipNote(u.vipNote || "");
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1"
                           title="상세 정보 및 이력"
@@ -481,7 +503,6 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                   >
                     <option value="FREE">FREE (무료)</option>
                     <option value="PRO">PRO (프로)</option>
-                    <option value="VIP">👑 VIP (관계 코파일럿 전용)</option>
                     <option value="ENTERPRISE">ENTERPRISE (기업)</option>
                   </select>
                 </div>
@@ -496,6 +517,58 @@ export default function AdminUsersTab({ users, onRefresh }: AdminUsersTabProps) 
                     <option value="ADMIN">관리자 (ADMIN)</option>
                   </select>
                 </div>
+              </div>
+
+              {/* 👑 요금제와 완전 분리된 CEO·경영진 전용 VIP 권한 제어 */}
+              <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-extrabold text-amber-900">
+                      👑 VIP 전용 권한 (CEO · 최고경영진 관계 코파일럿)
+                    </div>
+                    <p className="text-[10px] text-amber-800/80">
+                      FREE/PRO/ENTERPRISE 요금제와 무관하게 별도 승인된 VIP 계정만 관계 코파일럿을 사용합니다.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditIsVip(!editIsVip)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer shrink-0 ${
+                      editIsVip
+                        ? "bg-amber-500 text-white shadow-xs"
+                        : "bg-white text-slate-500 border border-slate-300"
+                    }`}
+                  >
+                    {editIsVip ? "👑 VIP 승인됨 (ON)" : "미승인 (OFF)"}
+                  </button>
+                </div>
+                {editIsVip && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <label className="text-[10px] font-bold text-amber-900">
+                        만료일 (비우면 영구 VIP)
+                      </label>
+                      <input
+                        type="date"
+                        value={editVipExpiresAt}
+                        onChange={(e) => setEditVipExpiresAt(e.target.value)}
+                        className="w-full text-xs p-1.5 mt-0.5 rounded-lg border border-amber-200 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-amber-900">
+                        초청 / 승인 사유
+                      </label>
+                      <input
+                        type="text"
+                        value={editVipNote}
+                        onChange={(e) => setEditVipNote(e.target.value)}
+                        placeholder="예: OO기업 대표이사 초청"
+                        className="w-full text-xs p-1.5 mt-0.5 rounded-lg border border-amber-200 bg-white"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

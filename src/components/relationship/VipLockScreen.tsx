@@ -15,12 +15,16 @@ export function VipLockScreen({ tier, message }: VipLockScreenProps) {
         👑
       </div>
       <h2 className="mt-4 text-2xl font-extrabold text-amber-300">
-        VIP 회원 전용 · 관계 코파일럿
+        초청 VIP (CEO · 최고경영진) 전용 · 관계 코파일럿
       </h2>
       <p className="mt-2 text-sm text-slate-300">{message}</p>
       <div className="mt-2 text-xs text-slate-400">
-        현재 회원 등급: <strong className="text-white">{tier}</strong>
+        현재 요금제 등급: <strong className="text-white">{tier}</strong> · VIP 권한:{" "}
+        <strong className="text-amber-300">미승인</strong>
       </div>
+      <p className="mt-1 text-[11px] text-slate-500">
+        ※ 관계 코파일럿은 FREE·PRO·ENTERPRISE 요금제와 무관하게 별도 초청·승인된 VIP 계정께만 제공됩니다.
+      </p>
       <div className="mt-6 grid gap-2.5 text-left text-xs sm:grid-cols-2">
         {[
           "🎙️ 통화 녹음 네이티브 음성 감정 분석",

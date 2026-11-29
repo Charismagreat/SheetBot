@@ -127,6 +127,9 @@ export async function GET(req: NextRequest) {
             role: isAdmin ? "ADMIN" : "USER",
             status,
             tier,
+            isVip: Boolean(Number(userMeta?.is_vip) === 1 || userMeta?.is_vip === true || tier === "VIP"),
+            vipExpiresAt: userMeta?.vip_expires_at || "",
+            vipNote: userMeta?.vip_note || "",
             note,
             balanceTokens,
             totalPurchasedTokens,
@@ -188,7 +191,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { email, status, tier, role, note } = body;
+    const { email, status, tier, role, note, isVip, vipExpiresAt, vipNote } = body;
 
     if (!email) {
       return NextResponse.json({ success: false, error: "대상 회원 이메일이 필요합니다." }, { status: 400 });
@@ -212,6 +215,9 @@ export async function PUT(req: NextRequest) {
       if (tier) updateData.tier = tier;
       if (role) updateData.role = role;
       if (typeof note === "string") updateData.note = note;
+      if (typeof isVip === "boolean") updateData.is_vip = isVip ? 1 : 0;
+      if (typeof vipExpiresAt === "string") updateData.vip_expires_at = vipExpiresAt.trim() || null;
+      if (typeof vipNote === "string") updateData.vip_note = vipNote.trim();
 
       await updateRows("sheetbot_users", updateData, {
         filters: { email: targetEmail },
@@ -225,6 +231,9 @@ export async function PUT(req: NextRequest) {
           role: role || "USER",
           status: status || "ACTIVE",
           tier: tier || "FREE",
+          is_vip: isVip ? 1 : 0,
+          vip_expires_at: typeof vipExpiresAt === "string" && vipExpiresAt.trim() ? vipExpiresAt.trim() : null,
+          vip_note: typeof vipNote === "string" ? vipNote.trim() : "",
           note: note || "",
           created_at: now,
           updated_at: now,

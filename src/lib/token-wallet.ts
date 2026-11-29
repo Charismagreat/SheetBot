@@ -39,21 +39,26 @@ export const TIER_PRIORITY: Record<string, number> = {
 };
 
 /**
- * 👑 VIP 전용 기능(관계 코파일럿 등) 접근 권한 검증 헬퍼
- * - VIP, ENTERPRISE, ADMIN 역할 또는 호스트 소유자(chachogreat@gmail.com) 허용
+ * 👑 VIP(CEO·최고경영진) 전용 기능(관계 코파일럿 등) 접근 권한 검증 헬퍼
+ * - 회원 요금제 등급(FREE/PRO/ENTERPRISE)과 완전히 독립된 별도 권한(is_vip)으로 판별
+ * - ENTERPRISE 요금제 회원이라도 is_vip가 승인되지 않으면 접근 차단(비-VIP 토큰 소모 0원)
+ * - ADMIN 역할, 호스트 소유자, 또는 is_vip === 1(기간제 만료 미경과) 회원만 허용
  */
 export async function checkVipAccess(userEmail: string): Promise<{
   allowed: boolean;
+  isVip: boolean;
   tier: string;
   role: string;
+  vipExpiresAt?: string | null;
+  vipNote?: string | null;
   reason?: string;
 }> {
   const email = String(userEmail || "").toLowerCase().trim();
   if (!email) {
-    return { allowed: false, tier: "FREE", role: "USER", reason: "인증 이메일 없음" };
+    return { allowed: false, isVip: false, tier: "FREE", role: "USER", reason: "인증 이메일 없음" };
   }
   if (email === "chachogreat@gmail.com") {
-    return { allowed: true, tier: "VIP", role: "ADMIN" };
+    return { allowed: true, isVip: true, tier: "ENTERPRISE", role: "ADMIN", vipNote: "호스트 소유자" };
   }
 
   try {
@@ -74,21 +79,48 @@ export async function checkVipAccess(userEmail: string): Promise<{
         ? userTier || walletTier
         : walletTier;
 
-    if (role === "ADMIN" || effectiveTier === "VIP" || effectiveTier === "ENTERPRISE") {
-      return { allowed: true, tier: effectiveTier || "VIP", role };
+    const vipExpiresAt = userRow?.vip_expires_at ? String(userRow.vip_expires_at).trim() : null;
+    const vipNote = userRow?.vip_note ? String(userRow.vip_note).trim() : null;
+    const isExpired = Boolean(
+      vipExpiresAt && !Number.isNaN(Date.parse(vipExpiresAt)) && Date.now() > Date.parse(vipExpiresAt)
+    );
+    // 독립 플래그 is_vip === 1 또는 기존 하위 호환 tier === "VIP" (ENTERPRISE는 자동 허용하지 않음!)
+    const hasVipFlag =
+      Number(userRow?.is_vip) === 1 ||
+      userRow?.is_vip === true ||
+      userTier === "VIP" ||
+      walletTier === "VIP";
+    const isVipActive = hasVipFlag && !isExpired;
+
+    if (role === "ADMIN" || isVipActive) {
+      return {
+        allowed: true,
+        isVip: true,
+        tier: effectiveTier || "FREE",
+        role,
+        vipExpiresAt,
+        vipNote,
+      };
     }
+
     return {
       allowed: false,
+      isVip: false,
       tier: effectiveTier || "FREE",
       role,
-      reason: "관계 코파일럿은 VIP 회원 전용 프리미엄 기능입니다.",
+      vipExpiresAt,
+      vipNote,
+      reason: isExpired
+        ? "VIP 전용 권한 이용 기간이 만료되었습니다. 관리자에게 연장을 요청해 주세요."
+        : "관계 코파일럿은 회원 등급과 별개로 초청·승인된 VIP(CEO·최고경영진) 전용 기능입니다.",
     };
   } catch {
     return {
       allowed: false,
+      isVip: false,
       tier: "FREE",
       role: "USER",
-      reason: "회원 등급 확인 중 오류가 발생했습니다.",
+      reason: "VIP 권한 확인 중 오류가 발생했습니다.",
     };
   }
 }
