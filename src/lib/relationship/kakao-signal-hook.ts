@@ -15,7 +15,20 @@ import {
   normalizeContactKey,
 } from "@/lib/relationship-intelligence";
 import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
-import { classifyRelationshipContextWithAi } from "@/lib/relationship/ai-classifier";
+import {
+  classifyRelationshipContextWithAi,
+  type PreviousRelationshipState,
+} from "@/lib/relationship/ai-classifier";
+
+function parseJsonTags(raw: any): string[] {
+  if (!raw) return [];
+  try {
+    const arr = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(arr) ? arr.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
 
 const IGNORE_SENDERS = new Set([
   "",
@@ -76,12 +89,38 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     const directionPrefix = params.mine ? "(내 발신) " : "";
     const evidenceText = `${evidencePrefix}${directionPrefix}${text}`.slice(0, 600);
 
-    // 🧠 1차 판별부터 AI가 직접 공지 여부·태그·신뢰/위험 점수·검증 필요성을 정밀 판단
+    // 0. 직전 최종 판단 상태 조회 (수동 제외 인물은 영구 스킵, 활성 프로필은 이전 상태를 계승해 증분 판정)
+    const cKey = normalizeContactKey(extractedPhone || candidateName);
+    const prevRes = await queryTable("sheetbot_contact_profiles", {
+      filters: { user_email: cleanEmail, contact_key: cKey },
+      orderBy: "id",
+      orderDirection: "DESC",
+      limit: 1,
+    }).catch(() => ({ rows: [] }));
+    const prevRow = prevRes?.rows?.[0];
+    if (prevRow?.deleted_at) return;
+
+    const previousState: PreviousRelationshipState | null = prevRow
+      ? {
+          trustScore: Number(prevRow.final_trust_score ?? 65),
+          riskScore: Number(prevRow.final_risk_score ?? 15),
+          closeness: Number(prevRow.closeness ?? 50),
+          favorability: Number(prevRow.favorability ?? 10),
+          signalCount: Number(prevRow.signal_count ?? 1),
+          lockedLabels: parseJsonTags(prevRow.locked_labels_json),
+          autoLabels: parseJsonTags(prevRow.multi_labels_json),
+          previousSummary: String(prevRow.evidence_summary || ""),
+          riskGrade: String(prevRow.risk_grade || "보통"),
+        }
+      : null;
+
+    // 🧠 직전 최종 판단 상태 + 이번 신규 대화(Delta)를 AI가 통합 증분 판단
     const ai = await classifyRelationshipContextWithAi({
       contactName: candidateName.slice(0, 80),
       channel: params.isGroupChat ? `카카오톡 단톡방 (${rawRoom})` : "카카오톡 1:1",
       conversationText: evidenceText,
       messageCount: 1,
+      previousState,
     });
 
     if (ai.isNoticeOrSpam) return;

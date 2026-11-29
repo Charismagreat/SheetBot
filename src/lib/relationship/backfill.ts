@@ -15,7 +15,10 @@ import {
   SignalSourceType,
 } from "@/lib/relationship-intelligence";
 import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
-import { classifyRelationshipContextWithAi } from "@/lib/relationship/ai-classifier";
+import {
+  classifyRelationshipContextWithAi,
+  type PreviousRelationshipState,
+} from "@/lib/relationship/ai-classifier";
 
 const IGNORE_NAMES = new Set([
   "",
@@ -123,6 +126,7 @@ export async function backfillSheetBotRelationships(
   let removedSelfProfiles = 0;
   const excludedKeys = new Set<string>();
   const existingBackfillCount = new Map<string, number>();
+  const existingProfileState = new Map<string, PreviousRelationshipState>();
   try {
     const existing = await queryTable("sheetbot_contact_profiles", {
       filters: { user_email: cleanEmail },
@@ -135,6 +139,27 @@ export async function backfillSheetBotRelationships(
       if (r.deleted_at) {
         excludedKeys.add(cKey);
         continue;
+      }
+      if (!existingProfileState.has(cKey)) {
+        const parseArr = (raw: any) => {
+          try {
+            const a = typeof raw === "string" ? JSON.parse(raw) : raw;
+            return Array.isArray(a) ? a.map(String).filter(Boolean) : [];
+          } catch {
+            return [];
+          }
+        };
+        existingProfileState.set(cKey, {
+          trustScore: Number(r.final_trust_score ?? 65),
+          riskScore: Number(r.final_risk_score ?? 15),
+          closeness: Number(r.closeness ?? 50),
+          favorability: Number(r.favorability ?? 10),
+          signalCount: Number(r.signal_count ?? 1),
+          lockedLabels: parseArr(r.locked_labels_json),
+          autoLabels: parseArr(r.multi_labels_json),
+          previousSummary: String(r.evidence_summary || ""),
+          riskGrade: String(r.risk_grade || "보통"),
+        });
       }
       const m = String(r.evidence_summary || "").match(/누적\s*(\d+)건/);
       if (m?.[1]) existingBackfillCount.set(cKey, Number(m[1]) || 0);
@@ -286,6 +311,7 @@ export async function backfillSheetBotRelationships(
       channel: c.sourceType,
       conversationText: rawContext,
       messageCount: c.count,
+      previousState: existingProfileState.get(targetKey) || null,
     });
 
     if (ai.isNoticeOrSpam) {
