@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 
 export interface NetworkMapProfile {
   id: number;
@@ -36,29 +36,41 @@ function parseLabels(raw?: string): string[] {
   }
 }
 
-function getRiskColor(grade: string, riskScore: number) {
+function getRiskPalette(grade: string, riskScore: number) {
   const g = String(grade || "");
   if (g.includes("고위험") || g.includes("위험") || riskScore >= 65) {
     return {
-      fill: "#be123c",
-      stroke: "#fb7185",
-      text: "#fff1f2",
-      edge: "rgba(244,63,94,0.45)",
+      cardBg: "#2a1219",
+      border: "#fb7185",
+      dot: "#f43f5e",
+      text: "#ffe4e6",
+      badgeBg: "#881337",
+      badgeText: "#fecdd3",
+      edge: "rgba(244,63,94,0.38)",
+      edgeActive: "#fb7185",
     };
   }
   if (g.includes("주의") || riskScore >= 40) {
     return {
-      fill: "#b45309",
-      stroke: "#fbbf24",
-      text: "#fffbeb",
-      edge: "rgba(245,158,11,0.42)",
+      cardBg: "#291d0c",
+      border: "#fbbf24",
+      dot: "#f59e0b",
+      text: "#fef3c7",
+      badgeBg: "#78350f",
+      badgeText: "#fde68a",
+      edge: "rgba(245,158,11,0.34)",
+      edgeActive: "#fbbf24",
     };
   }
   return {
-    fill: "#047857",
-    stroke: "#34d399",
+    cardBg: "#0d2420",
+    border: "#34d399",
+    dot: "#10b981",
     text: "#ecfdf5",
-    edge: "rgba(16,185,129,0.35)",
+    badgeBg: "#065f46",
+    badgeText: "#a7f3d0",
+    edge: "rgba(16,185,129,0.28)",
+    edgeActive: "#34d399",
   };
 }
 
@@ -72,6 +84,15 @@ export function RelationshipNetworkMap({
   const [activeTag, setActiveTag] = useState<string>("");
   const [search, setSearch] = useState("");
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ dragging: boolean; startX: number; startY: number; origX: number; origY: number }>({
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -97,55 +118,99 @@ export function RelationshipNetworkMap({
         }
         return true;
       })
-      .slice(0, 40);
+      .sort((a, b) => {
+        const scoreA = a.final_risk_score * 0.4 + a.final_trust_score * 0.6 + (a.signal_count || 0) * 3;
+        const scoreB = b.final_risk_score * 0.4 + b.final_trust_score * 0.6 + (b.signal_count || 0) * 3;
+        return scoreB - scoreA;
+      })
+      .slice(0, 42);
   }, [profiles, filterMode, activeTag, search]);
 
-  const width = 900;
-  const height = 560;
+  const width = 1160;
+  const height = 680;
   const cx = width / 2;
   const cy = height / 2;
 
-  const nodes = useMemo(() => {
-    const count = filtered.length;
-    return filtered.map((p, idx) => {
-      const angle = (idx / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2;
-      const closenessNorm = Math.max(0, Math.min(100, (p.closeness + p.final_trust_score) / 2));
-      const ringJitter = (idx % 3) * 18;
-      const radius = Math.max(98, Math.min(245, 240 - closenessNorm * 1.35 + ringJitter));
-      const x = cx + Math.cos(angle) * radius;
-      const y = cy + Math.sin(angle) * radius;
-      const nodeR = Math.max(18, Math.min(30, 17 + Math.log2((p.signal_count || 1) + 1) * 4));
-      const tags = Array.from(new Set([...parseLabels(p.locked_labels_json), ...parseLabels(p.multi_labels_json)]));
-      return { profile: p, x, y, r: nodeR, tags };
-    });
-  }, [filtered, cx, cy]);
+  const rings = [
+    { capacity: 8, rx: 205, ry: 122, label: "1권역 · 핵심 측근" },
+    { capacity: 14, rx: 355, ry: 210, label: "2권역 · 주요 거래" },
+    { capacity: 20, rx: 495, ry: 292, label: "3권역 · 일반 · 확장" },
+  ];
 
-  const peerEdges = useMemo(() => {
-    const edges: { x1: number; y1: number; x2: number; y2: number }[] = [];
-    for (let i = 0; i < nodes.length && edges.length < 30; i++) {
-      for (let j = i + 1; j < nodes.length && edges.length < 30; j++) {
-        if (nodes[i].tags.some((t) => nodes[j].tags.includes(t))) {
-          edges.push({ x1: nodes[i].x, y1: nodes[i].y, x2: nodes[j].x, y2: nodes[j].y });
-        }
-      }
-    }
-    return edges;
-  }, [nodes]);
+  const nodes = useMemo(() => {
+    const result: Array<{
+      profile: NetworkMapProfile;
+      x: number;
+      y: number;
+      pillW: number;
+      pillH: number;
+      tags: string[];
+      displayName: string;
+    }> = [];
+
+    let cursor = 0;
+    rings.forEach((ring, ringIdx) => {
+      const slice = filtered.slice(cursor, cursor + ring.capacity);
+      cursor += slice.length;
+      if (slice.length === 0) return;
+
+      const phaseOffset = ringIdx * (Math.PI / Math.max(6, slice.length));
+      slice.forEach((p, idx) => {
+        const angle = (idx / slice.length) * Math.PI * 2 - Math.PI / 2 + phaseOffset;
+        const x = cx + Math.cos(angle) * ring.rx;
+        const y = cy + Math.sin(angle) * ring.ry;
+        const cleanName = p.contact_name.trim();
+        const displayName = cleanName.length > 9 ? `${cleanName.slice(0, 9)}…` : cleanName;
+        const pillW = Math.max(106, Math.min(144, 62 + displayName.length * 8.5));
+        const pillH = 30;
+        const tags = Array.from(new Set([...parseLabels(p.locked_labels_json), ...parseLabels(p.multi_labels_json)]));
+        result.push({ profile: p, x, y, pillW, pillH, tags, displayName });
+      });
+    });
+
+    return result;
+  }, [filtered, cx, cy]);
 
   const hoveredNode = useMemo(
     () => nodes.find((n) => n.profile.contact_key === hoveredKey) || null,
     [nodes, hoveredKey]
   );
 
+  const relatedKeys = useMemo(() => {
+    if (!hoveredNode) return new Set<string>();
+    const set = new Set<string>([hoveredNode.profile.contact_key]);
+    if (hoveredNode.tags.length > 0) {
+      for (const n of nodes) {
+        if (n.tags.some((t) => hoveredNode.tags.includes(t))) set.add(n.profile.contact_key);
+      }
+    }
+    return set;
+  }, [hoveredNode, nodes]);
+
+  const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if ((e.target as HTMLElement)?.closest("[data-node='true']")) return;
+    dragRef.current = { dragging: true, startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!dragRef.current.dragging) return;
+    setPan({
+      x: dragRef.current.origX + (e.clientX - dragRef.current.startX) / zoom,
+      y: dragRef.current.origY + (e.clientY - dragRef.current.startY) / zoom,
+    });
+  };
+
+  const handleMouseUp = () => {
+    dragRef.current.dragging = false;
+  };
+
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 text-slate-100">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-extrabold text-white">
-            🗺️ 전체 인맥 관계도 (인터랙티브 네트워크 맵)
-          </h3>
+          <h3 className="text-sm font-extrabold text-white">🗺️ 전체 인맥 관계도 (인터랙티브 네트워크 맵)</h3>
           <p className="mt-0.5 text-xs text-slate-400">
-            중심에 가까울수록 친밀·신뢰도가 높고, 원이 클수록 누적 대화 이력이 많습니다. 노드를 클릭하면 상세 프로필로 이동합니다.
+            중심(나)에서 가까울수록 핵심 인맥입니다. 마우스를 올리면 연관 관계가 강조되고, 카드를 클릭하면 상세 분석으로 이동합니다.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -175,8 +240,34 @@ export function RelationshipNetworkMap({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="이름·번호 검색..."
-            className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white placeholder:text-slate-500"
+            className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white placeholder:text-slate-500"
           />
+          <div className="flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-950 text-xs font-bold text-slate-300">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+              className="px-2 py-1 hover:bg-slate-800"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+              className="border-x border-slate-800 px-2 py-1 text-[11px] hover:bg-slate-800"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+              className="px-2 py-1 hover:bg-slate-800"
+            >
+              +
+            </button>
+          </div>
         </div>
       </div>
 
@@ -207,111 +298,139 @@ export function RelationshipNetworkMap({
         </div>
       ) : (
         <div className="relative mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-          <svg viewBox={`0 0 ${width} ${height}`} className="h-[460px] w-full select-none">
-            {[110, 175, 240].map((r, i) => (
-              <circle
-                key={r}
-                cx={cx}
-                cy={cy}
-                r={r}
-                fill="none"
-                stroke="rgba(148,163,184,0.14)"
-                strokeDasharray={i === 0 ? "0" : "4 4"}
-              />
-            ))}
-            {peerEdges.map((e, i) => (
-              <line
-                key={`peer-${i}`}
-                x1={e.x1}
-                y1={e.y1}
-                x2={e.x2}
-                y2={e.y2}
-                stroke="rgba(99,102,241,0.22)"
-                strokeWidth={1}
-                strokeDasharray="3 3"
-              />
-            ))}
-            {nodes.map((n) => {
-              const col = getRiskColor(n.profile.risk_grade, n.profile.final_risk_score);
-              const isFocus = hoveredKey === n.profile.contact_key || selectedKey === n.profile.contact_key;
-              return (
-                <line
-                  key={`edge-${n.profile.id}`}
-                  x1={cx}
-                  y1={cy}
-                  x2={n.x}
-                  y2={n.y}
-                  stroke={isFocus ? col.stroke : col.edge}
-                  strokeWidth={isFocus ? 2.5 : Math.max(1.2, Math.min(3, (n.profile.signal_count || 1) / 3))}
-                />
-              );
-            })}
-            <g>
-              <circle cx={cx} cy={cy} r={36} fill="#4f46e5" stroke="#a5b4fc" strokeWidth={4} />
-              <text x={cx} y={cy - 2} textAnchor="middle" fill="#ffffff" fontSize={12} fontWeight={800}>
-                👑
-              </text>
-              <text x={cx} y={cy + 14} textAnchor="middle" fill="#ffffff" fontSize={10.5} fontWeight={700}>
-                {ownerLabel}
-              </text>
-            </g>
-            {nodes.map((n) => {
-              const col = getRiskColor(n.profile.risk_grade, n.profile.final_risk_score);
-              const isSelected = selectedKey === n.profile.contact_key;
-              const isHovered = hoveredKey === n.profile.contact_key;
-              const displayName =
-                n.profile.contact_name.length > 7
-                  ? `${n.profile.contact_name.slice(0, 7)}…`
-                  : n.profile.contact_name;
-              return (
-                <g
-                  key={n.profile.id}
-                  className="cursor-pointer"
-                  onClick={() => onSelectProfile(n.profile.contact_key)}
-                  onMouseEnter={() => setHoveredKey(n.profile.contact_key)}
-                  onMouseLeave={() => setHoveredKey(null)}
-                >
-                  <circle
-                    cx={n.x}
-                    cy={n.y}
-                    r={isHovered || isSelected ? n.r + 3 : n.r}
-                    fill={col.fill}
-                    stroke={isSelected ? "#38bdf8" : col.stroke}
-                    strokeWidth={isSelected || isHovered ? 3 : 2}
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="h-[580px] w-full cursor-grab select-none active:cursor-grabbing"
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+          >
+            <g transform={`translate(${cx + pan.x * zoom}, ${cy + pan.y * zoom}) scale(${zoom}) translate(${-cx}, ${-cy})`}>
+              {rings.map((ring, idx) => (
+                <g key={ring.label}>
+                  <ellipse
+                    cx={cx}
+                    cy={cy}
+                    rx={ring.rx}
+                    ry={ring.ry}
+                    fill="none"
+                    stroke="rgba(148,163,184,0.14)"
+                    strokeDasharray={idx === 0 ? "0" : "5 5"}
+                    strokeWidth={1.2}
                   />
-                  <text x={n.x} y={n.y + 3} textAnchor="middle" fill={col.text} fontSize={10.5} fontWeight={800}>
-                    {displayName}
-                  </text>
                   <text
-                    x={n.x}
-                    y={n.y + n.r + 13}
+                    x={cx}
+                    y={cy - ring.ry - 6}
                     textAnchor="middle"
-                    fill="#94a3b8"
-                    fontSize={9.5}
-                    fontWeight={600}
+                    fill="rgba(148,163,184,0.5)"
+                    fontSize={10}
+                    fontWeight={700}
                   >
-                    신뢰 {n.profile.final_trust_score} · 위험 {n.profile.final_risk_score}
+                    {ring.label}
                   </text>
                 </g>
-              );
-            })}
+              ))}
+
+              {nodes.map((n) => {
+                const pal = getRiskPalette(n.profile.risk_grade, n.profile.final_risk_score);
+                const isDirectFocus = hoveredKey === n.profile.contact_key || selectedKey === n.profile.contact_key;
+                const isRelated = !hoveredKey || relatedKeys.has(n.profile.contact_key);
+                return (
+                  <line
+                    key={`edge-${n.profile.id}`}
+                    x1={cx}
+                    y1={cy}
+                    x2={n.x}
+                    y2={n.y}
+                    stroke={isDirectFocus ? pal.edgeActive : pal.edge}
+                    strokeWidth={isDirectFocus ? 2.6 : 1.2}
+                    opacity={isRelated ? 1 : 0.16}
+                  />
+                );
+              })}
+
+              <g>
+                <circle cx={cx} cy={cy} r={42} fill="#4f46e5" stroke="#818cf8" strokeWidth={5} />
+                <text x={cx} y={cy - 4} textAnchor="middle" fill="#ffffff" fontSize={15} fontWeight={800}>
+                  👑
+                </text>
+                <text x={cx} y={cy + 15} textAnchor="middle" fill="#ffffff" fontSize={11.5} fontWeight={800}>
+                  {ownerLabel}
+                </text>
+              </g>
+
+              {nodes.map((n) => {
+                const pal = getRiskPalette(n.profile.risk_grade, n.profile.final_risk_score);
+                const isSelected = selectedKey === n.profile.contact_key;
+                const isHovered = hoveredKey === n.profile.contact_key;
+                const isDimmed = Boolean(hoveredKey && !relatedKeys.has(n.profile.contact_key));
+                const left = n.x - n.pillW / 2;
+                const top = n.y - n.pillH / 2;
+                return (
+                  <g
+                    key={n.profile.id}
+                    data-node="true"
+                    className="cursor-pointer transition-opacity duration-150"
+                    opacity={isDimmed ? 0.24 : 1}
+                    onClick={() => onSelectProfile(n.profile.contact_key)}
+                    onMouseEnter={() => setHoveredKey(n.profile.contact_key)}
+                    onMouseLeave={() => setHoveredKey(null)}
+                  >
+                    <rect
+                      x={left}
+                      y={top}
+                      width={n.pillW}
+                      height={n.pillH}
+                      rx={15}
+                      fill={pal.cardBg}
+                      stroke={isSelected || isHovered ? "#38bdf8" : pal.border}
+                      strokeWidth={isSelected || isHovered ? 2.4 : 1.4}
+                    />
+                    <circle cx={left + 12} cy={n.y} r={4} fill={pal.dot} />
+                    <text x={left + 21} y={n.y + 4} textAnchor="start" fill={pal.text} fontSize={11} fontWeight={700}>
+                      {n.displayName}
+                    </text>
+                    <rect x={left + n.pillW - 28} y={top + 5} width={23} height={20} rx={10} fill={pal.badgeBg} />
+                    <text
+                      x={left + n.pillW - 16.5}
+                      y={n.y + 3.5}
+                      textAnchor="middle"
+                      fill={pal.badgeText}
+                      fontSize={9.5}
+                      fontWeight={800}
+                    >
+                      {n.profile.final_trust_score}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
           </svg>
-          {hoveredNode && (
-            <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2 text-xs text-slate-100">
-              <div className="flex items-center gap-2">
-                <strong className="text-sm">{hoveredNode.profile.contact_name}</strong>
-                <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[11px] font-bold text-sky-300">
-                  {hoveredNode.profile.risk_grade}
-                </span>
+
+          <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-4 py-2.5 text-xs text-slate-100">
+            {hoveredNode ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <strong className="text-sm">{hoveredNode.profile.contact_name}</strong>
+                  <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[11px] font-bold text-sky-300">
+                    {hoveredNode.profile.risk_grade}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-[11px]">
+                  <span>신뢰 <strong>{hoveredNode.profile.final_trust_score}</strong></span>
+                  <span>위험 <strong>{hoveredNode.profile.final_risk_score}</strong></span>
+                  <span>누적 <strong>{hoveredNode.profile.signal_count}건</strong></span>
+                  <span className="font-bold text-sky-400">클릭하여 상세 보기 →</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex w-full items-center justify-between text-[11px] text-slate-400">
+                <span>💡 빈 배경을 드래그해 이동하거나 우측 상단 + / − 버튼으로 확대·축소할 수 있습니다.</span>
+                <span>표시 중: <strong>{nodes.length}명</strong> / 전체 {profiles.length}명</span>
               </div>
-              <div className="flex items-center gap-3 text-[11px]">
-                <span>신뢰 <strong>{hoveredNode.profile.final_trust_score}</strong></span>
-                <span>위험 <strong>{hoveredNode.profile.final_risk_score}</strong></span>
-                <span>누적 <strong>{hoveredNode.profile.signal_count}건</strong></span>
-                <span className="font-bold text-sky-400">클릭하여 상세 보기 →</span>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>
