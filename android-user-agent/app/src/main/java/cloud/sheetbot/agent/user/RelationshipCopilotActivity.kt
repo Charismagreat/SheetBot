@@ -7,11 +7,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.TypedValue
@@ -32,6 +34,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
@@ -793,6 +796,56 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             .show()
     }
 
+    /** 서버 프로필에 번호가 비어 있을 때 스마트폰 주소록에서 이름으로 실제 번호 자동 조회 */
+    private fun resolvePhoneFromDeviceContacts(contactName: String): String {
+        val cleanName = contactName.trim()
+        if (cleanName.isEmpty()) return ""
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return ""
+        }
+        return try {
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            )
+            // 1차: 정확 일치 조회
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} = ?",
+                arrayOf(cleanName),
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val num = cursor.getString(1)?.trim() ?: ""
+                    if (num.replace(Regex("[^0-9]"), "").length >= 8) return num
+                }
+            }
+            // 2차: 부분 일치(공백 무시) 조회
+            val normTarget = cleanName.replace(" ", "").lowercase()
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                arrayOf("%$cleanName%"),
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val disp = (cursor.getString(0) ?: "").replace(" ", "").lowercase()
+                    val num = cursor.getString(1)?.trim() ?: ""
+                    if (disp == normTarget && num.replace(Regex("[^0-9]"), "").length >= 8) {
+                        return num
+                    }
+                }
+            }
+            ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     private fun openProfileDetailDialog(contactKey: String, fallbackName: String) {
         setLoading(true)
         lifecycleScope.launch {
@@ -905,14 +958,17 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             })
         }
 
-        val cleanDialPhone = currentProfile.contactPhone.replace(Regex("[^0-9]"), "")
+        val resolvedDisplayPhone = currentProfile.contactPhone.ifBlank {
+            resolvePhoneFromDeviceContacts(currentProfile.contactName)
+        }
+        val cleanDialPhone = resolvedDisplayPhone.replace(Regex("[^0-9]"), "")
         if (cleanDialPhone.length >= 8) {
             val commRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, dp(10), 0, 0)
             }
             commRow.addView(TextView(this).apply {
-                text = "📞 전화 걸기 (${currentProfile.contactPhone})"
+                text = "📞 전화 걸기 ($resolvedDisplayPhone)"
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#065F46"))
