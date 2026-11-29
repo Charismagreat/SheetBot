@@ -120,12 +120,26 @@ export async function backfillSheetBotRelationships(
 
   const selfTokens = await resolveSheetBotSelfTokens(cleanEmail);
   let removedSelfProfiles = 0;
+  const excludedKeys = new Set<string>();
+  const existingBackfillCount = new Map<string, number>();
   try {
     const existing = await queryTable("sheetbot_contact_profiles", {
       filters: { user_email: cleanEmail },
-      limit: 200,
+      limit: 500,
     });
-    const selfOrNoiseRows = (existing?.rows || []).filter(
+    const allExisting = existing?.rows || [];
+    for (const r of allExisting) {
+      const cKey = normalizeContactKey(String(r.contact_key || r.contact_name || ""));
+      if (!cKey || cKey === "unknown") continue;
+      if (r.deleted_at) {
+        excludedKeys.add(cKey);
+        continue;
+      }
+      const m = String(r.evidence_summary || "").match(/누적\s*(\d+)건/);
+      if (m?.[1]) existingBackfillCount.set(cKey, Number(m[1]) || 0);
+    }
+
+    const selfOrNoiseRows = allExisting.filter(
       (r: any) =>
         !r.deleted_at &&
         (isSheetBotSelfContact(selfTokens, r.contact_name, r.phone_number, r.contact_key) ||
@@ -134,10 +148,12 @@ export async function backfillSheetBotRelationships(
     if (selfOrNoiseRows.length > 0) {
       const nowStr = getKoreanTimeString();
       for (const sr of selfOrNoiseRows) {
+        const cKey = String(sr.contact_key);
+        excludedKeys.add(normalizeContactKey(cKey));
         await updateRows(
           "sheetbot_contact_profiles",
           { deleted_at: nowStr, deleted_by: `auto_filter:${cleanEmail}`, updated_at: nowStr },
-          { filters: { user_email: cleanEmail, contact_key: String(sr.contact_key) } }
+          { filters: { user_email: cleanEmail, contact_key: cKey } }
         );
       }
       removedSelfProfiles = selfOrNoiseRows.length;
@@ -251,10 +267,18 @@ export async function backfillSheetBotRelationships(
   const skippedContacts = Math.max(0, sorted.length - targets.length);
 
   let processedContacts = 0;
+  let skippedAlreadySynced = 0;
   let autoVerificationsCreated = 0;
   const sampleContacts: string[] = [];
 
   for (const c of targets) {
+    const targetKey = normalizeContactKey(c.phoneNumber || c.contactName);
+    if (excludedKeys.has(targetKey)) continue;
+    const prevCount = existingBackfillCount.get(targetKey);
+    if (prevCount !== undefined && c.count <= prevCount) {
+      skippedAlreadySynced++;
+      continue;
+    }
     const closeness = Math.min(92, 35 + Math.round(Math.log2(c.count + 1) * 14));
     const hasRed = c.redFlags.size > 0;
     const riskUrgency = hasRed ? Math.min(85, 40 + c.redFlags.size * 15) : 18;
@@ -308,7 +332,7 @@ export async function backfillSheetBotRelationships(
     scannedTasks: tasks.length,
     scannedLogs: logs.length,
     processedContacts,
-    skippedContacts,
+    skippedContacts: skippedContacts + skippedAlreadySynced,
     removedSelfProfiles,
     sampleContacts,
   };
