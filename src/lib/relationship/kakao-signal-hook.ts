@@ -110,7 +110,9 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     });
 
     const finalRisk = Number(ingestRes?.profile?.final_risk_score ?? 0);
-    if (hasRedFlags || finalRisk >= 50) {
+    const lockedLabelsStr = String(ingestRes?.profile?.locked_labels_json || "");
+    const isLockedFamily = lockedLabelsStr.includes('"가족"');
+    if (!isLockedFamily && (hasRedFlags || finalRisk >= 50)) {
       const cKey = normalizeContactKey(extractedPhone || candidateName);
       const existingPending = await queryTable("sheetbot_contact_verifications", {
         filters: { user_email: cleanEmail, contact_key: cKey, status: "PENDING" },

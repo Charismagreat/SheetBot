@@ -292,6 +292,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, evaluation });
     }
 
+    if (action === "dismiss_verification") {
+      const verificationUuid = String(body.verificationUuid || "").trim();
+      if (!verificationUuid) {
+        return NextResponse.json({ success: false, error: "verificationUuid가 필요합니다." }, { status: 400 });
+      }
+      const nowStr = getKoreanTimeString();
+      await updateRows(
+        "sheetbot_contact_verifications",
+        {
+          status: "DISMISSED",
+          deleted_at: nowStr,
+          deleted_by: userEmail,
+          updated_at: nowStr,
+        },
+        { filters: { user_email: userEmail, uuid: verificationUuid } }
+      );
+      return NextResponse.json({ success: true, dismissedUuid: verificationUuid });
+    }
+
     if (action === "lock_labels") {
       const contactKey = normalizeContactKey(body.contactKey || body.contactName || "");
       const lockedLabels: string[] = Array.isArray(body.lockedLabels)

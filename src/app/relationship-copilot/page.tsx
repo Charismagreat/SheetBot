@@ -990,10 +990,44 @@ export default function RelationshipCopilotPage() {
                       <h3 className="text-base font-bold text-amber-300">
                         🛡️ AI 상대방 의심 검증 체크리스트 &amp; 자가 체크 재평가
                       </h3>
-                      <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300">
-                        AI 1차 위험도 {activeVerification.ai_initial_risk_score} / 신뢰도{" "}
-                        {activeVerification.ai_initial_trust_score}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300">
+                          AI 1차 위험도 {activeVerification.ai_initial_risk_score} / 신뢰도{" "}
+                          {activeVerification.ai_initial_trust_score}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyAction === "dismiss_verify"}
+                          onClick={async () => {
+                            if (!window.confirm("이 의심 검증 체크리스트를 취소하고 삭제하시겠습니까?")) return;
+                            setBusyAction("dismiss_verify");
+                            try {
+                              const res = await apiFetch("/api/user/relationship", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "dismiss_verification",
+                                  verificationUuid: activeVerification.uuid,
+                                }),
+                              });
+                              const data = await res.json();
+                              if (data.success) {
+                                showToast("🗑️ 의심 검증 체크리스트를 취소·삭제했습니다.");
+                                setVerifications((prev) => prev.filter((v) => v.uuid !== activeVerification.uuid));
+                                setPendingVerifications((prev) => prev.filter((v) => v.uuid !== activeVerification.uuid));
+                                setLatestEvalResult(null);
+                              } else {
+                                showToast(data?.error || "검증 취소에 실패했습니다.");
+                              }
+                            } finally {
+                              setBusyAction(null);
+                            }
+                          }}
+                          className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                        >
+                          {busyAction === "dismiss_verify" ? "삭제 중..." : "✕ 검증 취소 · 삭제"}
+                        </button>
+                      </div>
                     </div>
                     <p className="mt-2 rounded-lg bg-amber-500/10 p-3 text-xs text-amber-100">
                       {activeVerification.trigger_reason}
