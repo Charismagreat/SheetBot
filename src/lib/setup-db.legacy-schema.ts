@@ -212,6 +212,15 @@ export async function setupDatabase(force = false): Promise<void> {
               await executeSQL('ALTER TABLE sheetbot_users ADD COLUMN instagram_id TEXT;');
             } catch {}
             try {
+              await executeSQL('ALTER TABLE sheetbot_users ADD COLUMN is_vip INTEGER DEFAULT 0;');
+            } catch {}
+            try {
+              await executeSQL('ALTER TABLE sheetbot_users ADD COLUMN vip_expires_at TEXT;');
+            } catch {}
+            try {
+              await executeSQL('ALTER TABLE sheetbot_users ADD COLUMN vip_note TEXT;');
+            } catch {}
+            try {
               await executeSQL('ALTER TABLE sheetbot_blog_posts ADD COLUMN naver_blog_id TEXT;');
             } catch {}
             try {
@@ -503,6 +512,9 @@ export async function setupDatabase(force = false): Promise<void> {
         { name: 'estimate_image_url', type: 'TEXT' }, // 간편 견적서 발행 웹앱 대표 썸네일/로고 이미지 URL
         { name: 'status', type: 'TEXT' }, // 'ACTIVE', 'SUSPENDED'
         { name: 'tier', type: 'TEXT' }, // 'FREE', 'PRO', 'ENTERPRISE'
+        { name: 'is_vip', type: 'INTEGER' }, // 0 | 1 (요금제 독립 CEO·경영진 VIP 전용 권한)
+        { name: 'vip_expires_at', type: 'TEXT' },
+        { name: 'vip_note', type: 'TEXT' },
         { name: 'note', type: 'TEXT' },
         { name: 'created_at', type: 'TEXT' },
         { name: 'last_login_at', type: 'TEXT' },
@@ -532,6 +544,15 @@ export async function setupDatabase(force = false): Promise<void> {
     } catch {}
     try {
       await executeSQL(`ALTER TABLE sheetbot_users ADD COLUMN instagram_id TEXT;`);
+    } catch {}
+    try {
+      await executeSQL(`ALTER TABLE sheetbot_users ADD COLUMN is_vip INTEGER DEFAULT 0;`);
+    } catch {}
+    try {
+      await executeSQL(`ALTER TABLE sheetbot_users ADD COLUMN vip_expires_at TEXT;`);
+    } catch {}
+    try {
+      await executeSQL(`ALTER TABLE sheetbot_users ADD COLUMN vip_note TEXT;`);
     } catch {}
 
     // 12. sheetbot_dispatch_logs 테이블 생성 (알림 발송 이력 대장)
