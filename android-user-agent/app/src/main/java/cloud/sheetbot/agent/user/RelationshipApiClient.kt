@@ -308,8 +308,8 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
                 val coach = coachObj?.let {
                     RelTacticalCoach(
                         headline = optCleanString(it, "headline"),
-                        recommendedTone = optCleanString(it, "recommendedTone"),
-                        cautionTip = optCleanString(it, "cautionTip")
+                        recommendedTone = optCleanString(it, "tacticalTip").ifBlank { optCleanString(it, "recommendedTone") },
+                        cautionTip = optCleanString(it, "avoidAction").ifBlank { optCleanString(it, "cautionTip") }
                     )
                 }
                 val verArr = json.optJSONArray("verifications") ?: JSONArray()
