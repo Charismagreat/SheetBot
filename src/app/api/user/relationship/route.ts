@@ -10,6 +10,7 @@ import {
   resolveSheetBotSelfTokens,
 } from "@/lib/relationship/backfill";
 import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
+import { classifyRelationshipContextWithAi } from "@/lib/relationship/ai-classifier";
 import {
   checkApiRateLimit,
   clampInputText,
@@ -309,6 +310,104 @@ export async function POST(req: NextRequest) {
         { filters: { user_email: userEmail, uuid: verificationUuid } }
       );
       return NextResponse.json({ success: true, dismissedUuid: verificationUuid });
+    }
+
+    if (action === "rejudge_with_ai") {
+      const contactKey = normalizeContactKey(body.contactKey || body.contactName || "");
+      if (!contactKey || contactKey === "unknown") {
+        return NextResponse.json({ success: false, error: "재판정할 프로필 키가 필요합니다." }, { status: 400 });
+      }
+      const [profRes, sigRes] = await Promise.all([
+        queryTable("sheetbot_contact_profiles", {
+          filters: { user_email: userEmail, contact_key: contactKey },
+          orderBy: "id",
+          orderDirection: "DESC",
+          limit: 1,
+        }).catch(() => ({ rows: [] })),
+        queryTable("sheetbot_contact_signals", {
+          filters: { user_email: userEmail, contact_key: contactKey },
+          orderBy: "id",
+          orderDirection: "DESC",
+          limit: 15,
+        }).catch(() => ({ rows: [] })),
+      ]);
+      const prof = (profRes.rows || []).find((r: any) => !r.deleted_at);
+      if (!prof) {
+        return NextResponse.json({ success: false, error: "프로필을 찾을 수 없습니다." }, { status: 404 });
+      }
+      const activeSignals = (sigRes.rows || []).filter((r: any) => !r.deleted_at);
+      const combinedText = [
+        prof.evidence_summary ? `[현재 요약] ${prof.evidence_summary}` : "",
+        ...activeSignals
+          .slice(0, 10)
+          .map((s: any) => `[${s.source_type || "LOG"} ${s.occurred_at || ""}] ${s.evidence_text || ""}`),
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 1500);
+
+      const parseArr = (raw: any) => {
+        try {
+          const a = typeof raw === "string" ? JSON.parse(raw) : raw;
+          return Array.isArray(a) ? a.map(String).filter(Boolean) : [];
+        } catch {
+          return [];
+        }
+      };
+
+      const ai = await classifyRelationshipContextWithAi({
+        contactName: String(prof.contact_name || body.contactName || contactKey),
+        channel: "종합 재판정",
+        conversationText: combinedText || String(prof.contact_name || ""),
+        messageCount: Math.max(1, Number(prof.signal_count || activeSignals.length || 1)),
+        previousState: {
+          trustScore: Number(prof.final_trust_score ?? 65),
+          riskScore: Number(prof.final_risk_score ?? 15),
+          closeness: Number(prof.closeness ?? 50),
+          favorability: Number(prof.favorability ?? 10),
+          signalCount: Number(prof.signal_count ?? 1),
+          lockedLabels: parseArr(prof.locked_labels_json),
+          autoLabels: parseArr(prof.multi_labels_json),
+          previousSummary: String(prof.evidence_summary || ""),
+          riskGrade: String(prof.risk_grade || "보통"),
+        },
+      });
+
+      const finalRisk = Math.round(ai.riskUrgency * 0.55 + ai.fraudRisk * 0.45);
+      const finalTrust = Math.round(ai.authenticityConsistency * 0.65 + (100 - finalRisk) * 0.35);
+      const riskGrade = finalRisk >= 65 ? "고위험" : finalRisk >= 40 ? "주의" : finalRisk >= 22 ? "보통" : "안전";
+      const prevTrust = Number(prof.final_trust_score ?? 65);
+      const trend = finalTrust - prevTrust >= 5 ? "상승" : prevTrust - finalTrust >= 5 ? "하락" : "유지";
+      const locked = parseArr(prof.locked_labels_json);
+      const mergedLabels = Array.from(new Set([...locked, ...ai.inferredLabels]));
+      const nowStr = getKoreanTimeString();
+
+      const patchPayload = {
+        multi_labels_json: JSON.stringify(mergedLabels),
+        closeness: ai.closeness,
+        favorability: ai.favorability,
+        interest: ai.interest,
+        risk_urgency: ai.riskUrgency,
+        fraud_risk: ai.fraudRisk,
+        authenticity_consistency: ai.authenticityConsistency,
+        final_trust_score: finalTrust,
+        final_risk_score: finalRisk,
+        risk_grade: riskGrade,
+        trend,
+        evidence_summary: ai.summary || String(prof.evidence_summary || ""),
+        updated_at: nowStr,
+        updated_by: `ai_rejudge:${userEmail}`,
+      };
+
+      await updateRows("sheetbot_contact_profiles", patchPayload, {
+        filters: { user_email: userEmail, contact_key: contactKey },
+      });
+
+      return NextResponse.json({
+        success: true,
+        profile: { ...prof, ...patchPayload },
+        aiAssessment: ai,
+      });
     }
 
     if (action === "lock_labels") {

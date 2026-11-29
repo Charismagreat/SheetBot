@@ -856,11 +856,16 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 Toast.makeText(this@RelationshipCopilotActivity, detail.error ?: "상세 정보를 불러올 수 없습니다.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            showNativeDetailModal(profile, detail.verifications)
+            showNativeDetailModal(profile, detail.signals, detail.tacticalCoach, detail.verifications)
         }
     }
 
-    private fun showNativeDetailModal(initialProfile: RelProfile, initialVerifications: List<RelVerification>) {
+    private fun showNativeDetailModal(
+        initialProfile: RelProfile,
+        initialSignals: List<RelSignal>,
+        initialCoach: RelTacticalCoach?,
+        initialVerifications: List<RelVerification>
+    ) {
         var currentProfile = initialProfile
         var currentVerifications = initialVerifications
         val dialog = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
@@ -928,7 +933,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             setPadding(dp(14), dp(14), dp(14), dp(28))
         }
 
-        // 1. 점수 & 바로가기 (전화/문자) 카드
+        // 1. 🧠 AI 최종 판단 상태 리포트 카드 (추세 · 6대 지표 게이지 · 누적 요약 · 5초 코칭 · 근거 타임라인 · AI 즉시 재판정)
         val infoCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg("#FFFFFF", "#E2E8F0", 16)
@@ -938,25 +943,172 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(12) }
         }
-        infoCard.addView(TextView(this).apply {
-            text = "${currentProfile.riskGrade}  |  신뢰 ${currentProfile.trustScore}  ·  위험 ${currentProfile.riskScore}  ·  친밀 ${currentProfile.closeness}"
-            textSize = 13.5f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#0F172A"))
-        })
-        if (currentProfile.evidenceSummary.isNotBlank()) {
-            infoCard.addView(TextView(this).apply {
-                text = currentProfile.evidenceSummary
-                textSize = 12f
-                setTextColor(Color.parseColor("#475569"))
-                background = roundBg("#F8FAFC", null, 10)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(8) }
+
+        val statusReportBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var showTimeline = false
+
+        fun renderStatusReport() {
+            statusReportBox.removeAllViews()
+            val topHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            topHeader.addView(TextView(this).apply {
+                text = "🧠 AI 최종 판단: ${currentProfile.riskGrade} (${currentProfile.trend})"
+                textSize = 13.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#312E81"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
+            topHeader.addView(TextView(this).apply {
+                text = "🧠 AI 재판정"
+                textSize = 11f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#4338CA"))
+                background = roundBg("#EEF2FF", "#C7D2FE", 8)
+                setPadding(dp(9), dp(5), dp(9), dp(5))
+                setOnClickListener {
+                    Toast.makeText(this@RelationshipCopilotActivity, "🧠 최신 AI 맥락 재판정 중...", Toast.LENGTH_SHORT).show()
+                    lifecycleScope.launch {
+                        val r = api.rejudgeWithAi(currentProfile)
+                        Toast.makeText(this@RelationshipCopilotActivity, r.message.ifBlank { r.error ?: "완료" }, Toast.LENGTH_LONG).show()
+                        if (r.success && r.profile != null) {
+                            currentProfile = r.profile
+                            renderStatusReport()
+                            loadData()
+                        }
+                    }
+                }
+            })
+            statusReportBox.addView(topHeader)
+
+            statusReportBox.addView(TextView(this).apply {
+                text = "누적 ${currentProfile.signalCount}건" +
+                    if (currentProfile.updatedAt.isNotBlank()) " · 최종 판정 ${currentProfile.updatedAt}" else ""
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#64748B"))
+                setPadding(0, dp(3), 0, dp(8))
+            })
+
+            // 6대 지표 게이지 2행 x 3열
+            val metrics = listOf(
+                Triple("신뢰도", currentProfile.trustScore, "#4F46E5"),
+                Triple("위험도", currentProfile.riskScore, if (currentProfile.riskScore >= 40) "#E11D48" else "#10B981"),
+                Triple("친밀도", currentProfile.closeness, "#0EA5E9"),
+                Triple("우호도", ((currentProfile.favorability + 100) / 2).coerceIn(0, 100), "#14B8A6"),
+                Triple("관심도", currentProfile.interest, "#8B5CF6"),
+                Triple("진정성", currentProfile.authenticity, "#F59E0B")
+            )
+            metrics.chunked(3).forEach { rowMetrics ->
+                val mRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(6) }
+                }
+                rowMetrics.forEachIndexed { idx, (label, pct, barColor) ->
+                    val cell = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = roundBg("#F8FAFC", "#E2E8F0", 10)
+                        setPadding(dp(8), dp(6), dp(8), dp(6))
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (idx < 2) marginEnd = dp(5)
+                        }
+                    }
+                    val displayVal = if (label == "우호도") "${currentProfile.favorability}" else "$pct"
+                    cell.addView(TextView(this).apply {
+                        text = "$label  $displayVal"
+                        textSize = 10.5f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.parseColor("#334155"))
+                    })
+                    val track = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        background = roundBg("#E2E8F0", null, 4)
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).apply {
+                            topMargin = dp(4)
+                        }
+                    }
+                    val w = pct.coerceIn(4, 100).toFloat()
+                    track.addView(View(this).apply {
+                        background = roundBg(barColor, null, 4)
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, w)
+                    })
+                    track.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, (100f - w).coerceAtLeast(0f))
+                    })
+                    cell.addView(track)
+                    mRow.addView(cell)
+                }
+                statusReportBox.addView(mRow)
+            }
+
+            if (currentProfile.evidenceSummary.isNotBlank()) {
+                statusReportBox.addView(TextView(this).apply {
+                    text = "📌 AI 누적 종합 요약\n${currentProfile.evidenceSummary}"
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#334155"))
+                    background = roundBg("#F8FAFC", "#E2E8F0", 10)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(4) }
+                })
+            }
+
+            if (initialCoach != null && (initialCoach.headline.isNotBlank() || initialCoach.recommendedTone.isNotBlank())) {
+                val coachLines = buildString {
+                    append("🎯 5초 대응 코칭")
+                    if (initialCoach.headline.isNotBlank()) append(" · ${initialCoach.headline}")
+                    if (initialCoach.recommendedTone.isNotBlank()) append("\n• 권장 태도: ${initialCoach.recommendedTone}")
+                    if (initialCoach.cautionTip.isNotBlank()) append("\n• 주의: ${initialCoach.cautionTip}")
+                }
+                statusReportBox.addView(TextView(this).apply {
+                    text = coachLines
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#065F46"))
+                    background = roundBg("#ECFDF5", "#A7F3D0", 10)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(6) }
+                })
+            }
+
+            if (initialSignals.isNotEmpty()) {
+                statusReportBox.addView(TextView(this).apply {
+                    text = if (showTimeline) "▲ 최근 판단 근거 타임라인 접기" else "▼ 최근 판단 근거 타임라인 (${initialSignals.size}건)"
+                    textSize = 11.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#4F46E5"))
+                    setPadding(0, dp(8), 0, dp(2))
+                    setOnClickListener {
+                        showTimeline = !showTimeline
+                        renderStatusReport()
+                    }
+                })
+                if (showTimeline) {
+                    initialSignals.take(5).forEach { s ->
+                        statusReportBox.addView(TextView(this).apply {
+                            text = "[${s.sourceType}] ${s.occurredAt}\n${s.evidenceText.take(140)}"
+                            textSize = 11f
+                            setTextColor(Color.parseColor("#475569"))
+                            background = roundBg("#F8FAFC", "#E2E8F0", 8)
+                            setPadding(dp(8), dp(6), dp(8), dp(6))
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { topMargin = dp(4) }
+                        })
+                    }
+                }
+            }
         }
+        renderStatusReport()
+        infoCard.addView(statusReportBox)
 
         val resolvedDisplayPhone = currentProfile.contactPhone.ifBlank {
             resolvePhoneFromDeviceContacts(currentProfile.contactName)

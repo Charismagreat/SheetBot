@@ -24,9 +24,25 @@ data class RelProfile(
     val interest: Int,
     val trustScore: Int,
     val riskScore: Int,
+    val authenticity: Int = 75,
     val riskGrade: String,
+    val trend: String = "유지",
     val signalCount: Int,
-    val evidenceSummary: String
+    val evidenceSummary: String,
+    val updatedAt: String = ""
+)
+
+data class RelSignal(
+    val sourceType: String,
+    val sourceRef: String,
+    val occurredAt: String,
+    val evidenceText: String
+)
+
+data class RelTacticalCoach(
+    val headline: String,
+    val recommendedTone: String,
+    val cautionTip: String
 )
 
 data class RelVerification(
@@ -66,6 +82,8 @@ data class RelListResponse(
 data class RelDetailResponse(
     val success: Boolean,
     val profile: RelProfile? = null,
+    val signals: List<RelSignal> = emptyList(),
+    val tacticalCoach: RelTacticalCoach? = null,
     val verifications: List<RelVerification> = emptyList(),
     val error: String? = null
 )
@@ -167,9 +185,12 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
             interest = obj.optInt("interest", 0),
             trustScore = obj.optInt("final_trust_score", 50),
             riskScore = obj.optInt("final_risk_score", 15),
+            authenticity = obj.optInt("authenticity_consistency", 75),
             riskGrade = optCleanString(obj, "risk_grade", "안전"),
+            trend = optCleanString(obj, "trend", "유지"),
             signalCount = obj.optInt("signal_count", 0),
-            evidenceSummary = optCleanString(obj, "evidence_summary")
+            evidenceSummary = optCleanString(obj, "evidence_summary"),
+            updatedAt = optCleanString(obj, "updated_at")
         )
     }
 
@@ -273,6 +294,24 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
                     return@withContext RelDetailResponse(false, error = json.optString("error", "상세 조회 실패"))
                 }
                 val profObj = json.optJSONObject("profile")
+                val sigArr = json.optJSONArray("signals") ?: JSONArray()
+                val signals = (0 until sigArr.length()).mapNotNull { i ->
+                    val o = sigArr.optJSONObject(i) ?: return@mapNotNull null
+                    RelSignal(
+                        sourceType = optCleanString(o, "source_type", "LOG"),
+                        sourceRef = optCleanString(o, "source_ref"),
+                        occurredAt = optCleanString(o, "occurred_at").ifBlank { optCleanString(o, "created_at") },
+                        evidenceText = optCleanString(o, "evidence_text")
+                    )
+                }
+                val coachObj = json.optJSONObject("tacticalCoach")
+                val coach = coachObj?.let {
+                    RelTacticalCoach(
+                        headline = optCleanString(it, "headline"),
+                        recommendedTone = optCleanString(it, "recommendedTone"),
+                        cautionTip = optCleanString(it, "cautionTip")
+                    )
+                }
                 val verArr = json.optJSONArray("verifications") ?: JSONArray()
                 val verList = (0 until verArr.length()).mapNotNull { i ->
                     verArr.optJSONObject(i)?.let { parseVerification(it) }
@@ -280,6 +319,8 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
                 RelDetailResponse(
                     success = true,
                     profile = profObj?.let { parseProfile(it) },
+                    signals = signals,
+                    tacticalCoach = coach,
                     verifications = verList
                 )
             }
@@ -394,6 +435,30 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
                 RelActionResponse(true, "🗑️ 검증 체크리스트를 취소·삭제했습니다.")
             } else {
                 RelActionResponse(false, error = json.optString("error", "검증 취소 실패"))
+            }
+        } catch (e: Exception) {
+            RelActionResponse(false, error = e.localizedMessage)
+        }
+    }
+
+    suspend fun rejudgeWithAi(profile: RelProfile): RelActionResponse {
+        return try {
+            val json = postAction(
+                JSONObject()
+                    .put("action", "rejudge_with_ai")
+                    .put("contactKey", profile.contactKey)
+                    .put("contactName", profile.contactName)
+            )
+            if (json.optBoolean("success", false)) {
+                val updated = json.optJSONObject("profile")?.let { parseProfile(it) }
+                val msg = if (updated != null) {
+                    "🧠 AI 재판정 완료: ${updated.riskGrade} (신뢰 ${updated.trustScore} · 위험 ${updated.riskScore})"
+                } else {
+                    "🧠 AI 재판정이 완료되었습니다."
+                }
+                RelActionResponse(true, msg, profile = updated)
+            } else {
+                RelActionResponse(false, error = json.optString("error", "AI 재판정 실패"))
             }
         } catch (e: Exception) {
             RelActionResponse(false, error = e.localizedMessage)
