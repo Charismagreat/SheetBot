@@ -15,6 +15,7 @@ import {
   SignalSourceType,
 } from "@/lib/relationship-intelligence";
 import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
+import { classifyRelationshipContextWithAi } from "@/lib/relationship/ai-classifier";
 
 const IGNORE_NAMES = new Set([
   "",
@@ -279,10 +280,22 @@ export async function backfillSheetBotRelationships(
       skippedAlreadySynced++;
       continue;
     }
-    const closeness = Math.min(92, 35 + Math.round(Math.log2(c.count + 1) * 14));
-    const hasRed = c.redFlags.size > 0;
-    const riskUrgency = hasRed ? Math.min(85, 40 + c.redFlags.size * 15) : 18;
-    const fraudRisk = hasRed ? Math.min(75, 25 + c.redFlags.size * 15) : 12;
+    const rawContext = `[기존 이력 소급분석 · 누적 ${c.count}건] ${c.snippets.join(" | ")}`.slice(0, 1200);
+    const ai = await classifyRelationshipContextWithAi({
+      contactName: c.contactName,
+      channel: c.sourceType,
+      conversationText: rawContext,
+      messageCount: c.count,
+    });
+
+    if (ai.isNoticeOrSpam) {
+      skippedAlreadySynced++;
+      continue;
+    }
+
+    const evidenceText = ai.summary
+      ? `[기존 이력 소급분석 · 누적 ${c.count}건] ${ai.summary}`.slice(0, 600)
+      : rawContext.slice(0, 600);
 
     try {
       await ingestContactSignal({
@@ -291,21 +304,22 @@ export async function backfillSheetBotRelationships(
         phoneNumber: c.phoneNumber || undefined,
         sourceType: c.sourceType,
         sourceRef: "backfill:history",
-        closeness,
-        favorability: hasRed ? -15 : Math.min(45, 10 + c.count * 3),
-        interest: Math.min(85, 40 + c.count * 4),
-        riskUrgency,
-        fraudRisk,
-        authenticityConsistency: hasRed ? 55 : 76,
-        detectedRedFlags: hasRed ? Array.from(c.redFlags) : undefined,
-        evidenceText: `[기존 이력 소급분석 · 누적 ${c.count}건] ${c.snippets.join(" | ")}`.slice(0, 600),
-        confidence: 0.78,
+        multiLabels: ai.inferredLabels.length > 0 ? ai.inferredLabels : undefined,
+        closeness: ai.closeness,
+        favorability: ai.favorability,
+        interest: ai.interest,
+        riskUrgency: ai.riskUrgency,
+        fraudRisk: ai.fraudRisk,
+        authenticityConsistency: ai.authenticityConsistency,
+        detectedRedFlags: ai.detectedRedFlags.length > 0 ? ai.detectedRedFlags : undefined,
+        evidenceText,
+        confidence: ai.usedAi ? 0.88 : 0.75,
         occurredAt: c.latestOccurredAt,
       });
       processedContacts++;
       if (sampleContacts.length < 8) sampleContacts.push(c.contactName);
 
-      if (hasRed && autoVerificationsCreated < 3) {
+      if (ai.needsVerification && autoVerificationsCreated < 5) {
         const cKey = normalizeContactKey(c.phoneNumber || c.contactName);
         const existingPending = await queryTable("sheetbot_contact_verifications", {
           filters: { user_email: cleanEmail, contact_key: cKey, status: "PENDING" },
@@ -317,7 +331,7 @@ export async function backfillSheetBotRelationships(
             userEmail: cleanEmail,
             contactName: c.contactName,
             phoneNumber: c.phoneNumber || undefined,
-            recentContextText: `[감지된 위험 키워드: ${Array.from(c.redFlags).join(", ")}] [기존 이력 소급분석] ${c.snippets.join(" | ")}`.slice(0, 600),
+            recentContextText: `${ai.detectedRedFlags.length > 0 ? `[AI 포착 위험: ${ai.detectedRedFlags.join(", ")}] ` : ""}${evidenceText}`,
             persist: true,
           }).catch(() => {});
           autoVerificationsCreated++;

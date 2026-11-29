@@ -15,20 +15,7 @@ import {
   normalizeContactKey,
 } from "@/lib/relationship-intelligence";
 import { isAutomatedNoticeOrSpam } from "@/lib/relationship/noise-filter";
-
-const HIGH_PRECISION_RED_FLAG_PATTERNS: Array<{ label: string; re: RegExp }> = [
-  { label: "개인계좌 입금 요구", re: /개인\s*계좌로?\s*(입금|송금|이체|보내|부탁)/i },
-  { label: "선입금 압박", re: /선입금\s*(요구|압박|먼저|해야|부탁|안\s*되면)/i },
-  { label: "현금 거래 강요", re: /현금으로만|무조건\s*현금|세금계산서\s*없이/i },
-  { label: "급전 차용 요구", re: /급전\s*(빌려|좀|부탁|필요|구해)/i },
-  { label: "원금·고수익 보장", re: /원금\s*보장|고수익\s*보장|무조건\s*수익/i },
-  { label: "법적 분쟁·사기 경보", re: /내용증명\s*(발송|보냈|받았)|고소장|형사\s*고소|사기\s*(신고|당했|꾼|의심)|가압류|압류\s*진행/i },
-];
-
-function detectHighPrecisionRedFlags(text: string): string[] {
-  if (!text) return [];
-  return HIGH_PRECISION_RED_FLAG_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.label);
-}
+import { classifyRelationshipContextWithAi } from "@/lib/relationship/ai-classifier";
 
 const IGNORE_SENDERS = new Set([
   "",
@@ -89,8 +76,19 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
     const directionPrefix = params.mine ? "(내 발신) " : "";
     const evidenceText = `${evidencePrefix}${directionPrefix}${text}`.slice(0, 600);
 
-    const matchedFlags = detectHighPrecisionRedFlags(text);
-    const hasRedFlags = matchedFlags.length > 0;
+    // 🧠 1차 판별부터 AI가 직접 공지 여부·태그·신뢰/위험 점수·검증 필요성을 정밀 판단
+    const ai = await classifyRelationshipContextWithAi({
+      contactName: candidateName.slice(0, 80),
+      channel: params.isGroupChat ? `카카오톡 단톡방 (${rawRoom})` : "카카오톡 1:1",
+      conversationText: evidenceText,
+      messageCount: 1,
+    });
+
+    if (ai.isNoticeOrSpam) return;
+
+    const finalEvidence = ai.summary
+      ? `${evidencePrefix}${ai.summary} | ${text}`.slice(0, 600)
+      : evidenceText;
 
     const ingestRes = await ingestContactSignal({
       userEmail: cleanEmail,
@@ -98,18 +96,22 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
       phoneNumber: extractedPhone || undefined,
       sourceType: "KAKAO",
       sourceRef: params.sourceRef || (rawRoom ? `kakao:${rawRoom}` : "kakao"),
-      riskUrgency: hasRedFlags ? Math.min(88, 48 + matchedFlags.length * 14) : undefined,
-      fraudRisk: hasRedFlags ? Math.min(82, 35 + matchedFlags.length * 15) : undefined,
-      detectedRedFlags: hasRedFlags ? matchedFlags : undefined,
-      evidenceText,
-      confidence: 0.72,
+      multiLabels: ai.inferredLabels.length > 0 ? ai.inferredLabels : undefined,
+      closeness: ai.closeness,
+      favorability: ai.favorability,
+      interest: ai.interest,
+      riskUrgency: ai.riskUrgency,
+      fraudRisk: ai.fraudRisk,
+      authenticityConsistency: ai.authenticityConsistency,
+      detectedRedFlags: ai.detectedRedFlags.length > 0 ? ai.detectedRedFlags : undefined,
+      evidenceText: finalEvidence,
+      confidence: ai.usedAi ? 0.88 : 0.72,
       occurredAt: params.occurredAt,
     });
 
-    const finalRisk = Number(ingestRes?.profile?.final_risk_score ?? 0);
     const lockedLabelsStr = String(ingestRes?.profile?.locked_labels_json || "");
     const isLockedFamily = lockedLabelsStr.includes('"가족"');
-    if (!isLockedFamily && (hasRedFlags || finalRisk >= 60)) {
+    if (!isLockedFamily && ai.needsVerification) {
       const cKey = normalizeContactKey(extractedPhone || candidateName);
       const existingPending = await queryTable("sheetbot_contact_verifications", {
         filters: { user_email: cleanEmail, contact_key: cKey, status: "PENDING" },
@@ -121,7 +123,7 @@ export async function ingestKakaoRelationshipSignalIfVip(params: {
           userEmail: cleanEmail,
           contactName: candidateName.slice(0, 80),
           phoneNumber: extractedPhone || undefined,
-          recentContextText: `${matchedFlags.length > 0 ? `[감지된 위험 키워드: ${matchedFlags.join(", ")}] ` : ""}${evidenceText}`,
+          recentContextText: `${ai.detectedRedFlags.length > 0 ? `[AI 포착 위험: ${ai.detectedRedFlags.join(", ")}] ` : ""}${finalEvidence}`,
           persist: true,
         }).catch((e) => console.warn("[RelationshipKakaoHook] 자동 검증 생성 경고:", e?.message));
       }
