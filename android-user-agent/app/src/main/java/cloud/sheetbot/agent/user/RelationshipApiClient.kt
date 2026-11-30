@@ -88,6 +88,18 @@ data class RelDetailResponse(
     val error: String? = null
 )
 
+data class RelRejudgeChunkResponse(
+    val success: Boolean,
+    val updatedCount: Int = 0,
+    val removedNoise: Int = 0,
+    val mergedCount: Int = 0,
+    val fixedCount: Int = 0,
+    val total: Int = 0,
+    val nextOffset: Int = 0,
+    val hasMore: Boolean = false,
+    val error: String? = null
+)
+
 data class RelActionResponse(
     val success: Boolean,
     val message: String = "",
@@ -465,28 +477,33 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
         }
     }
 
-    /** 🧠 전체 프로필 오염 정리 · 중복 병합 · 100% AI 일괄 재판정 */
-    suspend fun rejudgeAllWithAi(limit: Int = 35): RelActionResponse {
+    /** 🧠 전체 프로필 청크 단위(기본 5명 병렬) 오염 정리 · 중복 병합 · AI 일괄 재판정 (프록시 60초 타임아웃 원천 차단) */
+    suspend fun rejudgeAllChunk(offset: Int = 0, batchSize: Int = 5): RelRejudgeChunkResponse {
         return try {
             val body = JSONObject()
                 .put("action", "rejudge_all_with_ai")
-                .put("limit", limit)
+                .put("offset", offset)
+                .put("batchSize", batchSize)
             val json = postAction(body)
             if (json.optBoolean("success", false)) {
-                val updated = json.optInt("updatedCount", 0)
-                val removed = json.optInt("removedNoise", 0)
                 val cleanup = json.optJSONObject("cleanup")
                 val merged = cleanup?.optInt("mergedDuplicateCount", 0) ?: 0
                 val fixed = (cleanup?.optInt("fixedPhoneCount", 0) ?: 0) + (cleanup?.optInt("fixedNameCount", 0) ?: 0)
-                val msg = "🧠 전체 AI 재판정 완료: ${updated}명 재평가 · 노이즈 ${removed}건 정리" +
-                    (if (merged > 0) " · 중복 ${merged}건 병합" else "") +
-                    (if (fixed > 0) " · 표기 ${fixed}건 교정" else "")
-                RelActionResponse(true, msg)
+                RelRejudgeChunkResponse(
+                    success = true,
+                    updatedCount = json.optInt("updatedCount", 0),
+                    removedNoise = json.optInt("removedNoise", 0),
+                    mergedCount = merged,
+                    fixedCount = fixed,
+                    total = json.optInt("total", 0),
+                    nextOffset = json.optInt("nextOffset", offset + batchSize),
+                    hasMore = json.optBoolean("hasMore", false)
+                )
             } else {
-                RelActionResponse(false, error = json.optString("error", "전체 AI 재판정 실패"))
+                RelRejudgeChunkResponse(false, error = json.optString("error", "전체 AI 재판정 실패"))
             }
         } catch (e: Exception) {
-            RelActionResponse(false, error = e.localizedMessage)
+            RelRejudgeChunkResponse(false, error = e.localizedMessage ?: "네트워크 연결 오류")
         }
     }
 

@@ -878,32 +878,69 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         if (isRejudgingAll) return
         AlertDialog.Builder(this)
             .setTitle("🧠 전체 AI 재판정")
-            .setMessage("기존 프로필의 오염 데이터(가짜 번호·날짜 이름·SaaS/공지)를 정리하고 중복 인물을 병합한 뒤, 최신 100% AI 맥락 엔진으로 일괄 재판정합니다.\n(최대 30~60초 소요될 수 있습니다)")
+            .setMessage("기존 프로필의 오염 데이터(가짜 번호·날짜 이름·SaaS/공지)를 정리하고 중복 인물을 병합한 뒤, 최신 100% AI 맥락 엔진으로 5명씩 안전하게 일괄 재판정합니다.")
             .setPositiveButton("실행") { _, _ ->
                 isRejudgingAll = true
                 btnRejudgeAll.isEnabled = false
-                btnRejudgeAll.text = "⏳ 분석중... (오염 정리 · 중복 병합 · AI 재판정 중)"
+                btnRejudgeAll.text = "⏳ 분석중... (오염 정리 · 중복 병합 중)"
                 btnRejudgeAll.setTextColor(Color.parseColor("#92400E"))
                 btnRejudgeAll.background = roundBg("#FEF3C7", "#F59E0B", 11)
                 setLoading(
                     true,
-                    "🧠 분석중... 오염 정리·중복 병합 및 전체 AI 재판정을 진행 중입니다.",
+                    "🧠 분석중... 오염 정리·중복 병합 및 AI 재판정을 시작합니다.",
                     isAnalyzing = true
                 )
                 lifecycleScope.launch {
-                    val res = api.rejudgeAllWithAi(35)
+                    var offset = 0
+                    var totalUpdated = 0
+                    var totalRemoved = 0
+                    var totalMerged = 0
+                    var totalFixed = 0
+                    var totalCount = 0
+                    var errorMsg: String? = null
+
+                    while (true) {
+                        if (offset > 0 && totalCount > 0) {
+                            val done = offset.coerceAtMost(totalCount)
+                            btnRejudgeAll.text = "⏳ 분석중... ($done / ${totalCount}명 완료)"
+                            setLoading(
+                                true,
+                                "🧠 분석중... ($done / ${totalCount}명 AI 재판정 완료)",
+                                isAnalyzing = true
+                            )
+                        }
+                        val chunk = api.rejudgeAllChunk(offset = offset, batchSize = 5)
+                        if (!chunk.success) {
+                            errorMsg = chunk.error ?: "전체 AI 재판정 중 오류 발생"
+                            break
+                        }
+                        totalUpdated += chunk.updatedCount
+                        totalRemoved += chunk.removedNoise
+                        totalMerged += chunk.mergedCount
+                        totalFixed += chunk.fixedCount
+                        if (chunk.total > 0) totalCount = chunk.total
+                        if (!chunk.hasMore || chunk.nextOffset <= offset) {
+                            break
+                        }
+                        offset = chunk.nextOffset
+                    }
+
                     isRejudgingAll = false
                     btnRejudgeAll.isEnabled = true
                     btnRejudgeAll.text = "🧠 전체 AI 재판정 (오염 정리 · 중복 병합 포함)"
                     btnRejudgeAll.setTextColor(Color.parseColor("#4338CA"))
                     btnRejudgeAll.background = roundBg("#EEF2FF", "#A5B4FC", 11)
                     setLoading(false)
-                    Toast.makeText(
-                        this@RelationshipCopilotActivity,
-                        res.message.ifBlank { res.error ?: "완료" },
-                        Toast.LENGTH_LONG
-                    ).show()
-                    if (res.success) loadData()
+
+                    val toastMsg = if (errorMsg != null) {
+                        "⚠️ 일부 중단 (${totalUpdated}명 완료): $errorMsg"
+                    } else {
+                        "✅ 전체 AI 재판정 완료! ${totalUpdated}명 재평가 · 노이즈 ${totalRemoved}건 정리" +
+                            (if (totalMerged > 0) " · 중복 ${totalMerged}건 병합" else "") +
+                            (if (totalFixed > 0) " · 표기 ${totalFixed}건 교정" else "")
+                    }
+                    Toast.makeText(this@RelationshipCopilotActivity, toastMsg, Toast.LENGTH_LONG).show()
+                    loadData()
                 }
             }
             .setNegativeButton("취소", null)
