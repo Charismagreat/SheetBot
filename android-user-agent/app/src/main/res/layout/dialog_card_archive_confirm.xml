@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 🌟 시트봇 보관함 보관 여부 확인 프리미엄 팝업 다이얼로그 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -16,10 +17,11 @@
         android:layout_marginBottom="14dp">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="26dp"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:text="📦"
-            android:textSize="22sp"
+            android:textSize="18sp"
             android:layout_marginEnd="8dp" />
 
         <TextView
@@ -50,7 +52,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#FFFFFF"
+        android:background="@drawable/bg_input_field"
         android:padding="14dp"
         android:layout_marginBottom="16dp">
 
@@ -69,43 +71,55 @@
             android:layout_height="wrap_content"
             android:text="이 카드를 시트봇 보관함으로 이동하시겠습니까?\n홈 화면에서 숨겨지며, 언제든 보관함에서 다시 꺼낼 수 있습니다."
             android:textColor="#475569"
-            android:textSize="11sp"
-            android:lineSpacingMultiplier="1.2" />
+            android:textSize="11.5sp"
+            android:lineSpacingMultiplier="1.25" />
     </LinearLayout>
 
-    <!-- 3. 하단 버튼 바 ([취소] / [보관함에 보관]) -->
+    <!-- 3. 하단 버튼 바 ([취소] / [📦 보관하기]) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center">
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnConfirmCancel"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:minHeight="0dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:backgroundTint="#E2E8F0"
-            android:text="✕ 취소"
-            android:textColor="#475569"
-            android:textSize="12sp"
+            android:singleLine="true"
+            android:maxLines="1"
+            android:textAllCaps="false"
+            android:text="취소"
+            android:textColor="#334155"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            app:backgroundTint="#F1F5F9"
+            app:strokeColor="#CBD5E1"
+            app:strokeWidth="1dp"
+            app:cornerRadius="10dp"
             android:layout_marginEnd="8dp" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnConfirmArchive"
             android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1.2"
+            android:layout_height="44dp"
+            android:layout_weight="1"
             android:minHeight="0dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:backgroundTint="#7C3AED"
-            android:text="📦 보관함에 보관"
+            android:singleLine="true"
+            android:maxLines="1"
+            android:textAllCaps="false"
+            android:text="📦 보관하기"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            app:backgroundTint="#4F46E5"
+            app:cornerRadius="10dp" />
     </LinearLayout>
 </LinearLayout>
