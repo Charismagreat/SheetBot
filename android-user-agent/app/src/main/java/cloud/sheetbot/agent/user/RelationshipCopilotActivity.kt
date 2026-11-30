@@ -1107,6 +1107,10 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     ) {
         var currentProfile = initialProfile
         var currentVerifications = initialVerifications
+        val resolvedDisplayName = resolveDisplayNameForCard(currentProfile)
+        val resolvedDisplayPhone = currentProfile.contactPhone.ifBlank {
+            resolvePhoneFromDeviceContacts(resolvedDisplayName)
+        }
         val dialog = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
 
         val root = LinearLayout(this).apply {
@@ -1114,12 +1118,12 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#F8FAFC"))
         }
 
-        // 상단 헤더
+        // 상단 헤더 (주소록 치환 이름 + 전화번호 서브라인)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.WHITE)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             elevation = dp(2).toFloat()
         }
         header.addView(TextView(this).apply {
@@ -1130,13 +1134,26 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             setPadding(dp(6), dp(6), dp(10), dp(6))
             setOnClickListener { dialog.dismiss() }
         })
-        header.addView(TextView(this).apply {
-            text = currentProfile.contactName
-            textSize = 16f
+        val headerTitleBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        headerTitleBox.addView(TextView(this).apply {
+            text = resolvedDisplayName
+            textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#0F172A"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
+        val nameDigits = resolvedDisplayName.replace(Regex("\\D"), "")
+        val phoneDigits = resolvedDisplayPhone.replace(Regex("\\D"), "")
+        if (resolvedDisplayPhone.isNotBlank() && (nameDigits.isBlank() || nameDigits != phoneDigits)) {
+            headerTitleBox.addView(TextView(this).apply {
+                text = resolvedDisplayPhone
+                textSize = 11f
+                setTextColor(Color.parseColor("#64748B"))
+            })
+        }
+        header.addView(headerTitleBox)
         header.addView(TextView(this).apply {
             text = "🙈 본인/제외"
             textSize = 11.5f
@@ -1147,7 +1164,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             setOnClickListener {
                 AlertDialog.Builder(this@RelationshipCopilotActivity)
                     .setTitle("프로필 제외")
-                    .setMessage("'${currentProfile.contactName}' 프로필을 목록에서 영구 제외하시겠습니까?")
+                    .setMessage("'$resolvedDisplayName' 프로필을 목록에서 영구 제외하시겠습니까?")
                     .setPositiveButton("제외") { _, _ ->
                         lifecycleScope.launch {
                             val r = api.excludeProfiles(listOf(currentProfile.contactKey))
@@ -1222,17 +1239,26 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             statusReportBox.addView(topHeader)
 
             statusReportBox.addView(TextView(this).apply {
-                text = "누적 ${currentProfile.signalCount}건" +
+                val timelineHint = if (initialSignals.isNotEmpty() && initialSignals.size != currentProfile.signalCount) {
+                    " (타임라인 ${initialSignals.size}건)"
+                } else ""
+                text = "누적 ${currentProfile.signalCount}건$timelineHint" +
                     if (currentProfile.updatedAt.isNotBlank()) " · 최종 판정 ${currentProfile.updatedAt}" else ""
                 textSize = 10.5f
                 setTextColor(Color.parseColor("#64748B"))
                 setPadding(0, dp(3), 0, dp(8))
             })
 
-            // 6대 지표 게이지 2행 x 3열
+            // 6대 지표 게이지 2행 x 3열 (위험도 등급별 색상 통일 + 우호도 부호·중립 기준선)
+            val riskBarColor = when {
+                currentProfile.riskScore >= 65 -> "#E11D48"
+                currentProfile.riskScore >= 40 -> "#F59E0B"
+                currentProfile.riskScore >= 22 -> "#2563EB"
+                else -> "#10B981"
+            }
             val metrics = listOf(
                 Triple("신뢰도", currentProfile.trustScore, "#4F46E5"),
-                Triple("위험도", currentProfile.riskScore, if (currentProfile.riskScore >= 40) "#E11D48" else "#10B981"),
+                Triple("위험도", currentProfile.riskScore, riskBarColor),
                 Triple("친밀도", currentProfile.closeness, "#0EA5E9"),
                 Triple("우호도", ((currentProfile.favorability + 100) / 2).coerceIn(0, 100), "#14B8A6"),
                 Triple("관심도", currentProfile.interest, "#8B5CF6"),
@@ -1255,19 +1281,28 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                             if (idx < 2) marginEnd = dp(5)
                         }
                     }
-                    val displayVal = if (label == "우호도") "${currentProfile.favorability}" else "$pct"
+                    val displayVal = if (label == "우호도") {
+                        val fv = currentProfile.favorability
+                        if (fv > 0) "+$fv" else "$fv"
+                    } else "$pct"
                     cell.addView(TextView(this).apply {
-                        text = "$label  $displayVal"
+                        text = if (label == "우호도") "$label $displayVal" else "$label  $displayVal"
                         textSize = 10.5f
                         setTypeface(null, Typeface.BOLD)
                         setTextColor(Color.parseColor("#334155"))
                     })
-                    val track = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        background = roundBg("#E2E8F0", null, 4)
+                    val trackWrap = android.widget.FrameLayout(this).apply {
                         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).apply {
                             topMargin = dp(4)
                         }
+                    }
+                    val track = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        background = roundBg("#E2E8F0", null, 4)
+                        layoutParams = android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                        )
                     }
                     val w = pct.coerceIn(4, 100).toFloat()
                     track.addView(View(this).apply {
@@ -1277,7 +1312,19 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                     track.addView(View(this).apply {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, (100f - w).coerceAtLeast(0f))
                     })
-                    cell.addView(track)
+                    trackWrap.addView(track)
+                    if (label == "우호도") {
+                        // 중립(0) 중앙 50% 기준선
+                        trackWrap.addView(View(this).apply {
+                            setBackgroundColor(Color.parseColor("#94A3B8"))
+                            layoutParams = android.widget.FrameLayout.LayoutParams(
+                                dp(1),
+                                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                                Gravity.CENTER_HORIZONTAL
+                            )
+                        })
+                    }
+                    cell.addView(trackWrap)
                     mRow.addView(cell)
                 }
                 statusReportBox.addView(mRow)
@@ -1349,9 +1396,6 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         renderStatusReport()
         infoCard.addView(statusReportBox)
 
-        val resolvedDisplayPhone = currentProfile.contactPhone.ifBlank {
-            resolvePhoneFromDeviceContacts(currentProfile.contactName)
-        }
         val cleanDialPhone = resolvedDisplayPhone.replace(Regex("[^0-9]"), "")
         if (cleanDialPhone.length >= 8) {
             val commRow = LinearLayout(this).apply {
@@ -1359,13 +1403,13 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 setPadding(0, dp(10), 0, 0)
             }
             commRow.addView(TextView(this).apply {
-                text = "📞 전화 걸기 ($resolvedDisplayPhone)"
-                textSize = 12f
+                text = "📞 전화 걸기"
+                textSize = 12.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#065F46"))
                 gravity = Gravity.CENTER
                 background = roundBg("#ECFDF5", "#A7F3D0", 10)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(10), dp(10), dp(10), dp(10))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
                 setOnClickListener {
                     startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanDialPhone")))
@@ -1373,12 +1417,12 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             })
             commRow.addView(TextView(this).apply {
                 text = "💬 문자 보내기"
-                textSize = 12f
+                textSize = 12.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#3730A3"))
                 gravity = Gravity.CENTER
                 background = roundBg("#EEF2FF", "#C7D2FE", 10)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(10), dp(10), dp(10), dp(10))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
                     startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleanDialPhone")))
@@ -1387,9 +1431,9 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             infoCard.addView(commRow)
         }
 
-        // 2. 12종 관계 태그 원터치 잠금 영역
+        // 2. 12종 관계 태그 원터치 잠금 영역 (✨ AI 자동 분류 + 🔒 사용자 영구 고정 구분)
         infoCard.addView(TextView(this).apply {
-            text = "🏷️ 관계 태그 잠금 (클릭 시 영구 고정)"
+            text = "🏷️ 관계 태그 잠금 (✨ AI 분류 · 클릭 시 🔒 영구 고정)"
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#334155"))
@@ -1408,13 +1452,28 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 }
                 rowTags.forEach { tag ->
                     val locked = tag in currentProfile.lockedLabels
+                    val aiAuto = !locked && tag in currentProfile.autoLabels
                     r.addView(TextView(this).apply {
-                        text = if (locked) "🔒 $tag" else tag
+                        text = when {
+                            locked -> "🔒 $tag"
+                            aiAuto -> "✨ $tag"
+                            else -> tag
+                        }
                         textSize = 11f
-                        setTypeface(null, if (locked) Typeface.BOLD else Typeface.NORMAL)
-                        setTextColor(if (locked) Color.WHITE else Color.parseColor("#475569"))
+                        setTypeface(null, if (locked || aiAuto) Typeface.BOLD else Typeface.NORMAL)
+                        setTextColor(
+                            when {
+                                locked -> Color.WHITE
+                                aiAuto -> Color.parseColor("#4338CA")
+                                else -> Color.parseColor("#475569")
+                            }
+                        )
                         gravity = Gravity.CENTER
-                        background = if (locked) roundBg("#4F46E5", null, 20) else roundBg("#F8FAFC", "#CBD5E1", 20)
+                        background = when {
+                            locked -> roundBg("#4F46E5", null, 20)
+                            aiAuto -> roundBg("#EEF2FF", "#818CF8", 20)
+                            else -> roundBg("#F8FAFC", "#CBD5E1", 20)
+                        }
                         setPadding(dp(6), dp(6), dp(6), dp(6))
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) }
                         setOnClickListener {
@@ -1489,7 +1548,11 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                     setTextColor(Color.parseColor("#64748B"))
                 })
                 lifecycleScope.launch {
-                    val r = api.scanPublicReputation(currentProfile, etAffil.text.toString().trim())
+                    val scanTarget = currentProfile.copy(
+                        contactName = resolvedDisplayName,
+                        contactPhone = resolvedDisplayPhone
+                    )
+                    val r = api.scanPublicReputation(scanTarget, etAffil.text.toString().trim())
                     repResultBox.removeAllViews()
                     if (!r.success) {
                         repResultBox.addView(TextView(this@RelationshipCopilotActivity).apply {
