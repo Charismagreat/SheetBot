@@ -94,6 +94,36 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    if (viewParam === "excluded") {
+      const res = await queryTable("sheetbot_contact_profiles", {
+        filters: { user_email: userEmail },
+        orderBy: "id",
+        orderDirection: "DESC",
+        limit: 300,
+      }).catch(() => ({ rows: [] }));
+      const excluded = (res.rows || [])
+        .filter((r: any) => Boolean(r.deleted_at))
+        .map((r: any) => {
+          const by = String(r.deleted_by || "");
+          const isAuto = /^(auto_|ai_noise)/i.test(by);
+          return {
+            contact_key: r.contact_key,
+            contact_name: String(r.contact_name || r.contact_key || ""),
+            contact_phone: r.phone_number || null,
+            deleted_at: String(r.deleted_at || ""),
+            deleted_by: by,
+            exclude_type: isAuto ? "AUTO" : "MANUAL",
+          };
+        })
+        .sort((a: any, b: any) => {
+          if (a.exclude_type !== b.exclude_type) {
+            return a.exclude_type === "MANUAL" ? -1 : 1;
+          }
+          return String(b.deleted_at).localeCompare(String(a.deleted_at));
+        });
+      return NextResponse.json({ success: true, excludedProfiles: excluded });
+    }
+
     if (contactKeyParam) {
       const contactKey = normalizeContactKey(contactKeyParam);
       const [profileRes, signalsRes, verificationsRes, promiseLedger] = await Promise.all([
@@ -485,6 +515,33 @@ export async function POST(req: NextRequest) {
         excludedCount++;
       }
       return NextResponse.json({ success: true, excludedCount });
+    }
+
+    if (action === "restore_profiles") {
+      const rawKeys: string[] = Array.isArray(body.contactKeys) ? body.contactKeys : [];
+      const uniqueKeys = Array.from(
+        new Set(rawKeys.map((k) => normalizeContactKey(String(k || ""))).filter((k) => k && k !== "unknown"))
+      ).slice(0, 100);
+      if (uniqueKeys.length === 0) {
+        return NextResponse.json({ success: false, error: "복원할 프로필을 1명 이상 선택해 주세요." }, { status: 400 });
+      }
+      const nowStr = getKoreanTimeString();
+      let restoredCount = 0;
+      for (const cKey of uniqueKeys) {
+        await updateRows(
+          "sheetbot_contact_profiles",
+          {
+            deleted_at: null,
+            deleted_by: null,
+            restored_at: nowStr,
+            restored_by: userEmail,
+            updated_at: nowStr,
+          },
+          { filters: { user_email: userEmail, contact_key: cKey } }
+        );
+        restoredCount++;
+      }
+      return NextResponse.json({ success: true, restoredCount });
     }
 
     if (action === "ingest_contacts_metadata") {

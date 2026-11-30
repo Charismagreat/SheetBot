@@ -68,8 +68,10 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     private var ftsPhone: String = ""
 
     private var allProfiles: List<RelProfile> = emptyList()
+    private var excludedProfiles: List<RelExcludedProfile> = emptyList()
+    private var excludedLoaded: Boolean = false
     private var pendingVerifications: List<RelVerification> = emptyList()
-    private var filterMode: String = "ALL" // ALL | VIP | RISK | PENDING
+    private var filterMode: String = "ALL" // ALL | VIP | RISK | PENDING | EXCLUDED
     private var searchQuery: String = ""
     private var multiSelectMode: Boolean = false
     private val selectedKeys = mutableSetOf<String>()
@@ -83,6 +85,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     private lateinit var listContainer: LinearLayout
     private lateinit var batchBar: LinearLayout
     private lateinit var tvBatchCount: TextView
+    private lateinit var btnBatchAction: TextView
     private lateinit var btnMultiToggle: TextView
     private lateinit var kpiTotalVal: TextView
     private lateinit var kpiRiskVal: TextView
@@ -496,7 +499,8 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             "ALL" to "전체",
             "VIP" to "👑 가족·VIP",
             "RISK" to "🚨 주의·보통",
-            "PENDING" to "🛡️ 검증대기"
+            "PENDING" to "🛡️ 검증대기",
+            "EXCLUDED" to "🙈 제외됨"
         ).forEach { (code, label) ->
             val chip = TextView(this).apply {
                 text = label
@@ -509,8 +513,15 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 ).apply { marginEnd = dp(6) }
                 setOnClickListener {
                     filterMode = code
+                    multiSelectMode = false
+                    selectedKeys.clear()
+                    updateMultiUi()
                     updateFilterChipStyles()
-                    renderList()
+                    if (code == "EXCLUDED") {
+                        loadExcludedData()
+                    } else {
+                        renderList()
+                    }
                 }
             }
             filterChips[code] = chip
@@ -554,17 +565,38 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#3730A3"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val btnBatchExclude = TextView(this).apply {
-            text = "🙈 선택 즉시 제외"
+        btnBatchAction = TextView(this).apply {
+            text = "🙈 선택 분석 제외"
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = roundBg("#E11D48", null, 10)
             setPadding(dp(12), dp(7), dp(12), dp(7))
-            setOnClickListener { runBatchExclude() }
+            setOnClickListener {
+                if (filterMode == "EXCLUDED") runBatchRestore() else runBatchExclude()
+            }
+        }
+        val btnBatchCancel = TextView(this).apply {
+            text = "취소"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#475569"))
+            background = roundBg("#FFFFFF", "#CBD5E1", 10)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(6) }
+            setOnClickListener {
+                multiSelectMode = false
+                selectedKeys.clear()
+                updateMultiUi()
+                renderList()
+            }
         }
         batchBar.addView(tvBatchCount)
-        batchBar.addView(btnBatchExclude)
+        batchBar.addView(btnBatchAction)
+        batchBar.addView(btnBatchCancel)
         contentContainer.addView(batchBar)
 
         // 3-7. 프로필 카드 리스트 컨테이너
@@ -594,6 +626,50 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         btnMultiToggle.setTextColor(if (multiSelectMode) Color.parseColor("#4338CA") else Color.parseColor("#475569"))
         batchBar.visibility = if (multiSelectMode) View.VISIBLE else View.GONE
         tvBatchCount.text = "${selectedKeys.size}명 선택됨"
+        if (filterMode == "EXCLUDED") {
+            btnBatchAction.text = "♻️ 선택 복원"
+            btnBatchAction.background = roundBg("#059669", null, 10)
+        } else {
+            btnBatchAction.text = "🙈 선택 분석 제외"
+            btnBatchAction.background = roundBg("#E11D48", null, 10)
+        }
+    }
+
+    private fun loadExcludedData() {
+        setLoading(true, "🙈 제외된 인맥 목록을 불러오는 중...")
+        lifecycleScope.launch {
+            val res = api.fetchExcludedProfiles()
+            setLoading(false)
+            if (!res.success) {
+                Toast.makeText(this@RelationshipCopilotActivity, res.error ?: "제외 목록 조회 실패", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            excludedProfiles = res.excludedProfiles
+            excludedLoaded = true
+            filterChips["EXCLUDED"]?.text = "🙈 제외됨 (${excludedProfiles.size})"
+            renderList()
+        }
+    }
+
+    private fun runBatchRestore(singleKeys: List<String>? = null) {
+        val keys = singleKeys ?: selectedKeys.toList()
+        if (keys.isEmpty()) {
+            Toast.makeText(this, "복원할 인물을 1명 이상 선택해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        setLoading(true, "♻️ 선택한 ${keys.size}명을 분석 대상으로 복원하는 중...")
+        lifecycleScope.launch {
+            val res = api.restoreProfiles(keys)
+            setLoading(false)
+            Toast.makeText(this@RelationshipCopilotActivity, res.message.ifBlank { res.error ?: "완료" }, Toast.LENGTH_SHORT).show()
+            if (res.success) {
+                multiSelectMode = false
+                selectedKeys.clear()
+                updateMultiUi()
+                loadExcludedData()
+                loadData()
+            }
+        }
     }
 
     private fun setLoading(busy: Boolean, message: String? = null, isAnalyzing: Boolean = false) {
@@ -711,6 +787,10 @@ class RelationshipCopilotActivity : AppCompatActivity() {
 
     private fun renderList() {
         listContainer.removeAllViews()
+        if (filterMode == "EXCLUDED") {
+            renderExcludedList()
+            return
+        }
         val pendingKeys = pendingVerifications.map { it.contactKey }.toSet()
         val filtered = allProfiles.filter { p ->
             if (!matchesQuery(p, searchQuery)) return@filter false
@@ -761,6 +841,153 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         }
     }
 
+    private fun renderExcludedList() {
+        val q = searchQuery.trim().lowercase()
+        val qNoSpace = q.replace(" ", "")
+        val filtered = excludedProfiles.filter { e ->
+            if (q.isEmpty()) return@filter true
+            val disp = resolveExcludedDisplayName(e)
+            disp.lowercase().contains(q) ||
+                toChosung(disp).contains(qNoSpace) ||
+                e.contactPhone.contains(q)
+        }
+        if (filtered.isEmpty()) {
+            listContainer.addView(TextView(this).apply {
+                text = if (!excludedLoaded) {
+                    "제외된 인맥 목록을 불러오는 중..."
+                } else {
+                    "분석에서 제외된 인맥이 없습니다.\n(인맥 카드를 1초간 길게 눌러 다중 선택 후 제외할 수 있습니다)"
+                }
+                textSize = 13f
+                setTextColor(Color.parseColor("#64748B"))
+                gravity = Gravity.CENTER
+                background = roundBg("#FFFFFF", "#E2E8F0", 14)
+                setPadding(dp(20), dp(28), dp(20), dp(28))
+            })
+            return
+        }
+        filtered.forEach { e ->
+            listContainer.addView(buildExcludedCard(e))
+        }
+    }
+
+    private fun resolveExcludedDisplayName(e: RelExcludedProfile): String {
+        val raw = e.contactName.trim()
+        val rawDigits = raw.replace(Regex("\\D"), "")
+        val isPhoneOnly = rawDigits.length >= 8 && raw.replace(Regex("[\\d\\-\\s()+.]"), "").isEmpty()
+        if (isPhoneOnly) {
+            ensureDevicePhoneToNameCache()
+            val pDigits = e.contactPhone.replace(Regex("\\D"), "").ifBlank { rawDigits }
+            val matched = phoneToNameCache[pDigits] ?: phoneToNameCache[rawDigits]
+            if (!matched.isNullOrBlank()) return matched
+        }
+        return raw
+    }
+
+    private fun buildExcludedCard(e: RelExcludedProfile): View {
+        val isChecked = e.contactKey in selectedKeys
+        val dispName = resolveExcludedDisplayName(e)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = if (multiSelectMode && isChecked) {
+                roundBg("#ECFDF5", "#10B981", 14)
+            } else {
+                roundBg("#FFFFFF", "#E2E8F0", 14)
+            }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            setOnClickListener {
+                if (multiSelectMode) {
+                    if (e.contactKey in selectedKeys) selectedKeys.remove(e.contactKey) else selectedKeys.add(e.contactKey)
+                    updateMultiUi()
+                    renderList()
+                }
+            }
+            setOnLongClickListener { view ->
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                if (!multiSelectMode) {
+                    multiSelectMode = true
+                    selectedKeys.clear()
+                }
+                selectedKeys.add(e.contactKey)
+                updateMultiUi()
+                renderList()
+                true
+            }
+        }
+
+        if (multiSelectMode) {
+            card.addView(CheckBox(this).apply {
+                this.isChecked = isChecked
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedKeys.add(e.contactKey) else selectedKeys.remove(e.contactKey)
+                    updateMultiUi()
+                }
+            })
+        }
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topRow.addView(TextView(this).apply {
+            text = dispName
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#334155"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        topRow.addView(TextView(this).apply {
+            text = if (e.isAutoFiltered) "자동 필터" else "직접 제외"
+            textSize = 10.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(if (e.isAutoFiltered) "#64748B" else "#BE123C"))
+            background = roundBg(if (e.isAutoFiltered) "#F1F5F9" else "#FFF1F2", if (e.isAutoFiltered) "#CBD5E1" else "#FECDD3", 12)
+            setPadding(dp(7), dp(2), dp(7), dp(2))
+        })
+        body.addView(topRow)
+
+        val subText = buildString {
+            if (e.contactPhone.isNotBlank() && e.contactPhone != dispName) {
+                append(e.contactPhone)
+                append(" · ")
+            }
+            append("제외일 ${e.deletedAt.take(16)}")
+        }
+        body.addView(TextView(this).apply {
+            text = subText
+            textSize = 11f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, dp(3), 0, 0)
+        })
+        card.addView(body)
+
+        if (!multiSelectMode) {
+            card.addView(TextView(this).apply {
+                text = "♻️ 복원"
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#047857"))
+                background = roundBg("#ECFDF5", "#A7F3D0", 10)
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(8) }
+                setOnClickListener { runBatchRestore(listOf(e.contactKey)) }
+            })
+        }
+        return card
+    }
+
     private fun buildProfileCard(p: RelProfile): View {
         val isChecked = p.contactKey in selectedKeys
         val card = LinearLayout(this).apply {
@@ -784,6 +1011,18 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                 } else {
                     openProfileDetailDialog(p.contactKey, p.contactName)
                 }
+            }
+            // 1초 길게 누르기(롱프레스) -> 다중 선택 즉시 활성화 + 현재 카드 자동 선택
+            setOnLongClickListener { view ->
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                if (!multiSelectMode) {
+                    multiSelectMode = true
+                    selectedKeys.clear()
+                }
+                selectedKeys.add(p.contactKey)
+                updateMultiUi()
+                renderList()
+                true
             }
         }
 

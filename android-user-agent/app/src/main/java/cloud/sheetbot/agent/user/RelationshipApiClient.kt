@@ -88,6 +88,21 @@ data class RelDetailResponse(
     val error: String? = null
 )
 
+data class RelExcludedProfile(
+    val contactKey: String,
+    val contactName: String,
+    val contactPhone: String,
+    val deletedAt: String,
+    val deletedBy: String,
+    val isAutoFiltered: Boolean
+)
+
+data class RelExcludedListResponse(
+    val success: Boolean,
+    val excludedProfiles: List<RelExcludedProfile> = emptyList(),
+    val error: String? = null
+)
+
 data class RelRejudgeChunkResponse(
     val success: Boolean,
     val updatedCount: Int = 0,
@@ -410,6 +425,55 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
                 )
             } else {
                 RelActionResponse(false, error = json.optString("error", "태그 저장 실패"))
+            }
+        } catch (e: Exception) {
+            RelActionResponse(false, error = e.localizedMessage)
+        }
+    }
+
+    suspend fun fetchExcludedProfiles(): RelExcludedListResponse = withContext(Dispatchers.IO) {
+        try {
+            val url = buildUrl(mapOf("view" to "excluded"))
+            val req = applyAuthHeaders(Request.Builder().url(url).get()).build()
+            client.newCall(req).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                val json = JSONObject(raw.ifBlank { "{}" })
+                if (!resp.isSuccessful || !json.optBoolean("success", false)) {
+                    return@withContext RelExcludedListResponse(false, error = json.optString("error", "제외 목록 조회 실패"))
+                }
+                val arr = json.optJSONArray("excludedProfiles") ?: JSONArray()
+                val list = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    RelExcludedProfile(
+                        contactKey = optCleanString(o, "contact_key"),
+                        contactName = optCleanString(o, "contact_name").ifBlank { optCleanString(o, "contact_key") },
+                        contactPhone = optCleanString(o, "contact_phone"),
+                        deletedAt = optCleanString(o, "deleted_at"),
+                        deletedBy = optCleanString(o, "deleted_by"),
+                        isAutoFiltered = optCleanString(o, "exclude_type").equals("AUTO", ignoreCase = true)
+                    )
+                }
+                RelExcludedListResponse(true, excludedProfiles = list)
+            }
+        } catch (e: Exception) {
+            RelExcludedListResponse(false, error = e.localizedMessage ?: "네트워크 오류")
+        }
+    }
+
+    suspend fun restoreProfiles(contactKeys: List<String>): RelActionResponse {
+        return try {
+            val arr = JSONArray()
+            contactKeys.forEach { arr.put(it) }
+            val json = postAction(
+                JSONObject()
+                    .put("action", "restore_profiles")
+                    .put("contactKeys", arr)
+            )
+            if (json.optBoolean("success", false)) {
+                val cnt = json.optInt("restoredCount", contactKeys.size)
+                RelActionResponse(true, "♻️ ${cnt}명을 분석 대상으로 복원했습니다.")
+            } else {
+                RelActionResponse(false, error = json.optString("error", "프로필 복원 실패"))
             }
         } catch (e: Exception) {
             RelActionResponse(false, error = e.localizedMessage)
