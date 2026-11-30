@@ -738,7 +738,25 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             return
         }
 
-        filtered.forEach { p ->
+        // 주소록 번호->이름 치환 후 동일한 표시 이름으로 중복 노출되는 카드(예: 번호 카드 + 이름 카드) 자동 통합
+        val dedupedByDisplay = LinkedHashMap<String, RelProfile>()
+        for (p in filtered) {
+            val dispKey = resolveDisplayNameForCard(p).lowercase().replace(Regex("\\s+"), "")
+            val prev = dedupedByDisplay[dispKey]
+            if (prev == null) {
+                dedupedByDisplay[dispKey] = p
+            } else {
+                // 전화번호가 있는 카드 > 잠금 태그가 있는 카드 > 신뢰도가 높은 카드를 대표로 유지
+                val prevScore = (if (prev.contactPhone.isNotBlank()) 4 else 0) +
+                    (if (prev.lockedLabels.isNotEmpty()) 2 else 0)
+                val currScore = (if (p.contactPhone.isNotBlank()) 4 else 0) +
+                    (if (p.lockedLabels.isNotEmpty()) 2 else 0)
+                if (currScore > prevScore) {
+                    dedupedByDisplay[dispKey] = p
+                }
+            }
+        }
+        dedupedByDisplay.values.forEach { p ->
             listContainer.addView(buildProfileCard(p))
         }
     }
