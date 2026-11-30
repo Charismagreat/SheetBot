@@ -8,10 +8,13 @@
 const NOISE_SENDER_PATTERNS: RegExp[] = [
   /고객센터|상담센터|알림톡|알림서비스|발신전용|자동발송|공지사항/i,
   /no[-_.]?reply|noreply|mailer-daemon|donotreply|notification@/i,
+  /나와의\s*채팅|^파일$|^첨부파일$|^[주유사재합]$/i,
+  /^1[568]\d{2}[-.\s]?\d{4}$/,
   /밀리의서재|넷플릭스|유튜브|웨이브|티빙|쿠팡|배달의민족|요기요|마켓컬리|컬리|무신사|올리브영|스타벅스|당근마켓|오늘의집/i,
   /카카오페이|카카오뱅크|카카오T|카카오맵|카카오쇼핑|카카오톡\s*지갑|카카오\s*인증서|네이버페이|네이버쇼핑|토스뱅크|토스증권|페이코/i,
   /신한카드|현대카드|삼성카드|국민카드|KB국민|롯데카드|하나카드|우리카드|비씨카드|BC카드|농협카드|기업은행|국민은행|신한은행|하나은행|우리은행/i,
   /SK텔레콤|SKT|KT\s?고객|LG\s?U\+|알뜰폰|국세청|정부24|국민건강보험|국민연금|도로교통공단|한국장학재단/i,
+  /supabase|alibaba|aliexpress|네이버\s*클라우드|naver\s*cloud|나인하이어|ninehire|github|vercel|render\.com|cloudflare|amazon\s*web|aws|google\s*cloud|openai|anthropic|stripe|notion|figma|slack|atlassian|jira|discord|linkedin|사람인|잡코리아|원티드/i,
 ];
 
 const NOISE_CONTENT_PATTERNS: RegExp[] = [

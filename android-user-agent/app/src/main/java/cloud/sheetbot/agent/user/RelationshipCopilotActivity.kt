@@ -89,6 +89,57 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     private lateinit var tvVipMsg: TextView
     private lateinit var tvVipMeta: TextView
     private val filterChips = mutableMapOf<String, TextView>()
+    private var phoneToNameCache: Map<String, String> = emptyMap()
+    private var contactCacheLoaded = false
+
+    private fun ensureDevicePhoneToNameCache() {
+        if (contactCacheLoaded) return
+        contactCacheLoaded = true
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) return
+        val map = HashMap<String, String>()
+        try {
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext()) {
+                    val nm = if (nameIdx >= 0) cursor.getString(nameIdx)?.trim().orEmpty() else ""
+                    val raw = if (numIdx >= 0) cursor.getString(numIdx)?.trim().orEmpty() else ""
+                    val digits = raw.replace(Regex("\\D"), "")
+                    if (nm.isNotBlank() && digits.length >= 8) {
+                        map.putIfAbsent(digits, nm)
+                        if (digits.startsWith("82") && digits.length >= 11) {
+                            map.putIfAbsent("0" + digits.substring(2), nm)
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {}
+        phoneToNameCache = map
+    }
+
+    private fun resolveDisplayNameForCard(p: RelProfile): String {
+        val raw = p.contactName.trim()
+        val rawDigits = raw.replace(Regex("\\D"), "")
+        val isPhoneOnlyName = rawDigits.length >= 8 && raw.replace(Regex("[\\d\\-\\s()+.]"), "").isEmpty()
+        if (isPhoneOnlyName) {
+            ensureDevicePhoneToNameCache()
+            val phoneDigits = p.contactPhone.replace(Regex("\\D"), "").ifBlank { rawDigits }
+            val matched = phoneToNameCache[phoneDigits] ?: phoneToNameCache[rawDigits]
+            if (!matched.isNullOrBlank()) return matched
+        }
+        return raw
+    }
 
     private fun dp(v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -396,8 +447,8 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(
             "ALL" to "전체",
-            "VIP" to "👑 VIP",
-            "RISK" to "🚨 주의·위험",
+            "VIP" to "👑 가족·VIP",
+            "RISK" to "🚨 주의·보통",
             "PENDING" to "🛡️ 검증대기"
         ).forEach { (code, label) ->
             val chip = TextView(this).apply {
@@ -573,8 +624,8 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         val filtered = allProfiles.filter { p ->
             if (!matchesQuery(p, searchQuery)) return@filter false
             when (filterMode) {
-                "VIP" -> p.lockedLabels.contains("VIP") || (p.trustScore >= 75 && p.riskScore < 40)
-                "RISK" -> p.riskScore >= 40 || p.riskGrade.contains("주의") || p.riskGrade.contains("위험")
+                "VIP" -> p.lockedLabels.contains("VIP") || p.lockedLabels.contains("가족") || p.autoLabels.contains("가족") || (p.trustScore >= 75 && p.riskScore < 40)
+                "RISK" -> p.riskScore >= 22 || p.riskGrade.contains("주의") || p.riskGrade.contains("위험") || p.riskGrade.contains("보통")
                 "PENDING" -> p.contactKey in pendingKeys
                 else -> true
             }
@@ -642,12 +693,13 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
+        val resolvedName = resolveDisplayNameForCard(p)
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         topRow.addView(TextView(this).apply {
-            text = p.contactName
+            text = resolvedName
             textSize = 14.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#0F172A"))
@@ -657,6 +709,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         val (badgeBg, badgeBorder, badgeText) = when {
             p.riskScore >= 65 || p.riskGrade.contains("고위험") -> Triple("#FFE4E6", "#FDA4AF", "#BE123C")
             p.riskScore >= 40 || p.riskGrade.contains("주의") -> Triple("#FEF3C7", "#FCD34D", "#B45309")
+            p.riskScore >= 22 || p.riskGrade.contains("보통") -> Triple("#EFF6FF", "#BFDBFE", "#1D4ED8")
             else -> Triple("#ECFDF5", "#A7F3D0", "#047857")
         }
         topRow.addView(TextView(this).apply {
@@ -669,9 +722,13 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         })
         body.addView(topRow)
 
+        val favText = if (p.favorability > 0) "+${p.favorability}" else "${p.favorability}"
+        val nameDigits = resolvedName.replace(Regex("\\D"), "")
+        val phoneDigits = p.contactPhone.replace(Regex("\\D"), "")
+        val showPhoneSub = p.contactPhone.isNotBlank() && (nameDigits.isBlank() || nameDigits != phoneDigits)
         body.addView(TextView(this).apply {
-            text = "신뢰 ${p.trustScore} · 우호 ${p.favorability} · 관심 ${p.interest}" +
-                if (p.contactPhone.isNotBlank()) " · ${p.contactPhone}" else ""
+            text = "신뢰 ${p.trustScore} · 우호 $favText · 관심 ${p.interest}" +
+                if (showPhoneSub) " · ${p.contactPhone}" else ""
             textSize = 11.5f
             setTextColor(Color.parseColor("#64748B"))
             setPadding(0, dp(4), 0, 0)
