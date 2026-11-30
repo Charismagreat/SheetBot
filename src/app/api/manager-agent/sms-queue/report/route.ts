@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
             uuid: row.uuid,
             sourceService: row.source_service || "FileToSheet",
             recipient: row.recipient_phone,
+            senderPhone: String(device.phone_number || row.sender_phone || body.senderPhone || "").trim() || null,
             error: errorText,
             sentAt: finalSentAt,
             deviceId: deviceLabel,

@@ -5,8 +5,8 @@ import { queryTable, updateRows } from "@/lib/egdesk-helpers";
 
 export const MANAGER_DEVICES_TABLE = "sheetbot_manager_devices";
 
-/** 매니저 앱이 발송할 수 있는 인증번호 SMS 용도 (그 외 용도는 브릿지에서 거부) */
-export const ALLOWED_SMS_PURPOSES = ["send-code", "emergency-recovery", "transfer-account"] as const;
+/** 매니저 앱이 발송할 수 있는 공식 SMS 용도 (그 외 용도는 브릿지에서 거부) */
+export const ALLOWED_SMS_PURPOSES = ["send-code", "emergency-recovery", "transfer-account", "mobile-web-link", "kakao-friend-link", "team-invite"] as const;
 export type SmsPurpose = (typeof ALLOWED_SMS_PURPOSES)[number];
 
 export const PAIR_TOKEN_TTL_MS = 10 * 60 * 1000;
