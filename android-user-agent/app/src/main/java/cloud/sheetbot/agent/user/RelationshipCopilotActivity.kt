@@ -75,6 +75,10 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     private val selectedKeys = mutableSetOf<String>()
 
     private lateinit var loadingBar: ProgressBar
+    private lateinit var statusBanner: LinearLayout
+    private lateinit var tvStatusBanner: TextView
+    private lateinit var btnRejudgeAll: TextView
+    private var isRejudgingAll = false
     private lateinit var contentContainer: LinearLayout
     private lateinit var listContainer: LinearLayout
     private lateinit var batchBar: LinearLayout
@@ -268,6 +272,32 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         }
         root.addView(loadingBar)
 
+        // 1-2. 상단 로딩 / AI 분석중 상태 배너 (원형 스피너 + 상태 문구)
+        statusBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#EEF2FF"))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        statusBanner.addView(ProgressBar(this).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) }
+        })
+        tvStatusBanner = TextView(this).apply {
+            text = "🔄 데이터를 불러오는 중..."
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3730A3"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        statusBanner.addView(tvStatusBanner)
+        root.addView(statusBanner)
+
         // 2. VIP 미승인 안내 영역
         vipLockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -400,7 +430,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         contentContainer.addView(actionRow)
 
         // 3-2b. 🧠 전체 AI 재판정 (오염 정리 · 중복 병합 포함) 원클릭 버튼
-        val btnRejudgeAll = TextView(this).apply {
+        btnRejudgeAll = TextView(this).apply {
             text = "🧠 전체 AI 재판정 (오염 정리 · 중복 병합 포함)"
             textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
@@ -566,12 +596,56 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         tvBatchCount.text = "${selectedKeys.size}명 선택됨"
     }
 
-    private fun setLoading(busy: Boolean) {
+    private fun setLoading(busy: Boolean, message: String? = null, isAnalyzing: Boolean = false) {
         loadingBar.visibility = if (busy) View.VISIBLE else View.GONE
+        if (busy && !message.isNullOrBlank()) {
+            statusBanner.visibility = View.VISIBLE
+            statusBanner.setBackgroundColor(Color.parseColor(if (isAnalyzing) "#FEF3C7" else "#EEF2FF"))
+            tvStatusBanner.setTextColor(Color.parseColor(if (isAnalyzing) "#92400E" else "#3730A3"))
+            tvStatusBanner.text = message
+        } else if (!busy) {
+            statusBanner.visibility = View.GONE
+        }
+    }
+
+    private fun renderInitialLoadingCard() {
+        listContainer.removeAllViews()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = roundBg("#FFFFFF", "#E2E8F0", 14)
+            setPadding(dp(20), dp(36), dp(20), dp(36))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        box.addView(ProgressBar(this).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { bottomMargin = dp(12) }
+        })
+        box.addView(TextView(this).apply {
+            text = "관계 코파일럿 데이터를 불러오는 중..."
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1E293B"))
+            gravity = Gravity.CENTER
+        })
+        box.addView(TextView(this).apply {
+            text = "잠시만 기다려 주세요."
+            textSize = 12f
+            setTextColor(Color.parseColor("#64748B"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        })
+        listContainer.addView(box)
     }
 
     private fun loadData() {
-        setLoading(true)
+        setLoading(true, "🔄 관계 코파일럿 데이터를 불러오는 중...")
+        if (allProfiles.isEmpty()) {
+            renderInitialLoadingCard()
+        }
         lifecycleScope.launch {
             val res = api.fetchList()
             setLoading(false)
@@ -791,7 +865,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     }
 
     private fun runBackfill() {
-        setLoading(true)
+        setLoading(true, "🔄 기존 시트 데이터를 소급 분석하는 중...", isAnalyzing = true)
         lifecycleScope.launch {
             val res = api.backfillHistorical()
             setLoading(false)
@@ -801,14 +875,28 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     }
 
     private fun runRejudgeAllWithAi() {
+        if (isRejudgingAll) return
         AlertDialog.Builder(this)
             .setTitle("🧠 전체 AI 재판정")
             .setMessage("기존 프로필의 오염 데이터(가짜 번호·날짜 이름·SaaS/공지)를 정리하고 중복 인물을 병합한 뒤, 최신 100% AI 맥락 엔진으로 일괄 재판정합니다.\n(최대 30~60초 소요될 수 있습니다)")
             .setPositiveButton("실행") { _, _ ->
-                setLoading(true)
-                Toast.makeText(this, "🧠 오염 정리 및 전체 AI 재판정을 진행 중입니다...", Toast.LENGTH_SHORT).show()
+                isRejudgingAll = true
+                btnRejudgeAll.isEnabled = false
+                btnRejudgeAll.text = "⏳ 분석중... (오염 정리 · 중복 병합 · AI 재판정 중)"
+                btnRejudgeAll.setTextColor(Color.parseColor("#92400E"))
+                btnRejudgeAll.background = roundBg("#FEF3C7", "#F59E0B", 11)
+                setLoading(
+                    true,
+                    "🧠 분석중... 오염 정리·중복 병합 및 전체 AI 재판정을 진행 중입니다.",
+                    isAnalyzing = true
+                )
                 lifecycleScope.launch {
                     val res = api.rejudgeAllWithAi(35)
+                    isRejudgingAll = false
+                    btnRejudgeAll.isEnabled = true
+                    btnRejudgeAll.text = "🧠 전체 AI 재판정 (오염 정리 · 중복 병합 포함)"
+                    btnRejudgeAll.setTextColor(Color.parseColor("#4338CA"))
+                    btnRejudgeAll.background = roundBg("#EEF2FF", "#A5B4FC", 11)
                     setLoading(false)
                     Toast.makeText(
                         this@RelationshipCopilotActivity,
@@ -823,7 +911,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
     }
 
     private fun runSyncSheet() {
-        setLoading(true)
+        setLoading(true, "📊 파투 시트 탭과 동기화하는 중...")
         lifecycleScope.launch {
             val res = api.syncSheet()
             setLoading(false)
