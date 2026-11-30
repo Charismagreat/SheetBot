@@ -8,14 +8,6 @@
     android:padding="13dp"
     android:layout_marginBottom="12dp">
 
-    <!-- 상단 구분선 -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#334155"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="10dp" />
-
     <LinearLayout
         android:id="@+id/layoutInstaHeader"
         android:layout_width="match_parent"
@@ -27,23 +19,31 @@
         android:focusable="true">
 
         <TextView
+            android:layout_width="26dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="📸"
+            android:textSize="18sp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="📸 AI 인스타그램 피드 &amp; 해시태그"
+            android:text="AI 인스타그램 피드 &amp; 해시태그"
             android:textColor="#EC4899"
-            android:textSize="12.5sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
             android:text="인기 해시태그"
-            android:textColor="#F472B6"
+            android:textColor="#BE185D"
             android:textSize="9.5sp"
             android:textStyle="bold"
             android:layout_marginEnd="6dp" />
@@ -60,11 +60,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="▲"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -74,7 +74,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#0F172A"
+        android:background="#F1F5F9"
         android:padding="10dp"
         android:layout_marginBottom="12dp">
 
@@ -82,7 +82,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="💡 인스타그램 정책상 무인 직접 게시를 차단하므로, AI가 감성 피드·해시태그를 완성하고 공식 앱으로 1초 만에 붙여넣어 안전하게 게시할 수 있도록 지원합니다."
-            android:textColor="#F472B6"
+            android:textColor="#BE185D"
             android:textSize="10.5sp"
             android:background="#831843"
             android:padding="7dp"
@@ -92,7 +92,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="사진(1~10장) + 주제 + 키워드를 AI가 분석하여 스크롤을 멈추는 훅, 감성 캡션, 타깃 해시태그 25개를 자동 생성하고 인스타그램 대장 시트에 적재합니다."
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:layout_marginBottom="8dp" />
 
@@ -102,7 +102,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="6dp"
             android:layout_marginBottom="10dp">
 
@@ -113,8 +113,8 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_input_field"
                 android:hint="내 인스타그램 아이디 (예: @my_account)"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
+                android:textColor="#0F172A"
+                android:textColorHint="#94A3B8"
                 android:textSize="11sp"
                 android:paddingHorizontal="8dp"
                 android:layout_marginEnd="6dp" />
@@ -133,9 +133,9 @@
                 android:id="@+id/btnOpenMyInsta"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
-                android:backgroundTint="#334155"
+                android:backgroundTint="#E2E8F0"
                 android:text="내 인스타 ↗"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -162,9 +162,9 @@
                         android:id="@+id/btnResetInstaImages"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"
-                        android:backgroundTint="#475569"
+                        android:backgroundTint="#CBD5E1"
                         android:text="초기화"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </LinearLayout>
@@ -185,8 +185,8 @@
                     android:layout_height="40dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="포스팅 주제 (예: 성수동 신상 디저트 카페 솔직 후기)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -198,8 +198,8 @@
                     android:layout_height="40dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="핵심 키워드 (예: 성수동 카페, 소금빵 맛집, 주말 데이트)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -212,8 +212,8 @@
                     android:background="@drawable/bg_input_field"
                     android:hint="톤앤매너 (예: 감성 &amp; 친근한 후기, 꿀팁 정보, 프로모션)"
                     android:text="감성 &amp; 친근한 후기"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -223,7 +223,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="벤치마킹 참고 링크/계정 (최대 3개, 선택사항):"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="10.5sp"
                     android:layout_marginBottom="4dp" />
 
@@ -233,8 +233,8 @@
                     android:layout_height="36dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="참고 인스타 URL 1 (선택)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="11sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="4dp" />
@@ -245,8 +245,8 @@
                     android:layout_height="36dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="참고 인스타 URL 2 (선택)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="11sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="4dp" />
@@ -257,8 +257,8 @@
                     android:layout_height="36dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="참고 인스타 URL 3 (선택)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="11sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="10dp" />
@@ -311,7 +311,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="첫 줄 훅 카피"
-                        android:textColor="#F472B6"
+                        android:textColor="#BE185D"
                         android:textSize="12sp"
                         android:textStyle="bold"
                         android:layout_marginBottom="4dp" />
@@ -321,7 +321,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="피드 캡션 미리보기..."
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="11sp"
                         android:maxLines="3"
                         android:ellipsize="end"
@@ -353,14 +353,12 @@
                             android:layout_marginEnd="4dp" />
 
                         <Button
+                style="@style/SheetBotLedgerButton"
                             android:id="@+id/btnOpenInstaSheet"
                             android:layout_width="0dp"
-                            android:layout_height="34dp"
+                android:layout_height="40dp"
                             android:layout_weight="1"
-                            android:backgroundTint="#059669"
-                            android:text="📊 대장 시트"
-                            android:textColor="#FFFFFF"
-                            android:textSize="11sp"
+                            android:text="📊 인스타그램 대장 ↗"
                             android:layout_marginEnd="4dp" />
 
                         <Button
@@ -377,14 +375,11 @@
 
                 <!-- 상시 노출 구글 시트 대장 열기 버튼 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenInstaSheetAlways"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 인스타그램 마케팅 대장 시트 ↗"
-                    android:textColor="#EC4899"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 인스타그램 대장 ↗"
                     android:layout_marginTop="8dp" />
             </LinearLayout>
         </LinearLayout>

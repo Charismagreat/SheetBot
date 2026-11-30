@@ -19,23 +19,31 @@
         android:focusable="true">
 
         <TextView
+            android:layout_width="26dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="🎭"
+            android:textSize="18sp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="🎭 AI 전속 모델 &amp; 홍보 크리에이터"
+            android:text="AI 전속 모델 &amp; 홍보 크리에이터"
             android:textColor="#A855F7"
-            android:textSize="12.5sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
             android:text="Veo 3 · Live API"
-            android:textColor="#C084FC"
+            android:textColor="#7E22CE"
             android:textSize="9.5sp"
             android:textStyle="bold"
             android:layout_marginEnd="6dp" />
@@ -52,11 +60,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="▲"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -67,7 +75,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#0F172A"
+        android:background="#F1F5F9"
         android:padding="10dp"
         android:layout_marginTop="8dp">
 
@@ -76,9 +84,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="💡 구글 제미나이(Nano Banana/Gemini 3 Pro)로 얼굴·목소리 일관성을 유지하는 우리 회사 전속 모델을 구축하고, 제품 사진 1장으로 Veo 3 발화 쇼츠 제작 및 실시간 음성 상담까지 올인원으로 제어합니다."
-            android:textColor="#C084FC"
+            android:textColor="#7E22CE"
             android:textSize="10.5sp"
-            android:background="#3B0764"
+            android:background="#FAF5FF"
             android:padding="7dp"
             android:layout_marginBottom="8dp" />
 
@@ -87,7 +95,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E1B4B"
+            android:background="#EEF2FF"
             android:padding="9dp"
             android:layout_marginBottom="10dp">
 
@@ -118,7 +126,7 @@
                         android:id="@+id/ivModelMasterAvatar"
                         android:layout_width="64dp"
                         android:layout_height="64dp"
-                        android:background="#312E81"
+                        android:background="#E0E7FF"
                         android:scaleType="centerCrop"
                         android:src="@drawable/model_jia_avatar"
                         android:contentDescription="전속 모델 대표 아바타"
@@ -162,7 +170,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="🎙️ 음성: Kore (밝고 신뢰감 있는 여성)"
-                        android:textColor="#A78BFA"
+                        android:textColor="#7C3AED"
                         android:textSize="10.5sp"
                         android:layout_marginTop="2dp" />
 
@@ -180,7 +188,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="👗 스타일: 20대 후반, 세련된 비즈니스 캐주얼"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="9.5sp"
                         android:maxLines="1"
                         android:ellipsize="end"
@@ -220,7 +228,7 @@
                         android:insetBottom="0dp"
                         android:paddingVertical="0dp"
                         android:gravity="center"
-                        android:backgroundTint="#312E81"
+                        android:backgroundTint="#E0E7FF"
                         android:text="🌐 3D 뷰어"
                         android:textColor="#DDD6FE"
                         android:textSize="9.5sp"
@@ -235,7 +243,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="9dp"
             android:layout_marginBottom="10dp">
 
@@ -266,9 +274,9 @@
                     android:insetBottom="0dp"
                     android:paddingVertical="0dp"
                     android:gravity="center"
-                    android:backgroundTint="#475569"
+                    android:backgroundTint="#CBD5E1"
                     android:text="📷 제품 사진 선택 (갤러리/촬영)"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="10.5sp"
                     android:layout_marginEnd="4dp" />
 
@@ -283,7 +291,7 @@
                     android:gravity="center"
                     android:backgroundTint="#64748B"
                     android:text="✕ 취소"
-                    android:textColor="#F1F5F9"
+                    android:textColor="#0F172A"
                     android:textSize="10.5sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -337,7 +345,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="선택된 제품 사진: 없음 (1600px 85% 자동 최적화)"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="10sp"
                 android:layout_marginBottom="8dp" />
 
@@ -354,7 +362,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="제품명 및 핵심 특징 (줄바꿈 입력 가능):"
-                    android:textColor="#CBD5E1"
+                    android:textColor="#334155"
                     android:textSize="10.5sp" />
 
                 <Button
@@ -368,9 +376,9 @@
                     android:paddingVertical="0dp"
                     android:paddingHorizontal="8dp"
                     android:gravity="center"
-                    android:backgroundTint="#334155"
+                    android:backgroundTint="#E2E8F0"
                     android:text="🔍 크게 편집"
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="9.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -386,8 +394,8 @@
                 android:background="@drawable/bg_input_field"
                 android:gravity="top|start"
                 android:hint="제품명 및 핵심 특징 (줄바꿈 입력 가능)\n예: 친환경 텀블러\n- 24시간 보온/보냉 지속\n- 세련된 파스텔 베이지 디자인\n(💡 [🔍 크게 편집]으로 팝업창에서 편하게 수정 가능)"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
+                android:textColor="#0F172A"
+                android:textColorHint="#94A3B8"
                 android:textSize="11.5sp"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="8dp"
@@ -408,7 +416,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="홍보 발화 대본 (또는 AI 자동 생성):"
-                    android:textColor="#CBD5E1"
+                    android:textColor="#334155"
                     android:textSize="10.5sp" />
 
                 <Button
@@ -422,9 +430,9 @@
                     android:paddingVertical="0dp"
                     android:paddingHorizontal="8dp"
                     android:gravity="center"
-                    android:backgroundTint="#334155"
+                    android:backgroundTint="#E2E8F0"
                     android:text="🔍 크게 편집"
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:layout_marginEnd="4dp" />
@@ -454,8 +462,8 @@
                 android:minHeight="68dp"
                 android:background="@drawable/bg_input_field"
                 android:hint="전속 모델이 읽을 홍보 대본을 입력하세요. (비워둘 시 AI가 자동으로 트렌디한 쇼츠 대본 작성)\n(💡 [🔍 크게 편집]으로 팝업창에서 편하게 수정 가능)"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
+                android:textColor="#0F172A"
+                android:textColorHint="#94A3B8"
                 android:textSize="11.5sp"
                 android:padding="10dp"
                 android:gravity="top|start"
@@ -470,7 +478,7 @@
                 android:layout_height="40dp"
                 android:backgroundTint="#8B5CF6"
                 android:text="🚀 AI 전속 모델 홍보 쇼츠 영상 생성 (Veo 3)"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -489,7 +497,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="대기 중..."
-                android:textColor="#A78BFA"
+                android:textColor="#7C3AED"
                 android:textSize="10.5sp"
                 android:visibility="gone"
                 android:layout_marginTop="4dp" />
@@ -500,7 +508,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#2E1065"
+                android:background="#F5F3FF"
                 android:padding="10dp"
                 android:layout_marginTop="8dp"
                 android:visibility="gone">
@@ -520,7 +528,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="대본 미리보기..."
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="10.5sp"
                     android:maxLines="3"
                     android:ellipsize="end"
@@ -543,14 +551,12 @@
                         android:layout_marginEnd="4dp" />
 
                     <Button
+                style="@style/SheetBotLedgerButton"
                         android:id="@+id/btnOpenSheetResult"
                         android:layout_width="0dp"
-                        android:layout_height="34dp"
+                android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#059669"
-                        android:text="📊 대장 시트"
-                        android:textColor="#FFFFFF"
-                        android:textSize="10.5sp"
+                        android:text="📊 AI 콘텐츠 대장 ↗"
                         android:layout_marginEnd="4dp" />
 
                     <Button
@@ -571,7 +577,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="9dp"
             android:layout_marginBottom="10dp">
 
@@ -588,7 +594,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Gemini Multimodal Live API와 저지연 오디오 스트리밍으로 연결되어 전속 모델과 실시간으로 대화하고 반응형 비디오 루프(대기/말하기/인사)를 시연합니다."
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="10sp"
                 android:layout_marginBottom="8dp" />
 
@@ -610,15 +616,12 @@
             android:orientation="horizontal">
 
             <Button
+                style="@style/SheetBotLedgerButton"
                 android:id="@+id/btnOpenAiModelSheetAlways"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
-                android:backgroundTint="#1E293B"
                 android:text="📊 AI 콘텐츠 대장 ↗"
-                android:textColor="#C084FC"
-                android:textSize="11sp"
-                android:textStyle="bold"
                 android:layout_marginEnd="4dp" />
 
             <Button
@@ -626,9 +629,9 @@
                 android:layout_width="0dp"
                 android:layout_height="38dp"
                 android:layout_weight="1"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:text="📁 영상 보관함 드라이브 ↗"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>

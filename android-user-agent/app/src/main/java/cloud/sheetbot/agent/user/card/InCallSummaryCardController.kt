@@ -105,7 +105,7 @@ class InCallSummaryCardController(
         val hasPermission = InCallOverlayManager.canDrawOverlays(activity)
         if (hasPermission) {
             binding.tvOverlayPermissionStatus.text = "• 다른 앱 위에 표시: 허용됨 (정상 작동 중)"
-            binding.tvOverlayPermissionStatus.setTextColor(Color.parseColor("#34D399"))
+            binding.tvOverlayPermissionStatus.setTextColor(Color.parseColor("#059669"))
             binding.btnRequestOverlayPermission.visibility = View.GONE
         } else {
             binding.tvOverlayPermissionStatus.text = "• 다른 앱 위에 표시: 권한 필요 (터치하여 허용)"

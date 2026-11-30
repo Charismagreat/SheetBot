@@ -95,13 +95,13 @@ class QuoteSyncCardController(
                     withContext(Dispatchers.Main) {
                         if (ok) {
                             binding.cardQuoteSync.tvBusinessNameStatus.text = "실시간 반영됨 ✓"
-                            binding.cardQuoteSync.tvBusinessNameStatus.setTextColor(Color.parseColor("#34D399"))
+                            binding.cardQuoteSync.tvBusinessNameStatus.setTextColor(Color.parseColor("#059669"))
                             if (showToast) {
                                 Toast.makeText(activity, "🎉 상호명이 '$newName'(으)로 고객 견적 웹앱에 반영되었습니다!", Toast.LENGTH_SHORT).show()
                             }
                         } else {
                             binding.cardQuoteSync.tvBusinessNameStatus.text = "로컬 저장됨"
-                            binding.cardQuoteSync.tvBusinessNameStatus.setTextColor(Color.parseColor("#94A3B8"))
+                            binding.cardQuoteSync.tvBusinessNameStatus.setTextColor(Color.parseColor("#475569"))
                             if (showToast) {
                                 Toast.makeText(activity, "상호명이 저장되었습니다 (서버 동기화 대기 중)", Toast.LENGTH_SHORT).show()
                             }
@@ -110,7 +110,7 @@ class QuoteSyncCardController(
                 }
             } else {
                 binding.cardQuoteSync.tvBusinessNameStatus.text = "로컬 저장됨"
-                binding.cardQuoteSync.tvBusinessNameStatus.setTextColor(Color.parseColor("#94A3B8"))
+                binding.cardQuoteSync.tvBusinessNameStatus.setTextColor(Color.parseColor("#475569"))
                 if (showToast) {
                     Toast.makeText(activity, "먼저 시트봇 구글 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
                 }
@@ -232,7 +232,7 @@ class QuoteSyncCardController(
                 if (bmp != null) {
                     binding.cardQuoteSync.ivQuoteImagePreview.setImageBitmap(bmp)
                     binding.cardQuoteSync.tvQuoteImageStatus.text = "등록됨 ✓"
-                    binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#34D399"))
+                    binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#059669"))
                     return
                 }
             } catch (e: Exception) {
@@ -245,7 +245,7 @@ class QuoteSyncCardController(
             loadQuoteImageThumbnail(remoteUrl)
         } else {
             binding.cardQuoteSync.tvQuoteImageStatus.text = "미등록 (기본 로고)"
-            binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#94A3B8"))
+            binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#475569"))
         }
     }
 
@@ -295,7 +295,7 @@ class QuoteSyncCardController(
                     if (result.success && !result.imageUrl.isNullOrBlank()) {
                         prefs.quoteImageUrl = result.imageUrl
                         binding.cardQuoteSync.tvQuoteImageStatus.text = "등록됨 ✓ (카톡 반영 완료)"
-                        binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#34D399"))
+                        binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#059669"))
                         Toast.makeText(activity, "🎉 대표 이미지가 안전하게 저장되고 카카오톡 공유 링크에 반영되었습니다!", Toast.LENGTH_SHORT).show()
                     } else {
                         binding.cardQuoteSync.tvQuoteImageStatus.text = "로컬 저장됨 (동기화 지연)"
@@ -395,7 +395,7 @@ class QuoteSyncCardController(
                             withContext(Dispatchers.Main) {
                                 binding.cardQuoteSync.ivQuoteImagePreview.setImageBitmap(bmp)
                                 binding.cardQuoteSync.tvQuoteImageStatus.text = "등록됨 ✓"
-                                binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#34D399"))
+                                binding.cardQuoteSync.tvQuoteImageStatus.setTextColor(Color.parseColor("#059669"))
                             }
                         }
                     }

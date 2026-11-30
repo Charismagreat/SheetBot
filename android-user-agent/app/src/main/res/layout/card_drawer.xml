@@ -25,12 +25,20 @@
             android:gravity="center_vertical">
 
             <TextView
+                android:layout_width="26dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="🛍️"
+                android:textSize="18sp"
+                android:layout_marginEnd="8dp" />
+
+            <TextView
                 android:id="@+id/tvStoreTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="🛍️ 시트봇 스토어"
-                android:textColor="#38BDF8"
+                android:text="시트봇 스토어"
+                android:textColor="#0284C7"
                 android:textSize="13.5sp"
                 android:textStyle="bold" />
 
@@ -55,7 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="우리 가게/회사에 꼭 맞는 업무 시트와 자동화 템플릿을 둘러보세요."
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:layout_marginTop="5dp" />
     </LinearLayout>
@@ -81,13 +89,21 @@
             android:gravity="center_vertical">
 
             <TextView
+                android:layout_width="26dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="📦"
+                android:textSize="18sp"
+                android:layout_marginEnd="8dp" />
+
+            <TextView
                 android:id="@+id/tvDrawerTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="📦 시트봇 보관함 (25)"
-                android:textColor="#CBD5E1"
-                android:textSize="13sp"
+                android:text="시트봇 보관함 (25)"
+                android:textColor="#334155"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -95,11 +111,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#334155"
+                android:backgroundTint="#E2E8F0"
                 android:paddingHorizontal="9dp"
                 android:paddingVertical="4dp"
                 android:text="편집 / 꺼내기 ›"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
                 android:clickable="true"
@@ -139,7 +155,7 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="#334155"
+                android:background="#E2E8F0"
                 android:layout_marginBottom="8dp" />
 
             <!-- 동적으로 추가되는 보관 카드 항목들 -->

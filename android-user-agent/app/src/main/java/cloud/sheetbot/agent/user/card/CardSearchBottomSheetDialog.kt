@@ -95,7 +95,7 @@ class CardSearchBottomSheetDialog(
 
             val emptyTv = TextView(activity).apply {
                 text = "찾으시는 기능이 아직 없으신가요?"
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 textSize = 13f
                 paint.isFakeBoldText = true
                 gravity = Gravity.CENTER
@@ -104,7 +104,7 @@ class CardSearchBottomSheetDialog(
 
             val subTv = TextView(activity).apply {
                 text = "시트봇 스토어에서 AI로 나만의 맞춤 카드를 즉시 생성하거나 시트봇에 제작을 의뢰할 수 있습니다."
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setPadding(10, 8, 10, 16)
@@ -118,8 +118,8 @@ class CardSearchBottomSheetDialog(
 
             val storeBtn = Button(activity).apply {
                 text = "🛍️ 카드 스토어 / AI 맞춤 카드 만들기"
-                setTextColor(Color.parseColor("#38BDF8"))
-                setBackgroundColor(Color.parseColor("#1E293B"))
+                setTextColor(Color.parseColor("#0284C7"))
+                setBackgroundColor(Color.parseColor("#FFFFFF"))
                 textSize = 11.5f
                 setPadding(24, 0, 24, 0)
                 layoutParams = LinearLayout.LayoutParams(
@@ -166,7 +166,7 @@ class CardSearchBottomSheetDialog(
             val itemView = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundColor(Color.parseColor("#1E293B"))
+                setBackgroundColor(Color.parseColor("#FFFFFF"))
                 setPadding(24, 16, 24, 16)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -181,9 +181,9 @@ class CardSearchBottomSheetDialog(
             // 번호 뱃지
             val indexBadge = TextView(activity).apply {
                 text = "${card.index}"
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 textSize = 11f
-                setBackgroundColor(Color.parseColor("#0F172A"))
+                setBackgroundColor(Color.parseColor("#F1F5F9"))
                 setPadding(14, 4, 14, 4)
                 gravity = Gravity.CENTER
             }
@@ -200,7 +200,7 @@ class CardSearchBottomSheetDialog(
 
             val titleTv = TextView(activity).apply {
                 text = "${card.icon} ${card.title}"
-                setTextColor(Color.parseColor("#FFFFFF"))
+                setTextColor(Color.parseColor("#0F172A"))
                 textSize = 12.5f
                 paint.isFakeBoldText = true
             }
@@ -218,12 +218,12 @@ class CardSearchBottomSheetDialog(
             val statusBadge = TextView(activity).apply {
                 if (isHidden) {
                     text = "📦 보관함"
-                    setTextColor(Color.parseColor("#FBBF24"))
-                    setBackgroundColor(Color.parseColor("#451A03"))
+                    setTextColor(Color.parseColor("#B45309"))
+                    setBackgroundColor(Color.parseColor("#FFFBEB"))
                 } else {
                     text = "메인 노출"
-                    setTextColor(Color.parseColor("#34D399"))
-                    setBackgroundColor(Color.parseColor("#064E3B"))
+                    setTextColor(Color.parseColor("#059669"))
+                    setBackgroundColor(Color.parseColor("#ECFDF5"))
                 }
                 textSize = 9.5f
                 setPadding(12, 4, 12, 4)
@@ -243,7 +243,7 @@ class CardSearchBottomSheetDialog(
         val footerBanner = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -262,7 +262,7 @@ class CardSearchBottomSheetDialog(
 
         val footerTv = TextView(activity).apply {
             text = "💡 찾는 기능이 없나요? 나만의 맞춤 기능 의뢰하기 ➔"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             textSize = 11.5f
             paint.isFakeBoldText = true
             gravity = Gravity.CENTER

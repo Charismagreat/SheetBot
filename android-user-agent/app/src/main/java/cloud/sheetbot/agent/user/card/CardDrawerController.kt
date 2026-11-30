@@ -511,7 +511,7 @@ class CardDrawerController(
     fun refreshDrawerList() {
         val hiddenKeys = prefs.hiddenCardKeys
         val hiddenCards = allCards.filter { hiddenKeys.contains(it.key) }
-        tvDrawerTitle?.text = "📦 시트봇 보관함 (${hiddenCards.size})"
+        tvDrawerTitle?.text = "시트봇 보관함 (${hiddenCards.size})"
     }
 
     /**
@@ -529,7 +529,7 @@ class CardDrawerController(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
         }
 
         // 상단 고정 영역 (핸들 바 + 타이틀 헤더) - 스크롤 시에도 말려 올라가지 않고 항상 상단 고정
@@ -545,7 +545,7 @@ class CardDrawerController(
         // 상단 핸들 바
         val handleBar = View(activity).apply {
             val gd = GradientDrawable().apply {
-                setColor(Color.parseColor("#475569"))
+                setColor(Color.parseColor("#CBD5E1"))
                 cornerRadius = dp(3).toFloat()
             }
             background = gd
@@ -569,14 +569,14 @@ class CardDrawerController(
         }
         val titleTv = TextView(activity).apply {
             text = "📦 시트봇 보관함 & 홈 화면 순서 편집"
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor("#0F172A"))
             textSize = 17f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val closeBtn = TextView(activity).apply {
             text = "완료 ✓"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             textSize = 14f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -623,7 +623,7 @@ class CardDrawerController(
             // ══════════════════════════════════════════════════════════
             val activeHeader = TextView(activity).apply {
                 text = "📱 홈 화면에 꺼내놓은 카드 (${activeCards.size}개) - 위/아래 순서 변경"
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 textSize = 13f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setPadding(0, dp(4), 0, dp(8))
@@ -645,9 +645,9 @@ class CardDrawerController(
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                         val gd = GradientDrawable().apply {
-                            setColor(Color.parseColor("#1E293B"))
+                            setColor(Color.parseColor("#FFFFFF"))
                             cornerRadius = dp(8).toFloat()
-                            setStroke(dp(1), Color.parseColor("#334155"))
+                            setStroke(dp(1), Color.parseColor("#CBD5E1"))
                         }
                         background = gd
                         setPadding(dp(12), dp(10), dp(10), dp(10))
@@ -659,7 +659,7 @@ class CardDrawerController(
                     // 순번 뱃지
                     val badgeTv = TextView(activity).apply {
                         text = "${index + 1}"
-                        setTextColor(Color.parseColor("#94A3B8"))
+                        setTextColor(Color.parseColor("#475569"))
                         textSize = 11f
                         setPadding(0, 0, dp(8), 0)
                     }
@@ -672,7 +672,7 @@ class CardDrawerController(
                     }
                     val nameTv = TextView(activity).apply {
                         text = "${card.icon} ${card.title}"
-                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setTextColor(Color.parseColor("#0F172A"))
                         textSize = 12.5f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                     }
@@ -688,7 +688,7 @@ class CardDrawerController(
                     // [▲] 위로 이동 버튼
                     val upBtn = TextView(activity).apply {
                         text = "▲"
-                        setTextColor(if (index > 0) Color.parseColor("#38BDF8") else Color.parseColor("#475569"))
+                        setTextColor(if (index > 0) Color.parseColor("#0284C7") else Color.parseColor("#475569"))
                         textSize = 13f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -702,7 +702,7 @@ class CardDrawerController(
                     // [▼] 아래로 이동 버튼
                     val downBtn = TextView(activity).apply {
                         text = "▼"
-                        setTextColor(if (index < activeCards.size - 1) Color.parseColor("#38BDF8") else Color.parseColor("#475569"))
+                        setTextColor(if (index < activeCards.size - 1) Color.parseColor("#0284C7") else Color.parseColor("#475569"))
                         textSize = 13f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -740,7 +740,7 @@ class CardDrawerController(
 
             // 구분선
             val divider = View(activity).apply {
-                setBackgroundColor(Color.parseColor("#334155"))
+                setBackgroundColor(Color.parseColor("#E2E8F0"))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
                     topMargin = dp(16)
                     bottomMargin = dp(16)
@@ -783,7 +783,7 @@ class CardDrawerController(
                 grouped.forEach { (categoryName, cards) ->
                     val catSubHeader = TextView(activity).apply {
                         text = "• $categoryName"
-                        setTextColor(Color.parseColor("#94A3B8"))
+                        setTextColor(Color.parseColor("#475569"))
                         textSize = 11.5f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setPadding(0, dp(8), 0, dp(4))
@@ -799,7 +799,7 @@ class CardDrawerController(
                             val gd = GradientDrawable().apply {
                                 setColor(Color.parseColor("#090D16"))
                                 cornerRadius = dp(8).toFloat()
-                                setStroke(dp(1), Color.parseColor("#1E293B"))
+                                setStroke(dp(1), Color.parseColor("#E2E8F0"))
                             }
                             background = gd
                             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -825,7 +825,7 @@ class CardDrawerController(
 
                         val nameTv = TextView(activity).apply {
                             text = "${card.icon} ${card.title}"
-                            setTextColor(Color.parseColor("#CBD5E1"))
+                            setTextColor(Color.parseColor("#334155"))
                             textSize = 12f
                             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                         }
@@ -833,13 +833,13 @@ class CardDrawerController(
 
                         val restoreBtn = TextView(activity).apply {
                             text = "+ 홈에 꺼내기"
-                            setTextColor(Color.parseColor("#38BDF8"))
+                            setTextColor(Color.parseColor("#0284C7"))
                             textSize = 11f
                             typeface = android.graphics.Typeface.DEFAULT_BOLD
                             val gdBtn = GradientDrawable().apply {
-                                setColor(Color.parseColor("#1E293B"))
+                                setColor(Color.parseColor("#FFFFFF"))
                                 cornerRadius = dp(6).toFloat()
-                                setStroke(dp(1), Color.parseColor("#334155"))
+                                setStroke(dp(1), Color.parseColor("#CBD5E1"))
                             }
                             background = gdBtn
                             setPadding(dp(10), dp(5), dp(10), dp(5))
@@ -860,7 +860,7 @@ class CardDrawerController(
             // [섹션 3: 🔗 다른 방법으로 시트봇 시작 / 연동 (스토어 보관 시작 버튼)]
             // ══════════════════════════════════════════════════════════
             val divider2 = View(activity).apply {
-                setBackgroundColor(Color.parseColor("#334155"))
+                setBackgroundColor(Color.parseColor("#E2E8F0"))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
                     topMargin = dp(20)
                     bottomMargin = dp(16)
@@ -879,7 +879,7 @@ class CardDrawerController(
 
             val altAuthDesc = TextView(activity).apply {
                 text = "스마트폰 번호 문자 인증 외에 구글 계정 연동이나 PC 화면 QR 코드 스캔 방식으로도 즉시 시작할 수 있습니다."
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 textSize = 11f
                 setPadding(0, 0, 0, dp(10))
             }
@@ -918,12 +918,12 @@ class CardDrawerController(
 
             val btnQr = Button(activity).apply {
                 text = "📷 PC 화면 QR 스캔"
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 textSize = 11.5f
                 val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#475569"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 background = gd
                 layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
@@ -938,12 +938,12 @@ class CardDrawerController(
 
             val btnPin = Button(activity).apply {
                 text = "⌨️ 수신함 PIN 입력"
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 textSize = 11.5f
                 val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#475569"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 background = gd
                 layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)

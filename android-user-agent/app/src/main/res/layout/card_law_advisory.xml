@@ -8,14 +8,6 @@
     android:padding="13dp"
     android:layout_marginBottom="12dp">
 
-    <!-- 상단 구분선 -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#334155"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="10dp" />
-
     <LinearLayout
         android:id="@+id/layoutLawAdvisoryHeader"
         android:layout_width="match_parent"
@@ -27,23 +19,31 @@
         android:focusable="true">
 
         <TextView
+            android:layout_width="26dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="⚖️"
+            android:textSize="18sp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="⚖️ AI 법률/계약서 팩트체크"
+            android:text="AI 법률/계약서 팩트체크"
             android:textColor="#F59E0B"
-            android:textSize="12.5sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
             android:text="🏛️ 법제처 &amp; 판례"
-            android:textColor="#FBBF24"
+            android:textColor="#B45309"
             android:textSize="9.5sp"
             android:textStyle="bold"
             android:layout_marginEnd="6dp" />
@@ -60,11 +60,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="▲"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -74,7 +74,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#0F172A"
+        android:background="#F1F5F9"
         android:padding="10dp"
         android:layout_marginBottom="12dp">
 
@@ -82,7 +82,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="자연어 질문과 계약서/내용증명 사진을 올리면, 대한민국 법제처 법령 및 대법원 리딩 판례를 팩트체크하여 3줄 진단과 심층 보고서를 생성합니다."
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:layout_marginBottom="8dp" />
 
@@ -90,10 +90,10 @@
             android:id="@+id/etLawQuery"
             android:layout_width="match_parent"
             android:layout_height="64dp"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:hint="질문 입력 (예: 퇴사 후 인수인계 거부 손해배상 가능 여부, 상가 권리금 회수 방해 등)"
-            android:textColorHint="#64748B"
-            android:textColor="#FFFFFF"
+            android:textColorHint="#94A3B8"
+            android:textColor="#0F172A"
             android:textSize="12sp"
             android:gravity="top|start"
             android:padding="8dp"
@@ -112,9 +112,9 @@
                 android:id="@+id/btnAttachLawFile"
                 android:layout_width="wrap_content"
                 android:layout_height="34dp"
-                android:backgroundTint="#334155"
+                android:backgroundTint="#E2E8F0"
                 android:text="📷 서류/계약서 첨부"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="11sp" />
 
             <LinearLayout
@@ -124,7 +124,7 @@
                 android:layout_weight="1"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:paddingHorizontal="8dp"
                 android:layout_marginStart="6dp"
                 android:visibility="gone">
@@ -135,7 +135,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="contract.jpg"
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="11sp"
                     android:singleLine="true"
                     android:ellipsize="middle" />
@@ -187,7 +187,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="10dp"
             android:layout_marginTop="10dp"
             android:visibility="gone">
@@ -197,7 +197,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="🏛️ 근거 법령: 근로기준법 | 판례: 대법원 2026다201337"
-                android:textColor="#FBBF24"
+                android:textColor="#B45309"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="4dp" />
@@ -207,7 +207,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="1. [법적 효력] ...\n2. [핵심 리스크] ...\n3. [권고 조치] ..."
-                android:textColor="#F1F5F9"
+                android:textColor="#0F172A"
                 android:textSize="11sp"
                 android:lineSpacingExtra="2.5dp"
                 android:layout_marginBottom="8dp" />
@@ -229,27 +229,22 @@
                     android:layout_marginEnd="4dp" />
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenLawSheet"
                     android:layout_width="0dp"
-                    android:layout_height="34dp"
+                android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:backgroundTint="#059669"
-                    android:text="📊 법률 검토 대장 시트"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp" />
+                    android:text="📊 법률 검토 대장 ↗" />
             </LinearLayout>
         </LinearLayout>
 
         <!-- 상시 노출 구글 시트 대장 열기 버튼 -->
         <Button
+                style="@style/SheetBotLedgerButton"
             android:id="@+id/btnOpenLawSheetAlways"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:backgroundTint="#1E293B"
-            android:text="📊 AI 법률·계약 검토 대장 시트 ↗"
-            android:textColor="#F59E0B"
-            android:textSize="11.5sp"
-            android:textStyle="bold"
+                android:layout_height="40dp"
+            android:text="📊 법률 검토 대장 ↗"
             android:layout_marginTop="8dp" />
     </LinearLayout>
 </LinearLayout>

@@ -9,15 +9,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 📑 스마트 견적 & 단가표 대장 연동 섹션 (NEW) -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutQuoteSyncHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -28,12 +20,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📑"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📑 간편 주문 접수 기록"
-                    android:textColor="#2DD4BF"
-                    android:textSize="12.5sp"
+                    android:text="간편 주문 접수 기록"
+                    android:textColor="#0F766E"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -48,11 +48,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -62,7 +62,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -70,7 +70,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="고객이 상품이나 단가를 물어보면 구글 시트 품목을 담은 간편 주문 링크를 자동으로 보내드려요."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginBottom="6dp" />
 
@@ -80,7 +80,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#0F172A"
+                    android:background="#F1F5F9"
                     android:padding="8dp"
                     android:layout_marginBottom="8dp">
 
@@ -88,7 +88,7 @@
                         android:id="@+id/ivQuoteImagePreview"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="#1E293B"
+                        android:background="#FFFFFF"
                         android:scaleType="centerCrop"
                         android:contentDescription="대표 썸네일 미리보기"
                         android:src="@android:drawable/ic_menu_gallery"
@@ -104,7 +104,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📷 카톡 미리보기 대표 사진"
-                            android:textColor="#E2E8F0"
+                            android:textColor="#1E293B"
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
@@ -113,7 +113,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="미등록 (기본 로고)"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="9.5sp"
                             android:layout_marginTop="2dp" />
                     </LinearLayout>
@@ -143,7 +143,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="🏢 내 상호명 (고객 웹앱 상단 노출):"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp" />
 
                     <TextView
@@ -151,7 +151,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="자동 저장됨"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -168,11 +168,11 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="38dp"
-                        android:background="#1E293B"
+                        android:background="#FFFFFF"
                         android:paddingHorizontal="10dp"
                         android:hint="예: 클린에어 홈케어, 시트봇 스토어"
-                        android:textColorHint="#64748B"
-                        android:textColor="#FFFFFF"
+                        android:textColorHint="#94A3B8"
+                        android:textColor="#0F172A"
                         android:textSize="11.5sp"
                         android:singleLine="true"
                         android:imeOptions="actionDone"
@@ -190,14 +190,11 @@
                 </LinearLayout>
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenQuoteSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#134E4A"
-                    android:text="📊 간편 주문 및 품목 시트 ↗"
-                    android:textColor="#5EEAD4"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                android:layout_height="40dp"
+                    android:text="📊 간편 주문 대장 ↗" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -212,7 +209,7 @@
                         android:layout_height="38dp"
                         android:backgroundTint="#065F46"
                         android:text="📱 내 주문 웹앱"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="11sp"
                         android:textStyle="bold"
                         android:layout_marginEnd="4dp" />
@@ -222,9 +219,9 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="38dp"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:text="🔗 주문 링크 공유"
-                        android:textColor="#CBD5E1"
+                        android:textColor="#334155"
                         android:textSize="11sp"
                         android:textStyle="bold"
                         android:layout_marginStart="4dp" />

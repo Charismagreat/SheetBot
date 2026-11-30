@@ -93,14 +93,14 @@ class WebsiteMonitorCardController(
         try {
             if (!prefs.isWebsiteMonitorEnabled) {
                 binding.tvWebsiteMonitorStatus.text = "상태: 감시 꺼짐 (스위치를 켜면 활성화됩니다)"
-                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#94A3B8"))
+                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#475569"))
                 return
             }
 
             val url = prefs.targetWebsiteUrl
             if (url.isBlank()) {
                 binding.tvWebsiteMonitorStatus.text = "상태: URL 미등록 (감시할 웹사이트 주소를 입력하세요)"
-                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#FBBF24"))
+                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#B45309"))
                 return
             }
 
@@ -115,10 +115,10 @@ class WebsiteMonitorCardController(
 
             if (lastCode in 200..399 || lastStatus.contains("정상")) {
                 binding.tvWebsiteMonitorStatus.text = "🟢 $lastStatus$timeStr"
-                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#34D399"))
+                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#059669"))
             } else if (lastStatus == "미설정") {
                 binding.tvWebsiteMonitorStatus.text = "🟡 3분 주기 감시 대기 중$timeStr"
-                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#FBBF24"))
+                binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#B45309"))
             } else {
                 binding.tvWebsiteMonitorStatus.text = "🔴 $lastStatus$timeStr"
                 binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#F87171"))
@@ -141,7 +141,7 @@ class WebsiteMonitorCardController(
         binding.btnCheckWebsiteNow.isEnabled = false
         binding.btnCheckWebsiteNow.text = "점검 중..."
         binding.tvWebsiteMonitorStatus.text = "🔄 실시간 응답 점검 중..."
-        binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#38BDF8"))
+        binding.tvWebsiteMonitorStatus.setTextColor(Color.parseColor("#0284C7"))
 
         activity.lifecycleScope.launch {
             val result = ApiClient.checkWebsiteHealth(url)

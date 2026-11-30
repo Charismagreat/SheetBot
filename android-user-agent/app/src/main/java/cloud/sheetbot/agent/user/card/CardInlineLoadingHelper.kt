@@ -44,7 +44,7 @@ object CardInlineLoadingHelper {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(8).toFloat()
-                    setColor(Color.parseColor("#0F172A"))
+                    setColor(Color.parseColor("#F1F5F9"))
                     setStroke(dp(1), Color.parseColor("#0284C7"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -57,7 +57,7 @@ object CardInlineLoadingHelper {
 
                 val spinner = ProgressBar(context).apply {
                     isIndeterminate = true
-                    indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+                    indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#0284C7"))
                     layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply {
                         marginEnd = dp(10)
                     }
@@ -68,7 +68,7 @@ object CardInlineLoadingHelper {
                     tag = TAG_LOADING_TEXT
                     text = message
                     textSize = 11.5f
-                    setTextColor(Color.parseColor("#E2E8F0"))
+                    setTextColor(Color.parseColor("#1E293B"))
                     setTypeface(null, Typeface.BOLD)
                     layoutParams = LinearLayout.LayoutParams(
                         0,

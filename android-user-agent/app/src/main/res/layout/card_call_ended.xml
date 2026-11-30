@@ -9,15 +9,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 통화 종료 직후 모바일 명함 원터치 발송 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutCallEndedCardHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -28,12 +20,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🪪"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🪪 통화 종료 후 명함 &amp; 통화요약 발송"
-                    android:textColor="#38BDF8"
-                    android:textSize="12.5sp"
+                    android:text="통화 종료 후 명함 &amp; 통화요약 발송"
+                    android:textColor="#0284C7"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -48,11 +48,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -62,7 +62,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="12dp"
                 android:layout_marginBottom="12dp">
 
@@ -72,7 +72,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="9dp"
                     android:layout_marginBottom="10dp">
 
@@ -86,7 +86,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="⚡ 통화 종료 즉시 묻지 않고 자동 발송"
-                            android:textColor="#E2E8F0"
+                            android:textColor="#1E293B"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
@@ -94,7 +94,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="기본값(OFF): 상단 알림창 원터치 확인 시 발송\n켜짐(ON): 통화 끝나면 알림 없이 즉시 발송"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10sp"
                             android:layout_marginTop="2dp" />
                     </LinearLayout>
@@ -111,7 +111,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="📌 발송 방식 선택:"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="6dp" />
@@ -128,7 +128,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="🌐 웹 명함 링크로 보내기 (0원 무료 · 미리보기 카드)"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="11.5sp"
                         android:buttonTint="#38BDF8"
                         android:paddingVertical="4dp" />
@@ -138,7 +138,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="🖼️ 갤러리 사진 직접 첨부해서 보내기 (MMS 문자)"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="11.5sp"
                         android:buttonTint="#38BDF8"
                         android:paddingVertical="4dp" />
@@ -150,7 +150,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="10dp"
                     android:layout_marginBottom="10dp">
 
@@ -158,7 +158,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="🔗 웹 명함 / 이벤트 페이지 링크 URL:"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="11sp"
                         android:textStyle="bold"
                         android:layout_marginBottom="4dp" />
@@ -167,12 +167,12 @@
                         android:id="@+id/etBusinessCardWebUrl"
                         android:layout_width="match_parent"
                         android:layout_height="38dp"
-                        android:background="#0F172A"
+                        android:background="#F1F5F9"
                         android:paddingHorizontal="8dp"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#0F172A"
                         android:textSize="11sp"
                         android:hint="https://sheetbot.cloud 또는 개인 홈페이지/블로그"
-                        android:textColorHint="#64748B"
+                        android:textColorHint="#94A3B8"
                         android:inputType="textUri"
                         android:layout_marginBottom="6dp" />
 
@@ -180,7 +180,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="💡 통신사 MMS 비용 없이 100% 무료로 발송되며, 상대방 스마트폰(아이폰/갤럭시) 화면에 고화질 명함 썸네일 카드가 함께 표시됩니다."
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="10sp"
                         android:lineSpacingExtra="2dp" />
                 </LinearLayout>
@@ -191,7 +191,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="10dp"
                     android:visibility="gone"
                     android:layout_marginBottom="10dp">
@@ -200,7 +200,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="🖼️ 첨부할 명함 / 포스터 이미지:"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="11sp"
                         android:textStyle="bold"
                         android:layout_marginBottom="6dp" />
@@ -247,7 +247,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="140dp"
                             android:scaleType="fitCenter"
-                            android:background="#0F172A"
+                            android:background="#F1F5F9"
                             android:padding="4dp" />
 
                         <TextView
@@ -255,7 +255,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="business_card.jpg"
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="10.5sp"
                             android:layout_marginTop="4dp" />
                     </LinearLayout>
@@ -264,7 +264,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="💡 통화 종료 시 사진과 문구가 기본 문자 앱에 자동 첨부되어 원클릭으로 발송됩니다. (통신사 요금제에 따라 MMS 과금이 발생할 수 있습니다)"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="10sp"
                         android:lineSpacingExtra="2dp" />
                 </LinearLayout>
@@ -274,7 +274,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="🪪 함께 보낼 소개 문구:"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginBottom="4dp" />
 
@@ -282,10 +282,10 @@
                     android:id="@+id/etBusinessCardSms"
                     android:layout_width="match_parent"
                     android:layout_height="65dp"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:gravity="top|start"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 
@@ -293,7 +293,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="💡 통화가 끝나면 팝업에서 '직전/방금 통화 핵심 요약'과 '후속 약속·할 일'을 명함 문자에 원터치로 함께 붙여 발송할 수 있어요."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="10.5sp"
                     android:gravity="center"
                     android:layout_marginTop="2dp"
@@ -319,15 +319,12 @@
                     android:layout_marginTop="6dp">
 
                     <Button
+                style="@style/SheetBotLedgerButton"
                         android:id="@+id/btnOpenCallEndedCardSheet"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
-                        android:text="📊 명함 발송 시트 ↗"
-                        android:textColor="#38BDF8"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
+                        android:text="📊 명함 발송 대장 ↗"
                         android:layout_marginEnd="6dp" />
 
                     <Button
@@ -335,7 +332,7 @@
                         android:layout_width="0dp"
                         android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:text="🚫 발송 제외 관리"
                         android:textColor="#F87171"
                         android:textSize="11sp"

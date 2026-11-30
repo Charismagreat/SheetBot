@@ -152,11 +152,11 @@ class TargetFilterController(
                 .map { it.trim() }.filter { it.isNotBlank() }
             if (smsList.isEmpty()) {
                 binding.tvSmsTargetCountBadge.text = "전체 기록"
-                binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#38BDF8"))
+                binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#0284C7"))
                 binding.btnManageSmsTargets.text = "📋 등록 대상 확인 / 제외"
             } else {
                 binding.tvSmsTargetCountBadge.text = "${smsList.size}건 지정"
-                binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#34D399"))
+                binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#059669"))
                 binding.btnManageSmsTargets.text = "📋 등록 대상 확인 / 제외 (${smsList.size}건)"
             }
         }
@@ -166,11 +166,11 @@ class TargetFilterController(
             .map { it.trim() }.filter { it.isNotBlank() }
         if (recList.isEmpty()) {
             binding.tvRecordingTargetCountBadge.text = "전체 저장"
-            binding.tvRecordingTargetCountBadge.setTextColor(Color.parseColor("#38BDF8"))
+            binding.tvRecordingTargetCountBadge.setTextColor(Color.parseColor("#0284C7"))
             binding.btnManageRecordingTargets.text = "📋 등록 대상 확인 / 제외"
         } else {
             binding.tvRecordingTargetCountBadge.text = "${recList.size}건 지정"
-            binding.tvRecordingTargetCountBadge.setTextColor(Color.parseColor("#34D399"))
+            binding.tvRecordingTargetCountBadge.setTextColor(Color.parseColor("#059669"))
             binding.btnManageRecordingTargets.text = "📋 등록 대상 확인 / 제외 (${recList.size}건)"
         }
 
@@ -179,11 +179,11 @@ class TargetFilterController(
             .map { it.trim() }.filter { it.isNotBlank() }
         if (kakaoList.isEmpty()) {
             binding.tvKakaoTargetCountBadge.text = "전체 기록"
-            binding.tvKakaoTargetCountBadge.setTextColor(Color.parseColor("#38BDF8"))
+            binding.tvKakaoTargetCountBadge.setTextColor(Color.parseColor("#0284C7"))
             binding.btnManageKakaoTargets.text = "📋 등록 대상 확인 / 제외"
         } else {
             binding.tvKakaoTargetCountBadge.text = "${kakaoList.size}건 지정"
-            binding.tvKakaoTargetCountBadge.setTextColor(Color.parseColor("#34D399"))
+            binding.tvKakaoTargetCountBadge.setTextColor(Color.parseColor("#059669"))
             binding.btnManageKakaoTargets.text = "📋 등록 대상 확인 / 제외 (${kakaoList.size}건)"
         }
 
@@ -197,11 +197,11 @@ class TargetFilterController(
                     .map { it.trim() }.filter { it.isNotBlank() }
                 if (emailList.isEmpty()) {
                     tvBadge.text = "전체 기록"
-                    tvBadge.setTextColor(Color.parseColor("#38BDF8"))
+                    tvBadge.setTextColor(Color.parseColor("#0284C7"))
                     btnManage.text = "📋 등록 대상 확인 / 제외"
                 } else {
                     tvBadge.text = "${emailList.size}건 지정"
-                    tvBadge.setTextColor(Color.parseColor("#34D399"))
+                    tvBadge.setTextColor(Color.parseColor("#059669"))
                     btnManage.text = "📋 등록 대상 확인 / 제외 (${emailList.size}건)"
                 }
             }
@@ -222,12 +222,12 @@ class TargetFilterController(
         val dialogView = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(40, 30, 40, 20)
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
         }
 
         val tvDesc = TextView(context).apply {
             textSize = 12f
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setLineSpacing(4f, 1f)
             setPadding(0, 0, 0, 20)
         }
@@ -264,7 +264,7 @@ class TargetFilterController(
                         orientation = android.widget.LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
                         setPadding(16, 14, 16, 14)
-                        setBackgroundColor(Color.parseColor("#1E293B"))
+                        setBackgroundColor(Color.parseColor("#FFFFFF"))
                         val params = android.widget.LinearLayout.LayoutParams(
                             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
@@ -278,14 +278,14 @@ class TargetFilterController(
                     val tvItem = TextView(context).apply {
                         text = itemLabel
                         textSize = 12.5f
-                        setTextColor(Color.parseColor("#F1F5F9"))
+                        setTextColor(Color.parseColor("#0F172A"))
                         layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
                     val btnDelete = Button(context).apply {
                         text = "❌ 제외"
                         textSize = 11.5f
                         setTextColor(Color.parseColor("#EF4444"))
-                        setBackgroundColor(Color.parseColor("#334155"))
+                        setBackgroundColor(Color.parseColor("#E2E8F0"))
                         layoutParams = android.widget.LinearLayout.LayoutParams(
                             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                             (36 * context.resources.displayMetrics.density).toInt()

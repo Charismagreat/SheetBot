@@ -161,7 +161,7 @@ class TokenWalletCardController(
         fun updatePkgSelection(pkgId: String) {
             selectedPkgId = pkgId
             val activeColor = ColorStateList.valueOf(Color.parseColor("#4338CA"))
-            val inactiveColor = ColorStateList.valueOf(Color.parseColor("#1E293B"))
+            val inactiveColor = ColorStateList.valueOf(Color.parseColor("#FFFFFF"))
             btnStarter.backgroundTintList = if (pkgId == "pkg_starter") activeColor else inactiveColor
             btnStandard.backgroundTintList = if (pkgId == "pkg_standard") activeColor else inactiveColor
             btnPro.backgroundTintList = if (pkgId == "pkg_pro") activeColor else inactiveColor

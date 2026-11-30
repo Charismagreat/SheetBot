@@ -36,7 +36,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="AI 전속 모델 전신 3D 프로필"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -44,7 +44,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Google Gemini &amp; Veo 3 Studio Persona"
-                    android:textColor="#C084FC"
+                    android:textColor="#7E22CE"
                     android:textSize="10.5sp" />
             </LinearLayout>
 
@@ -55,7 +55,7 @@
                 android:layout_height="32dp"
                 android:gravity="center"
                 android:text="✕"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="18sp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
@@ -66,7 +66,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#334155"
+            android:background="#E2E8F0"
             android:layout_marginBottom="12dp" />
 
         <!-- 2. 모델 명칭 & 3D 룩북 헤더 -->
@@ -122,10 +122,10 @@
             android:id="@+id/tvModelSpecDetails"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="12dp"
             android:text="스펙 정보 로딩 중..."
-            android:textColor="#CBD5E1"
+            android:textColor="#334155"
             android:textSize="11sp"
             android:lineSpacingExtra="3dp"
             android:layout_marginBottom="8dp" />
@@ -135,7 +135,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="💡 '360도 웹 뷰어 열기'를 누르시면 웹 스튜디오에서 마우스/터치 좌우 스와이프 360° 회전 및 제품 PPL 합성을 시뮬레이션할 수 있습니다."
-            android:textColor="#A78BFA"
+            android:textColor="#7C3AED"
             android:textSize="10sp"
             android:layout_marginBottom="14dp" />
 
@@ -143,7 +143,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#334155"
+            android:background="#E2E8F0"
             android:layout_marginBottom="12dp" />
 
         <!-- 5. 하단 액션 버튼 영역 -->
@@ -183,7 +183,7 @@
                 android:insetBottom="0dp"
                 android:paddingVertical="0dp"
                 android:gravity="center"
-                android:backgroundTint="#312E81"
+                android:backgroundTint="#E0E7FF"
                 android:text="⚙️ 모델 설정 수정"
                 android:textColor="#E0E7FF"
                 android:textSize="11sp"
@@ -201,9 +201,9 @@
                 android:insetBottom="0dp"
                 android:paddingVertical="0dp"
                 android:gravity="center"
-                android:backgroundTint="#334155"
+                android:backgroundTint="#E2E8F0"
                 android:text="🔄 모델 변경"
-                android:textColor="#F1F5F9"
+                android:textColor="#0F172A"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -219,9 +219,9 @@
             android:insetBottom="0dp"
             android:paddingVertical="0dp"
             android:gravity="center"
-            android:backgroundTint="#1E293B"
+            android:backgroundTint="#F1F5F9"
             android:text="닫기"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp" />
     </LinearLayout>
 </ScrollView>

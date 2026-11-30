@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#0F172A">
+    android:background="#F1F5F9">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,7 +23,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="💳 토큰 즉시 충전"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -43,7 +43,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="토스(Toss) 앱으로 1초 만에 안전하게 충전할 수 있습니다."
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="12sp"
             android:layout_marginBottom="16dp" />
 
@@ -52,7 +52,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="1. 충전 패키지 선택"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="13sp"
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
@@ -68,11 +68,11 @@
                 android:id="@+id/btnPkgStarter"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:gravity="start|center_vertical"
                 android:padding="12dp"
                 android:text="🌱 스타터 (5만 토큰) — 5,000원\n   약 25회 생성 가능"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="12.5sp"
                 android:layout_marginBottom="6dp" />
 
@@ -95,11 +95,11 @@
                 android:id="@+id/btnPkgPro"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:gravity="start|center_vertical"
                 android:padding="12dp"
                 android:text="👑 프로 자동화 (45만 토큰) — 30,000원\n   +50% 대용량 보너스 (최대 혜택)"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="12.5sp" />
         </LinearLayout>
 
@@ -108,7 +108,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="2. 송금자 실명 확인"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="13sp"
             android:textStyle="bold"
             android:layout_marginBottom="6dp" />
@@ -117,10 +117,10 @@
             android:id="@+id/etDepositorName"
             android:layout_width="match_parent"
             android:layout_height="46dp"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:hint="은행 송금 시 보낼 실명 (예: 홍길동)"
-            android:textColorHint="#64748B"
-            android:textColor="#FFFFFF"
+            android:textColorHint="#94A3B8"
+            android:textColor="#0F172A"
             android:textSize="13sp"
             android:paddingHorizontal="14dp"
             android:inputType="textPersonName"
@@ -144,7 +144,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="16dp"
             android:layout_marginBottom="16dp"
             android:visibility="gone">
@@ -153,7 +153,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="🎉 송금 준비가 완료되었습니다!"
-                android:textColor="#34D399"
+                android:textColor="#059669"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="8dp" />
@@ -163,7 +163,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="최종 입금액: 11,987원 (난수 즉시 할인 적용)"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="4dp" />
@@ -173,7 +173,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="카카오뱅크 3333-12-1695965 (차호석)"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="13sp"
                 android:layout_marginBottom="12dp" />
 
@@ -184,7 +184,7 @@
                 android:layout_height="46dp"
                 android:backgroundTint="#0064FF"
                 android:text="⚡ 토스 앱으로 1초 송금 (금액/계좌 자동입력)"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="8dp" />
@@ -194,9 +194,9 @@
                 android:id="@+id/btnCopyAccount"
                 android:layout_width="match_parent"
                 android:layout_height="40dp"
-                android:backgroundTint="#334155"
+                android:backgroundTint="#E2E8F0"
                 android:text="📋 계좌번호 복사하기"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="12sp"
                 android:layout_marginBottom="8dp" />
 
@@ -204,7 +204,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="💡 송금 완료 시 관리자 에이전트가 3초 이내에 입금을 감지하여 토큰을 자동 충전해 드립니다."
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp"
                 android:lineSpacingExtra="2dp" />
         </LinearLayout>
@@ -214,9 +214,9 @@
             android:id="@+id/btnCloseDialog"
             android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:backgroundTint="#1E293B"
+            android:backgroundTint="#F1F5F9"
             android:text="닫기"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="12sp" />
 
     </LinearLayout>

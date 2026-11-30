@@ -225,8 +225,8 @@ class AiCopilotCardController(
 
         for (item in items) {
             val isPinned = item.isPinned
-            val bgColor = if (isPinned) Color.parseColor("#1E1B4B") else Color.parseColor("#1E293B")
-            val strokeColor = if (isPinned) Color.parseColor("#F59E0B") else Color.parseColor("#334155")
+            val bgColor = if (isPinned) Color.parseColor("#EEF2FF") else Color.parseColor("#FFFFFF")
+            val strokeColor = if (isPinned) Color.parseColor("#F59E0B") else Color.parseColor("#E2E8F0")
 
             val chipLayout = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -249,7 +249,7 @@ class AiCopilotCardController(
             // 1. [⭐ / ☆] 고정 토글 버튼
             val btnPinToggle = TextView(activity).apply {
                 text = if (isPinned) "⭐" else "🕒 ☆"
-                setTextColor(if (isPinned) Color.parseColor("#FACC15") else Color.parseColor("#94A3B8"))
+                setTextColor(if (isPinned) Color.parseColor("#FACC15") else Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.DEFAULT_BOLD
                 setPadding(dpToPx(2), dpToPx(2), dpToPx(6), dpToPx(2))
@@ -269,7 +269,7 @@ class AiCopilotCardController(
             val tvQuery = TextView(activity).apply {
                 val displayQuery = if (item.query.length > 22) "${item.query.take(22)}…" else item.query
                 text = displayQuery
-                setTextColor(if (isPinned) Color.parseColor("#FEF08A") else Color.parseColor("#F1F5F9"))
+                setTextColor(if (isPinned) Color.parseColor("#FEF08A") else Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = if (isPinned) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setPadding(0, dpToPx(2), dpToPx(6), dpToPx(2))
@@ -348,7 +348,7 @@ class AiCopilotCardController(
         for (item in items) {
             val chip = TextView(activity).apply {
                 text = item.label
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
@@ -358,8 +358,8 @@ class AiCopilotCardController(
                 setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
 
                 val isScript = item.type == "APPS_SCRIPT"
-                val bgColor = if (isScript) Color.parseColor("#1E1B4B") else Color.parseColor("#0F172A")
-                val strokeColor = if (isScript) Color.parseColor("#6366F1") else Color.parseColor("#334155")
+                val bgColor = if (isScript) Color.parseColor("#EEF2FF") else Color.parseColor("#F1F5F9")
+                val strokeColor = if (isScript) Color.parseColor("#6366F1") else Color.parseColor("#E2E8F0")
 
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -1072,7 +1072,7 @@ class AiCopilotCardController(
             while (startIdx >= 0) {
                 val endIdx = (startIdx + cleanKw.length).coerceAtMost(text.length)
                 spannable.setSpan(
-                    ForegroundColorSpan(Color.parseColor("#FDE047")),
+                    ForegroundColorSpan(Color.parseColor("#A16207")),
                     startIdx,
                     endIdx,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -1119,7 +1119,7 @@ class AiCopilotCardController(
 
         // 1. 상단 구분선
         val divider = View(activity).apply {
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dpToPx(1)
@@ -1143,7 +1143,7 @@ class AiCopilotCardController(
 
         val tvHeaderTitle = TextView(activity).apply {
             text = "📁 구글 드라이브 / PC 동기화 파일 (${allFiles.size}건)"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1152,7 +1152,7 @@ class AiCopilotCardController(
 
         val btnClear = TextView(activity).apply {
             text = "✕ 닫기"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2))
             setBackgroundResource(android.R.drawable.list_selector_background)
@@ -1177,9 +1177,9 @@ class AiCopilotCardController(
                 setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12))
 
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     cornerRadius = dpToPx(10).toFloat()
-                    setStroke(dpToPx(1), Color.parseColor("#334155"))
+                    setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
                 }
             }
 
@@ -1222,7 +1222,7 @@ class AiCopilotCardController(
 
             val tvFileName = TextView(activity).apply {
                 text = file.name
-                setTextColor(Color.parseColor("#F8FAFC"))
+                setTextColor(Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 2
@@ -1240,7 +1240,7 @@ class AiCopilotCardController(
 
             val tvMeta = TextView(activity).apply {
                 text = metaText
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 setPadding(0, dpToPx(4), 0, dpToPx(6))
             }
@@ -1250,7 +1250,7 @@ class AiCopilotCardController(
             if (!file.summary.isNullOrBlank()) {
                 val tvSummary = TextView(activity).apply {
                     text = file.summary
-                    setTextColor(Color.parseColor("#FDE047"))
+                    setTextColor(Color.parseColor("#A16207"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                     setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6))
                     background = GradientDrawable().apply {
@@ -1318,11 +1318,11 @@ class AiCopilotCardController(
 
             val btnCopy = Button(activity).apply {
                 text = "🔗 링크"
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#334155"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setPadding(dpToPx(6), 0, dpToPx(6), 0)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#334155"))
+                    setColor(Color.parseColor("#E2E8F0"))
                     cornerRadius = dpToPx(6).toFloat()
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -1396,7 +1396,7 @@ class AiCopilotCardController(
 
         // 1. 상단 구분선
         val divider = View(activity).apply {
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dpToPx(1)
@@ -1420,7 +1420,7 @@ class AiCopilotCardController(
 
         val tvHeaderTitle = TextView(activity).apply {
             text = "✉️ 파일 이메일 전송 선택 (방식 A / B)"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1429,7 +1429,7 @@ class AiCopilotCardController(
 
         val btnClear = TextView(activity).apply {
             text = "✕ 닫기"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2))
             setBackgroundResource(android.R.drawable.list_selector_background)
@@ -1452,7 +1452,7 @@ class AiCopilotCardController(
             }
             setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
+                setColor(Color.parseColor("#F1F5F9"))
                 cornerRadius = dpToPx(12).toFloat()
                 setStroke(dpToPx(1), Color.parseColor("#2563EB"))
             }
@@ -1461,7 +1461,7 @@ class AiCopilotCardController(
         // 수신자 정보
         val tvRecipient = TextView(activity).apply {
             text = "📨 수신 대상: ${dispatch.recipientEmail}"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dpToPx(4))
@@ -1472,7 +1472,7 @@ class AiCopilotCardController(
         val tvFileInfo = TextView(activity).apply {
             val sizeStr = if (dispatch.fileSizeFormatted.isNotBlank()) " (${dispatch.fileSizeFormatted})" else ""
             text = "📁 첨부 파일: ${dispatch.fileName}$sizeStr"
-            setTextColor(Color.parseColor("#F1F5F9"))
+            setTextColor(Color.parseColor("#0F172A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, 0, 0, dpToPx(4))
         }
@@ -1481,7 +1481,7 @@ class AiCopilotCardController(
         // 메일 제목
         val tvSubject = TextView(activity).apply {
             text = "📝 메일 제목: ${dispatch.subject}"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setPadding(0, 0, 0, dpToPx(12))
         }
@@ -1490,7 +1490,7 @@ class AiCopilotCardController(
         // 안내문
         val tvGuide = TextView(activity).apply {
             text = "원하시는 발송 방식을 선택해 주세요:"
-            setTextColor(Color.parseColor("#FDE047"))
+            setTextColor(Color.parseColor("#A16207"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dpToPx(8))
@@ -1533,7 +1533,7 @@ class AiCopilotCardController(
             btnMethodA.text = "⏳ 시트봇에서 이메일 발송 중..."
             tvStatus.visibility = View.VISIBLE
             tvStatus.text = "서버에서 [${dispatch.recipientEmail}] 앞으로 발송 요청을 처리하고 있습니다..."
-            tvStatus.setTextColor(Color.parseColor("#38BDF8"))
+            tvStatus.setTextColor(Color.parseColor("#0284C7"))
 
             val userEmail = prefs.userEmail ?: ""
             scope.launch {
@@ -1557,7 +1557,7 @@ class AiCopilotCardController(
                             cornerRadius = dpToPx(8).toFloat()
                         }
                         tvStatus.text = sendRes.message ?: "이메일이 성공적으로 발송되었습니다."
-                        tvStatus.setTextColor(Color.parseColor("#34D399"))
+                        tvStatus.setTextColor(Color.parseColor("#059669"))
                         Toast.makeText(activity, "✅ ${dispatch.recipientEmail} 메일 발송 완료!", Toast.LENGTH_SHORT).show()
                         addLogItem("이메일 발송 완료", "${dispatch.fileName} -> ${dispatch.recipientEmail}", true)
                     } else {
@@ -1610,10 +1610,10 @@ class AiCopilotCardController(
 
         val btnOpenWeb = Button(activity).apply {
             text = "🔍 파일 미리보기"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#334155"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#334155"))
+                setColor(Color.parseColor("#E2E8F0"))
                 cornerRadius = dpToPx(6).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(0, dpToPx(34), 1f).apply {
@@ -1627,10 +1627,10 @@ class AiCopilotCardController(
 
         val btnCopyLink = Button(activity).apply {
             text = "🔗 파일 링크 복사"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#334155"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#334155"))
+                setColor(Color.parseColor("#E2E8F0"))
                 cornerRadius = dpToPx(6).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(0, dpToPx(34), 1f)
@@ -1663,7 +1663,7 @@ class AiCopilotCardController(
 
         // 1. 상단 구분선
         val divider = View(activity).apply {
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dpToPx(1)
@@ -1687,7 +1687,7 @@ class AiCopilotCardController(
 
         val tvHeaderTitle = TextView(activity).apply {
             text = "💛 카카오톡 AI 맞춤 답장 발송"
-            setTextColor(Color.parseColor("#FDE047"))
+            setTextColor(Color.parseColor("#A16207"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1696,7 +1696,7 @@ class AiCopilotCardController(
 
         val btnClear = TextView(activity).apply {
             text = "✕ 닫기"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2))
             setBackgroundResource(android.R.drawable.list_selector_background)
@@ -1719,7 +1719,7 @@ class AiCopilotCardController(
             }
             setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
+                setColor(Color.parseColor("#F1F5F9"))
                 cornerRadius = dpToPx(12).toFloat()
                 setStroke(dpToPx(1), Color.parseColor("#CA8A04"))
             }
@@ -1729,7 +1729,7 @@ class AiCopilotCardController(
         val tvRoomInfo = TextView(activity).apply {
             val statusTag = if (hasDirectRemoteInput) " (🟢 상단바 0초 직접답장 가능)" else " (🖥️ 과거 대화 · PC브릿지/앱연동)"
             text = "💬 대화방/상대: ${dispatch.chatRoomName}$statusTag"
-            setTextColor(Color.parseColor("#FDE047"))
+            setTextColor(Color.parseColor("#A16207"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dpToPx(6))
@@ -1741,11 +1741,11 @@ class AiCopilotCardController(
             val tvInbound = TextView(activity).apply {
                 val timeTag = if (dispatch.lastInboundTime.isNotBlank()) " (${formatShortTimestamp(dispatch.lastInboundTime)})" else ""
                 text = "📩 최근 받은 카톡$timeTag:\n\"${dispatch.lastInboundMessage}\""
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     cornerRadius = dpToPx(8).toFloat()
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -1762,7 +1762,7 @@ class AiCopilotCardController(
         for (warn in dispatch.safetyWarnings) {
             val tvWarn = TextView(activity).apply {
                 text = warn
-                setTextColor(Color.parseColor("#FBBF24"))
+                setTextColor(Color.parseColor("#B45309"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.DEFAULT_BOLD
                 setPadding(dpToPx(8), dpToPx(5), dpToPx(8), dpToPx(5))
@@ -1795,7 +1795,7 @@ class AiCopilotCardController(
 
         val tvDraftLabel = TextView(activity).apply {
             text = "✏️ 보낼 카톡 답장 내용 (직접 수정 가능):"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1806,16 +1806,16 @@ class AiCopilotCardController(
             setText(dispatch.suggestedReply)
             hint = "전송할 카카오톡 답장 내용을 입력하세요"
             setHintTextColor(Color.parseColor("#64748B"))
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#0F172A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             minLines = 2
             maxLines = 5
             gravity = Gravity.TOP or Gravity.START
             setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E293B"))
+                setColor(Color.parseColor("#FFFFFF"))
                 cornerRadius = dpToPx(8).toFloat()
-                setStroke(dpToPx(1), Color.parseColor("#475569"))
+                setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1827,12 +1827,12 @@ class AiCopilotCardController(
 
         val btnRegenReply = TextView(activity).apply {
             text = "✨ AI 문구 다듬기"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
+                setColor(Color.parseColor("#F1F5F9"))
                 cornerRadius = dpToPx(6).toFloat()
                 setStroke(dpToPx(1), Color.parseColor("#0284C7"))
             }
@@ -1922,7 +1922,7 @@ class AiCopilotCardController(
                     btnMobileSend.text = "✅ 스마트폰 카톡 즉시 답장 완료"
                     tvStatus.visibility = View.VISIBLE
                     tvStatus.text = "💛 [${dispatch.chatRoomName}] 대화방으로 카카오톡 답장을 즉시 전송했습니다!"
-                    tvStatus.setTextColor(Color.parseColor("#34D399"))
+                    tvStatus.setTextColor(Color.parseColor("#059669"))
                     Toast.makeText(activity, "✅ [${dispatch.chatRoomName}] 카톡 답장 전송 완료!", Toast.LENGTH_SHORT).show()
                     addLogItem("카톡 즉시답장", "${dispatch.chatRoomName}: $replyMsg", true)
 
@@ -2017,7 +2017,7 @@ class AiCopilotCardController(
             gravity = Gravity.CENTER
             setPadding(dpToPx(10), dpToPx(7), dpToPx(10), dpToPx(7))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E293B"))
+                setColor(Color.parseColor("#FFFFFF"))
                 cornerRadius = dpToPx(8).toFloat()
                 setStroke(dpToPx(1), Color.parseColor(if (dispatch.pcAgentOnline) "#059669" else "#334155"))
             }
@@ -2052,7 +2052,7 @@ class AiCopilotCardController(
             btnPcBridgeSend.text = "⏳ $pcDisplayLabel 카톡으로 전송 중..."
             tvStatus.visibility = View.VISIBLE
             tvStatus.text = "🖥️ $pcDisplayLabel 카카오톡에서 [${dispatch.chatRoomName}] 방을 열어 무포커스 전송 중입니다..."
-            tvStatus.setTextColor(Color.parseColor("#38BDF8"))
+            tvStatus.setTextColor(Color.parseColor("#0284C7"))
 
             val userEmail = prefs.userEmail ?: ""
             val ftsPhone = prefs.ftsPhoneNumber ?: ""
@@ -2076,7 +2076,7 @@ class AiCopilotCardController(
                             cornerRadius = dpToPx(8).toFloat()
                         }
                         tvStatus.text = res.message ?: "내 PC 카카오톡을 통해 성공적으로 전송되었습니다."
-                        tvStatus.setTextColor(Color.parseColor("#34D399"))
+                        tvStatus.setTextColor(Color.parseColor("#059669"))
                         Toast.makeText(activity, "✅ $sentPcLabel 카톡 자동 발송 완료!", Toast.LENGTH_SHORT).show()
                         addLogItem("내 PC 카톡 자동발송", "${dispatch.chatRoomName}: $replyMsg", true)
                     } else {
@@ -2137,7 +2137,7 @@ class AiCopilotCardController(
         triggerBtn?.text = "⏳ 원본 첨부파일 준비 중..."
         statusView?.visibility = View.VISIBLE
         statusView?.text = "📎 '${dispatch.fileName}' 원본 파일을 다운로드하여 메일에 첨부하고 있습니다..."
-        statusView?.setTextColor(Color.parseColor("#38BDF8"))
+        statusView?.setTextColor(Color.parseColor("#0284C7"))
 
         scope.launch {
             // 1. 백그라운드로 AI 학습 대장에 방식 B 선택 이력 기록
@@ -2178,7 +2178,7 @@ class AiCopilotCardController(
 
                 if (attachedFile != null && attachedFile.exists() && attachedFile.length() > 0L) {
                     statusView?.text = "✅ '${dispatch.fileName}' 원본 파일이 메일에 첨부되었습니다. 메일 앱에서 전송을 눌러주세요."
-                    statusView?.setTextColor(Color.parseColor("#34D399"))
+                    statusView?.setTextColor(Color.parseColor("#059669"))
 
                     try {
                         val authority = "${activity.packageName}.fileprovider"
@@ -2268,7 +2268,7 @@ class AiCopilotCardController(
                     }
                 } else {
                     statusView?.text = "⚠️ 원본 파일 다운로드가 지연되어 드라이브 링크 포함 메일창을 엽니다."
-                    statusView?.setTextColor(Color.parseColor("#FBBF24"))
+                    statusView?.setTextColor(Color.parseColor("#B45309"))
                 }
 
                 // 폴백: 첨부파일 다운로드 불가 시 기존 mailto: 인텐트 실행
@@ -2306,7 +2306,7 @@ class AiCopilotCardController(
 
         // 1. 상단 구분선
         val divider = View(activity).apply {
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dpToPx(1)
@@ -2330,7 +2330,7 @@ class AiCopilotCardController(
 
         val tvHeaderTitle = TextView(activity).apply {
             text = "📊 검색된 파투 데이터 (${projCount}개 프로젝트 · ${sheetCount}개 시트 · ${currentMatchedRows.size}건)"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -2339,13 +2339,13 @@ class AiCopilotCardController(
 
         val btnClearResults = TextView(activity).apply {
             text = "✕ 닫기"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(8).toFloat()
-                setColor(Color.parseColor("#1E293B"))
+                setColor(Color.parseColor("#FFFFFF"))
             }
             setOnClickListener {
                 binding.layoutAiCommandResult.visibility = View.GONE
@@ -2428,8 +2428,8 @@ class AiCopilotCardController(
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#1E293B"))
-                setStroke(dpToPx(1), Color.parseColor("#334155"))
+                setColor(Color.parseColor("#FFFFFF"))
+                setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2463,14 +2463,14 @@ class AiCopilotCardController(
                 "📊 "
             }
             text = "$projPrefix${item.sheetName}"
-            setTextColor(Color.parseColor("#A5B4FC"))
+            setTextColor(Color.parseColor("#4338CA"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dpToPx(7), dpToPx(2), dpToPx(7), dpToPx(2))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(6).toFloat()
-                setColor(Color.parseColor("#312E81"))
+                setColor(Color.parseColor("#E0E7FF"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -2504,7 +2504,7 @@ class AiCopilotCardController(
         val tvRightMeta = TextView(activity).apply {
             val shortTs = formatShortTimestamp(item.timestampText)
             text = if (shortTs.isNotBlank()) "$shortTs · #${item.rowNumber}" else "#${item.rowNumber}"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             gravity = Gravity.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -2524,7 +2524,7 @@ class AiCopilotCardController(
 
         val tvTitle = TextView(activity).apply {
             text = highlightKeywords(item.primaryTitle, currentSearchKeywords)
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor("#0F172A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 2
@@ -2537,14 +2537,14 @@ class AiCopilotCardController(
             val formattedAmt = if (item.amountText.endsWith("원")) item.amountText else "${item.amountText}원"
             val tvAmount = TextView(activity).apply {
                 text = formattedAmt
-                setTextColor(Color.parseColor("#34D399"))
+                setTextColor(Color.parseColor("#059669"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                 typeface = Typeface.DEFAULT_BOLD
                 setPadding(dpToPx(8), dpToPx(2), dpToPx(8), dpToPx(2))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dpToPx(6).toFloat()
-                    setColor(Color.parseColor("#064E3B"))
+                    setColor(Color.parseColor("#ECFDF5"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -2561,7 +2561,7 @@ class AiCopilotCardController(
         if (item.primarySubtitle.isNotBlank()) {
             val tvSubtitle = TextView(activity).apply {
                 text = highlightKeywords(item.primarySubtitle, currentSearchKeywords)
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setLineSpacing(dpToPx(2).toFloat(), 1f)
                 maxLines = 3
@@ -2581,7 +2581,7 @@ class AiCopilotCardController(
             val fieldsSummary = item.matchedFields.take(3).joinToString("  ·  ") { "${it.first}: ${it.second}" }
             val tvFields = TextView(activity).apply {
                 text = highlightKeywords(fieldsSummary, currentSearchKeywords)
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
@@ -2735,7 +2735,7 @@ class AiCopilotCardController(
     private fun showMatchedRowDetailBottomSheet(item: FtsSearchMatchedRow, focusSms: Boolean = false) {
         val dialog = BottomSheetDialog(activity)
         val rootScroll = ScrollView(activity).apply {
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -2761,7 +2761,7 @@ class AiCopilotCardController(
 
         val tvSheetTitle = TextView(activity).apply {
             text = "📁 ${item.projectName} ▸ 📊 ${item.sheetName} (#${item.rowNumber})"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -2770,14 +2770,14 @@ class AiCopilotCardController(
 
         val btnJumpSheet = TextView(activity).apply {
             text = "📊 시트 열기 ↗"
-            setTextColor(Color.parseColor("#93C5FD"))
+            setTextColor(Color.parseColor("#1D4ED8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(8).toFloat()
-                setColor(Color.parseColor("#1E3A8A"))
+                setColor(Color.parseColor("#DBEAFE"))
             }
             setOnClickListener {
                 dialog.dismiss()
@@ -2796,7 +2796,7 @@ class AiCopilotCardController(
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dpToPx(8).toFloat()
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2808,7 +2808,7 @@ class AiCopilotCardController(
 
             val tvApprovalLabel = TextView(activity).apply {
                 text = "결재 상태 변경:"
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = Typeface.DEFAULT_BOLD
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -2876,8 +2876,8 @@ class AiCopilotCardController(
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dpToPx(10).toFloat()
-                setColor(Color.parseColor("#1E293B"))
-                setStroke(dpToPx(1), Color.parseColor("#334155"))
+                setColor(Color.parseColor("#FFFFFF"))
+                setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2917,13 +2917,13 @@ class AiCopilotCardController(
 
             val tvKey = TextView(activity).apply {
                 text = colKey
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.DEFAULT_BOLD
             }
             val tvVal = TextView(activity).apply {
                 text = highlightKeywords(rawVal, currentSearchKeywords)
-                setTextColor(Color.parseColor("#F8FAFC"))
+                setTextColor(Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setLineSpacing(dpToPx(2).toFloat(), 1f)
             }
@@ -2942,7 +2942,7 @@ class AiCopilotCardController(
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dpToPx(10).toFloat()
-                    setColor(Color.parseColor("#1E1B4B"))
+                    setColor(Color.parseColor("#EEF2FF"))
                     setStroke(dpToPx(1), Color.parseColor("#4F46E5"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -2964,14 +2964,14 @@ class AiCopilotCardController(
 
             val tvSmsTitle = TextView(activity).apply {
                 text = "💬 빠른 문자 발송 (${item.phoneNumber})"
-                setTextColor(Color.parseColor("#A5B4FC"))
+                setTextColor(Color.parseColor("#4338CA"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val tvSmsByteCounter = TextView(activity).apply {
                 text = "단문 SMS (0/80B)"
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 typeface = Typeface.DEFAULT_BOLD
             }
@@ -2982,7 +2982,7 @@ class AiCopilotCardController(
             val etSms = EditText(activity).apply {
                 hint = "발송할 문자 내용을 입력하세요 (80B 초과 시 MMS 장문 자동 전환)"
                 setHintTextColor(Color.parseColor("#64748B"))
-                setTextColor(Color.WHITE)
+                setTextColor(Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 minLines = 2
                 maxLines = 5
@@ -2991,7 +2991,7 @@ class AiCopilotCardController(
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dpToPx(8).toFloat()
-                    setColor(Color.parseColor("#0F172A"))
+                    setColor(Color.parseColor("#F1F5F9"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -3024,11 +3024,11 @@ class AiCopilotCardController(
                     }
                     if (euckrBytes > 80) {
                         tvSmsByteCounter.text = "장문 MMS 자동전환 (${euckrBytes}B)"
-                        tvSmsByteCounter.setTextColor(Color.parseColor("#38BDF8"))
+                        tvSmsByteCounter.setTextColor(Color.parseColor("#0284C7"))
                         btnSendSms.text = "📨 MMS 장문 발송"
                     } else {
                         tvSmsByteCounter.text = "단문 SMS (${euckrBytes}/80B)"
-                        tvSmsByteCounter.setTextColor(Color.parseColor("#94A3B8"))
+                        tvSmsByteCounter.setTextColor(Color.parseColor("#475569"))
                         btnSendSms.text = "📨 문자 즉시 발송"
                     }
                 }
@@ -3114,7 +3114,7 @@ class AiCopilotCardController(
                 )
                 if (pRes.success) {
                     button.text = "✓ 영구 등록 완료 ('🚀 SheetBot 메뉴'에 추가됨)"
-                    button.setBackgroundColor(Color.parseColor("#065F46"))
+                    button.setBackgroundColor(Color.parseColor("#D1FAE5"))
                     Toast.makeText(activity, pRes.message ?: "구글 시트 상단 메뉴에 영구 등록되었습니다!", Toast.LENGTH_LONG).show()
                     addLogItem("스크립트 영구등록", "${pRes.functionTitle}: 시트 메뉴에 등록 완료", true)
 

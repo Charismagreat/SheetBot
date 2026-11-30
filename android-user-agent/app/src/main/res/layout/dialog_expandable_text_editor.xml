@@ -21,7 +21,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="📝 전체 내용 상세 편집"
-            android:textColor="#F8FAFC"
+            android:textColor="#0F172A"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -31,7 +31,7 @@
             android:layout_height="32dp"
             android:gravity="center"
             android:text="✕"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="16sp"
             android:textStyle="bold"
             android:background="?attr/selectableItemBackgroundBorderless"
@@ -45,7 +45,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#1E293B"
+        android:background="#FFFFFF"
         android:paddingHorizontal="10dp"
         android:paddingVertical="7dp"
         android:layout_marginBottom="10dp">
@@ -67,7 +67,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="글자 수: 0자"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp" />
 
         <Button
@@ -80,9 +80,9 @@
             android:insetBottom="0dp"
             android:paddingVertical="0dp"
             android:paddingHorizontal="8dp"
-            android:backgroundTint="#334155"
+            android:backgroundTint="#E2E8F0"
             android:text="📋 전체 복사"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="10sp"
             android:layout_marginEnd="6dp" />
 
@@ -96,7 +96,7 @@
             android:insetBottom="0dp"
             android:paddingVertical="0dp"
             android:paddingHorizontal="8dp"
-            android:backgroundTint="#334155"
+            android:backgroundTint="#E2E8F0"
             android:text="↺ 비우기"
             android:textColor="#EF4444"
             android:textSize="10sp" />
@@ -112,8 +112,8 @@
         android:background="@drawable/bg_input_field"
         android:gravity="top|start"
         android:hint="내용을 입력하거나 자유롭게 수정하세요..."
-        android:textColor="#FFFFFF"
-        android:textColorHint="#64748B"
+        android:textColor="#0F172A"
+        android:textColorHint="#94A3B8"
         android:textSize="12.5sp"
         android:lineSpacingMultiplier="1.25"
         android:padding="12dp"
@@ -136,9 +136,9 @@
             android:minHeight="0dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:backgroundTint="#334155"
+            android:backgroundTint="#E2E8F0"
             android:text="✕ 취소"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="12sp"
             android:layout_marginEnd="8dp" />
 

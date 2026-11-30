@@ -97,12 +97,12 @@ class ContactsBackupCardController(
             val lastCount = prefs.lastContactsSyncCount
             if (lastTime <= 0L) {
                 binding.tvContactsSyncStatus.text = "마지막 동기화: 동기화 이력 없음"
-                binding.tvContactsSyncStatus.setTextColor(Color.parseColor("#94A3B8"))
+                binding.tvContactsSyncStatus.setTextColor(Color.parseColor("#475569"))
             } else {
                 val format = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREA)
                 val timeStr = format.format(Date(lastTime))
                 binding.tvContactsSyncStatus.text = "마지막 동기화: ${lastCount}건 ($timeStr)"
-                binding.tvContactsSyncStatus.setTextColor(Color.parseColor("#38BDF8"))
+                binding.tvContactsSyncStatus.setTextColor(Color.parseColor("#0284C7"))
             }
         } catch (_: Exception) {}
     }

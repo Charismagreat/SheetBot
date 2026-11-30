@@ -27,7 +27,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="🪪 [통화 종료] 모바일 명함 &amp; 요약 발송"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -37,7 +37,7 @@
                 android:layout_height="32dp"
                 android:gravity="center"
                 android:text="✕"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -48,7 +48,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="모바일 명함과 함께 통화 핵심 요약·후속 약속을 원터치로 보내보세요."
-            android:textColor="#CBD5E1"
+            android:textColor="#334155"
             android:textSize="11.5sp"
             android:layout_marginBottom="10dp" />
 
@@ -57,7 +57,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#0F172A"
+            android:background="#F1F5F9"
             android:padding="11dp"
             android:layout_marginBottom="10dp">
 
@@ -86,7 +86,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginStart="8dp"
                     android:text="010-0000-0000" />
@@ -96,11 +96,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#F1F5F9"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
                     android:text="SMS/MMS 자동"
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="9.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -112,10 +112,10 @@
                 android:minLines="3"
                 android:maxLines="8"
                 android:gravity="top|start"
-                android:background="#1E293B"
+                android:background="#FFFFFF"
                 android:padding="8dp"
-                android:textColor="#F8FAFC"
-                android:textColorHint="#64748B"
+                android:textColor="#0F172A"
+                android:textColorHint="#94A3B8"
                 android:textSize="11.5sp"
                 android:lineSpacingExtra="2dp"
                 android:inputType="textMultiLine"
@@ -128,7 +128,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="96dp"
                 android:scaleType="fitCenter"
-                android:background="#1E293B"
+                android:background="#FFFFFF"
                 android:visibility="gone"
                 android:layout_marginTop="8dp" />
         </LinearLayout>
@@ -139,7 +139,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#0F172A"
+            android:background="#F1F5F9"
             android:padding="10dp"
             android:layout_marginBottom="10dp">
 
@@ -164,7 +164,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="파투·시트 스캔 중..."
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -174,11 +174,11 @@
                 android:id="@+id/btnToggleAttachSummary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#1E293B"
+                android:background="#FFFFFF"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="7dp"
                 android:text="➕ 📋 통화 핵심 요약: 조회 중..."
-                android:textColor="#CBD5E1"
+                android:textColor="#334155"
                 android:textSize="11sp"
                 android:maxLines="2"
                 android:ellipsize="end"
@@ -189,11 +189,11 @@
                 android:id="@+id/btnToggleAttachAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#1E293B"
+                android:background="#FFFFFF"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="7dp"
                 android:text="➕ 📌 후속 약속·할 일: 조회 중..."
-                android:textColor="#CBD5E1"
+                android:textColor="#334155"
                 android:textSize="11sp"
                 android:maxLines="2"
                 android:ellipsize="end"
@@ -215,11 +215,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="4dp"
                         android:text="+ 📄 자료·견적 송부 약속"
-                        android:textColor="#93C5FD"
+                        android:textColor="#1D4ED8"
                         android:textSize="10.5sp"
                         android:textStyle="bold"
                         android:layout_marginEnd="6dp" />
@@ -229,7 +229,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="4dp"
                         android:text="+ 📅 일정 확인 후 연락"
@@ -243,7 +243,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="4dp"
                         android:text="+ ✅ 검토 후 빠른 회신"
@@ -260,7 +260,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="10dp"
             android:layout_marginBottom="10dp"
             android:visibility="gone">
@@ -277,7 +277,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="📌 이 고객과 진행 중인 할 일"
-                    android:textColor="#34D399"
+                    android:textColor="#059669"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -297,7 +297,7 @@
                 android:id="@+id/tvCallEndedTaskTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#F1F5F9"
+                android:textColor="#0F172A"
                 android:textSize="11.5sp"
                 android:text="진행 중인 할 일이 있습니다." />
         </LinearLayout>
@@ -308,7 +308,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#0F172A"
+            android:background="#F1F5F9"
             android:padding="10dp"
             android:layout_marginBottom="10dp">
 
@@ -317,7 +317,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="🧠 관계 코파일럿 · 1초 태그 확정 및 의심 검증"
-                android:textColor="#A78BFA"
+                android:textColor="#7C3AED"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="6dp" />
@@ -337,7 +337,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="9dp"
                         android:paddingVertical="5dp"
                         android:text="👨‍👩‍👧 가족"
@@ -351,7 +351,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="9dp"
                         android:paddingVertical="5dp"
                         android:text="🤝 지인"
@@ -365,11 +365,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="9dp"
                         android:paddingVertical="5dp"
                         android:text="💼 고객"
-                        android:textColor="#93C5FD"
+                        android:textColor="#1D4ED8"
                         android:textSize="10.5sp"
                         android:textStyle="bold"
                         android:layout_marginEnd="6dp" />
@@ -379,11 +379,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#451A03"
+                        android:backgroundTint="#FEF3C7"
                         android:paddingHorizontal="9dp"
                         android:paddingVertical="5dp"
                         android:text="🛡️ 의심 검증·자가체크"
-                        android:textColor="#FCD34D"
+                        android:textColor="#B45309"
                         android:textSize="10.5sp"
                         android:textStyle="bold"
                         android:layout_marginEnd="6dp" />
@@ -393,7 +393,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E3A8A"
+                        android:backgroundTint="#DBEAFE"
                         android:paddingHorizontal="9dp"
                         android:paddingVertical="5dp"
                         android:text="✨ 발송 전 AI 코칭"
@@ -421,7 +421,7 @@
             android:id="@+id/btnExcludeThisNumber"
             android:layout_width="match_parent"
             android:layout_height="38dp"
-            android:backgroundTint="#1E293B"
+            android:backgroundTint="#F1F5F9"
             android:text="🚫 이 번호는 앞으로 발송 제외"
             android:textColor="#F87171"
             android:textSize="11.5sp"
@@ -435,7 +435,7 @@
             android:layout_height="30dp"
             android:gravity="center"
             android:text="닫기 (20초 후 자동 닫힘)"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:background="?android:attr/selectableItemBackground" />
 

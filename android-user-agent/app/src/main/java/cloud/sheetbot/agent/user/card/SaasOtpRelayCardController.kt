@@ -255,7 +255,7 @@ class SaasOtpRelayCardController(
         val dialogView = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(42, 32, 42, 20)
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
 
         val tvPermStatus = TextView(activity).apply {
@@ -264,7 +264,7 @@ class SaasOtpRelayCardController(
             } else {
                 "⚠️ [주의] SMS 전송 권한이 없습니다. 앱 권한 설정에서 SMS 권한을 허용해 주세요."
             }
-            setTextColor(if (hasSendSmsPerm) Color.parseColor("#34D399") else Color.parseColor("#F87171"))
+            setTextColor(if (hasSendSmsPerm) Color.parseColor("#059669") else Color.parseColor("#F87171"))
             textSize = 11.5f
             setPadding(0, 0, 0, 14)
         }
@@ -272,7 +272,7 @@ class SaasOtpRelayCardController(
 
         val tvPhoneLabel = TextView(activity).apply {
             text = "1️⃣ 테스트 인증번호를 받을 휴대폰 번호:"
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#1E293B"))
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
         }
@@ -281,8 +281,8 @@ class SaasOtpRelayCardController(
         val defaultPhone = prefs.ftsPhoneNumber?.takeIf { it.isNotBlank() } ?: "010-7523-5071"
         val etPhone = EditText(activity).apply {
             setText(defaultPhone)
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(24, 18, 24, 18)
             textSize = 13f
             isSingleLine = true
@@ -291,7 +291,7 @@ class SaasOtpRelayCardController(
 
         val tvStatusResult = TextView(activity).apply {
             text = "아래 [📲 1단계: 인증번호 발송] 버튼을 누르면 내 폰에서 인증문자가 즉시 발송되고 'SaaS인증발송대장'에 기록됩니다."
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             textSize = 11f
             setPadding(0, 12, 0, 10)
         }
@@ -307,7 +307,7 @@ class SaasOtpRelayCardController(
 
         val tvVerifyLabel = TextView(activity).apply {
             text = "2️⃣ 문자로 도착한 6자리 인증번호 검증 테스트:"
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#1E293B"))
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, 22, 0, 6)
@@ -317,8 +317,8 @@ class SaasOtpRelayCardController(
         val etOtpCode = EditText(activity).apply {
             hint = "수신한 6자리 숫자 입력 (예: 482910)"
             setHintTextColor(Color.parseColor("#64748B"))
-            setTextColor(Color.parseColor("#34D399"))
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#059669"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(24, 18, 24, 18)
             textSize = 13.5f
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -352,7 +352,7 @@ class SaasOtpRelayCardController(
 
             btnSendStep.isEnabled = false
             btnSendStep.text = "⏳ 발송 및 대장 기록 중..."
-            tvStatusResult.setTextColor(Color.parseColor("#38BDF8"))
+            tvStatusResult.setTextColor(Color.parseColor("#0284C7"))
             tvStatusResult.text = "서버에서 6자리 난수를 생성하고 내 폰으로 문자를 발송하고 있습니다..."
 
             scope.launch {
@@ -369,7 +369,7 @@ class SaasOtpRelayCardController(
                     btnSendStep.isEnabled = true
                     btnSendStep.text = "📲 1단계: 내 폰에서 인증번호(OTP) 재발송"
                     if (reqRes.success || sentCnt > 0) {
-                        tvStatusResult.setTextColor(Color.parseColor("#34D399"))
+                        tvStatusResult.setTextColor(Color.parseColor("#059669"))
                         tvStatusResult.text = "🎉 발송 성공! [$targetPhone] 번호로 도착한 6자리 인증번호를 아래 칸에 입력해 검증까지 완료해 보세요."
                         addLogItem("SaaS OTP 테스트", "수신: $targetPhone (${prefs.saasOtpBrandName})", true)
                     } else {
@@ -378,7 +378,7 @@ class SaasOtpRelayCardController(
                         val msg = "[${prefs.saasOtpBrandName}] 인증번호 [$fallbackCode]를 입력해주세요."
                         val (localSent, _) = SmsSenderUtil.sendSmsDetailed(activity, targetPhone, msg)
                         if (localSent) {
-                            tvStatusResult.setTextColor(Color.parseColor("#34D399"))
+                            tvStatusResult.setTextColor(Color.parseColor("#059669"))
                             tvStatusResult.text = "✅ 단말기 직접 발송 성공! (인증번호: $fallbackCode)"
                             etOtpCode.setText(fallbackCode)
                         } else {
@@ -411,7 +411,7 @@ class SaasOtpRelayCardController(
                     btnVerifyStep.isEnabled = true
                     btnVerifyStep.text = "✅ 2단계: 인증번호 검증 (대장 '인증성공' 갱신)"
                     if (verRes.verified) {
-                        tvStatusResult.setTextColor(Color.parseColor("#34D399"))
+                        tvStatusResult.setTextColor(Color.parseColor("#059669"))
                         tvStatusResult.text = "🎉 인증 완료! 'SaaS인증발송대장'의 인증완료여부가 [✅ 인증성공]으로 실시간 업데이트되었습니다!"
                         Toast.makeText(activity, "🎉 인증 성공! 대장에 인증완료로 기록되었습니다.", Toast.LENGTH_LONG).show()
                         addLogItem("SaaS OTP 인증성공", "$targetPhone 인증 완료", true)

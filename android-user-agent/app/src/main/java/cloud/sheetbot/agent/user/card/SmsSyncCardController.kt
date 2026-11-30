@@ -101,11 +101,11 @@ class SmsSyncCardController(
             .map { it.trim() }.filter { it.isNotBlank() }
         if (smsList.isEmpty()) {
             binding.tvSmsTargetCountBadge.text = "전체 기록"
-            binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#38BDF8"))
+            binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#0284C7"))
             binding.btnManageSmsTargets.text = "📋 등록 대상 확인 / 제외"
         } else {
             binding.tvSmsTargetCountBadge.text = "${smsList.size}건 지정"
-            binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#34D399"))
+            binding.tvSmsTargetCountBadge.setTextColor(Color.parseColor("#059669"))
             binding.btnManageSmsTargets.text = "📋 등록 대상 확인 / 제외 (${smsList.size}건)"
         }
     }

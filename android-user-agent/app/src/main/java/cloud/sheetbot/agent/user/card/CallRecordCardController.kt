@@ -176,13 +176,13 @@ class CallRecordCardController(
         val custom = prefs.callRecordingCustomFolder.trim()
         if (custom.isBlank()) {
             binding.tvRecordingSourceFolderBadge.text = "✨ 자동 감지 (에이닷, T전화, 갤럭시, 전체)"
-            binding.tvRecordingSourceFolderBadge.setTextColor(Color.parseColor("#38BDF8"))
+            binding.tvRecordingSourceFolderBadge.setTextColor(Color.parseColor("#0284C7"))
         } else {
             val shortName = try {
                 File(custom).name.takeIf { it.isNotBlank() } ?: custom
             } catch (_: Exception) { custom }
             binding.tvRecordingSourceFolderBadge.text = "📁 $shortName (선택됨)"
-            binding.tvRecordingSourceFolderBadge.setTextColor(Color.parseColor("#34D399"))
+            binding.tvRecordingSourceFolderBadge.setTextColor(Color.parseColor("#059669"))
         }
     }
 
@@ -352,7 +352,7 @@ class CallRecordCardController(
     fun refreshVoiceProfileStatus(email: String?) {
         if (email.isNullOrBlank()) {
             binding.tvVoiceProfileStatus.text = "미연동"
-            binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#94A3B8"))
+            binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#475569"))
             binding.btnDeleteVoiceProfile.visibility = View.GONE
             return
         }
@@ -363,7 +363,7 @@ class CallRecordCardController(
                 if (!activity.isFinishing && !activity.isDestroyed) {
                     if (res.success && res.isEnrolled) {
                         binding.tvVoiceProfileStatus.text = "🟢 등록됨 (${res.speakerName ?: "본인"})"
-                        binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#34D399"))
+                        binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#059669"))
                         binding.btnRecordVoiceProfile.text = "🎙️ 내 목소리 다시 녹음"
                         binding.btnDeleteVoiceProfile.visibility = View.VISIBLE
                     } else if (res.status == "PROCESSING") {
@@ -398,7 +398,7 @@ class CallRecordCardController(
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
                             binding.tvVoiceProfileStatus.text = "🟢 등록됨 (${check.speakerName ?: "본인"})"
-                            binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#34D399"))
+                            binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#059669"))
                             binding.btnRecordVoiceProfile.text = "🎙️ 내 목소리 다시 녹음"
                             binding.btnDeleteVoiceProfile.visibility = View.VISIBLE
                             Toast.makeText(activity, "🎉 '내 목소리' 성문 등록이 완료되었습니다!", Toast.LENGTH_SHORT).show()
@@ -511,7 +511,7 @@ class CallRecordCardController(
                         pbRecordProgress.progress = 50
                         tvTimerCount.text = "5초 / 5초"
                         tvRecordStatus.text = "✓ 5초 녹음 완료! 아래에서 미리듣기 또는 등록하세요."
-                        tvRecordStatus.setTextColor(Color.parseColor("#34D399"))
+                        tvRecordStatus.setTextColor(Color.parseColor("#059669"))
 
                         cleanupRecorder()
 
@@ -541,7 +541,7 @@ class CallRecordCardController(
             btnStartRecord.text = "🔴 지금 5초 녹음 시작"
             btnStartRecord.setBackgroundColor(Color.parseColor("#DC2626"))
             tvRecordStatus.text = "준비 완료 (녹음 버튼을 눌러주세요)"
-            tvRecordStatus.setTextColor(Color.parseColor("#CBD5E1"))
+            tvRecordStatus.setTextColor(Color.parseColor("#334155"))
             pbRecordProgress.progress = 0
             tvTimerCount.text = "0초 / 5초"
         }

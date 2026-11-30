@@ -465,7 +465,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         // 3-4. 초성 검색창
         val etSearch = EditText(this).apply {
             hint = "🔍 이름 · 초성(ㄱㅅㄹ) · 번호 · 태그 검색"
-            setHintTextColor(Color.parseColor("#94A3B8"))
+            setHintTextColor(Color.parseColor("#475569"))
             setTextColor(Color.parseColor("#0F172A"))
             textSize = 13f
             isSingleLine = true
@@ -965,7 +965,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         body.addView(TextView(this).apply {
             text = subText
             textSize = 11f
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setPadding(0, dp(3), 0, 0)
         })
         card.addView(body)
@@ -1704,7 +1704,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                             when {
                                 locked -> Color.WHITE
                                 aiAuto -> Color.parseColor("#4338CA")
-                                else -> Color.parseColor("#475569")
+                                else -> Color.parseColor("#CBD5E1")
                             }
                         )
                         gravity = Gravity.CENTER
@@ -1760,7 +1760,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         }
         val etAffil = EditText(this).apply {
             hint = "소속/회사명 입력 (동명이인 차단)"
-            setHintTextColor(Color.parseColor("#94A3B8"))
+            setHintTextColor(Color.parseColor("#475569"))
             setTextColor(Color.parseColor("#0F172A"))
             textSize = 12f
             isSingleLine = true
@@ -2113,7 +2113,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         }
         val etMapSearch = EditText(this).apply {
             hint = "🔍 이름·초성 검색"
-            setHintTextColor(Color.parseColor("#94A3B8"))
+            setHintTextColor(Color.parseColor("#475569"))
             setTextColor(Color.parseColor("#0F172A"))
             textSize = 12f
             isSingleLine = true
@@ -2300,7 +2300,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
                     card.addView(TextView(this).apply {
                         text = "해당 인맥이 없습니다."
                         textSize = 11.5f
-                        setTextColor(Color.parseColor("#94A3B8"))
+                        setTextColor(Color.parseColor("#475569"))
                     })
                 } else {
                     list.forEach { (p, disp) ->

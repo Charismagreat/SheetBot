@@ -110,7 +110,7 @@ class EstimateSyncCardController(
                 if (bmp != null) {
                     binding.ivEstimateImagePreview.setImageBitmap(bmp)
                     binding.tvEstimateImageStatus.text = "등록됨 ✓"
-                    binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#34D399"))
+                    binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#059669"))
                     return
                 }
             } catch (e: Exception) {
@@ -123,7 +123,7 @@ class EstimateSyncCardController(
             loadEstimateImageThumbnail(remoteUrl)
         } else {
             binding.tvEstimateImageStatus.text = "미등록 (기본 로고)"
-            binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#94A3B8"))
+            binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#475569"))
         }
     }
 
@@ -173,7 +173,7 @@ class EstimateSyncCardController(
                     if (result.success && !result.imageUrl.isNullOrBlank()) {
                         prefs.estimateImageUrl = result.imageUrl
                         binding.tvEstimateImageStatus.text = "등록됨 ✓ (카톡 반영 완료)"
-                        binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#34D399"))
+                        binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#059669"))
                         Toast.makeText(activity, "🎉 견적서 대표 이미지가 안전하게 저장되고 카카오톡 공유 링크에 반영되었습니다!", Toast.LENGTH_SHORT).show()
                     } else {
                         binding.tvEstimateImageStatus.text = "로컬 저장됨 (동기화 지연)"
@@ -273,7 +273,7 @@ class EstimateSyncCardController(
                             withContext(Dispatchers.Main) {
                                 binding.ivEstimateImagePreview.setImageBitmap(bmp)
                                 binding.tvEstimateImageStatus.text = "등록됨 ✓"
-                                binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#34D399"))
+                                binding.tvEstimateImageStatus.setTextColor(Color.parseColor("#059669"))
                             }
                         }
                     }

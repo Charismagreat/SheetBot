@@ -8,14 +8,6 @@
     android:padding="13dp"
     android:layout_marginBottom="12dp">
 
-    <!-- 상단 구분선 -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#334155"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="10dp" />
-
     <LinearLayout
         android:id="@+id/layoutSiteHeader"
         android:layout_width="match_parent"
@@ -27,23 +19,31 @@
         android:focusable="true">
 
         <TextView
+            android:layout_width="26dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="🌐"
+            android:textSize="18sp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="🌐 AI 모바일 홈페이지 제작 &amp; 관리"
+            android:text="AI 모바일 홈페이지 제작 &amp; 관리"
             android:textColor="#06B6D4"
-            android:textSize="12.5sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
             android:text="10초 즉시발행"
-            android:textColor="#22D3EE"
+            android:textColor="#0E7490"
             android:textSize="9.5sp"
             android:textStyle="bold"
             android:layout_marginEnd="6dp" />
@@ -60,11 +60,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#0F172A"
+            android:backgroundTint="#E2E8F0"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="▲"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -74,7 +74,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#0F172A"
+        android:background="#F1F5F9"
         android:padding="10dp"
         android:layout_marginBottom="12dp">
 
@@ -82,7 +82,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="구글 시트 연동 즉시 내 공식 모바일 홈페이지가 기본 완성되어 있습니다. 구글 시트 내용을 수정하면 0초 만에 실시간 반영됩니다."
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:layout_marginBottom="8dp" />
 
@@ -100,7 +100,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#1E293B"
+            android:background="#E2E8F0"
             android:layout_marginBottom="10dp" />
 
         <TextView
@@ -135,9 +135,9 @@
                         android:id="@+id/btnResetSiteImages"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"
-                        android:backgroundTint="#475569"
+                        android:backgroundTint="#CBD5E1"
                         android:text="초기화"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </LinearLayout>
@@ -158,8 +158,8 @@
                     android:layout_height="40dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="상호명 / 브랜드명 (예: 성수 아뜰리에 카페)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -172,8 +172,8 @@
                     android:background="@drawable/bg_input_field"
                     android:hint="업종 (예: 디저트 베이커리 카페, 헤어살롱, 세무회계)"
                     android:text="카페 / 베이커리"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -185,8 +185,8 @@
                     android:layout_height="40dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="대표 전화번호 (예: 02-1234-5678)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -198,8 +198,8 @@
                     android:layout_height="40dp"
                     android:background="@drawable/bg_input_field"
                     android:hint="매장/회사 주소 (예: 서울 성동구 연무장길 12)"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="6dp" />
@@ -212,8 +212,8 @@
                     android:background="@drawable/bg_input_field"
                     android:hint="영업시간 (예: 매일 10:00 ~ 22:00 / 매주 월 휴무)"
                     android:text="매일 10:00 ~ 22:00"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="12sp"
                     android:paddingHorizontal="10dp"
                     android:layout_marginBottom="10dp" />
@@ -225,7 +225,7 @@
                     android:layout_height="38dp"
                     android:backgroundTint="#06B6D4"
                     android:text="🚀 10초 모바일 홈페이지 자동 생성"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="8dp" />
@@ -276,7 +276,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="https://sheetbot.cloud/site/..."
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="11sp"
                         android:layout_marginBottom="8dp" />
 
@@ -298,29 +298,23 @@
                             android:layout_marginEnd="4dp" />
 
                         <Button
+                style="@style/SheetBotLedgerButton"
                             android:id="@+id/btnOpenSiteSheet"
                             android:layout_width="0dp"
-                            android:layout_height="38dp"
+                android:layout_height="40dp"
                             android:layout_weight="1"
-                            android:backgroundTint="#059669"
-                            android:text="📊 관리 대장 시트 ↗"
-                            android:textColor="#FFFFFF"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold"
+                            android:text="📊 모바일 홈페이지 대장 ↗"
                             android:layout_marginStart="4dp" />
                     </LinearLayout>
                 </LinearLayout>
 
                 <!-- 상시 노출 구글 시트 대장 열기 버튼 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenSiteSheetAlways"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 모바일 홈페이지 관리 대장 시트 ↗"
-                    android:textColor="#06B6D4"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 모바일 홈페이지 대장 ↗"
                     android:layout_marginTop="8dp" />
             </LinearLayout>
         </LinearLayout>

@@ -195,7 +195,7 @@ class TasksActivity : AppCompatActivity() {
                         .setAction("실행 취소") {
                             toggleTask(item.copy(status = nextStatus), prevStatus)
                         }
-                        .setActionTextColor(Color.parseColor("#38BDF8"))
+                        .setActionTextColor(Color.parseColor("#0284C7"))
                         .show()
                 } else if (direction == ItemTouchHelper.LEFT) {
                     // 카드를 원래 위치로 복귀시킨 뒤 상세/빠른 답장 시트 오픈
@@ -422,7 +422,7 @@ class TasksActivity : AppCompatActivity() {
         when (task.sourceType) {
             "CALL_RECORDING" -> {
                 tvSourceBadge.text = "🎙️ 통화 녹음"
-                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#064E3B"))
+                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#ECFDF5"))
             }
             "MEETING_RECORDING" -> {
                 tvSourceBadge.text = "🎙️ 회의 녹음"
@@ -430,11 +430,11 @@ class TasksActivity : AppCompatActivity() {
             }
             "MISSED_CALL" -> {
                 tvSourceBadge.text = "📞 부재중 전화"
-                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#78350F"))
+                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
             }
             "ORDER_DELAY", "ORDER" -> {
                 tvSourceBadge.text = "📦 주문/견적"
-                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1E3A8A"))
+                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DBEAFE"))
             }
             "KAKAO" -> {
                 tvSourceBadge.text = "💬 카카오톡"
@@ -442,15 +442,15 @@ class TasksActivity : AppCompatActivity() {
             }
             "EMAIL" -> {
                 tvSourceBadge.text = "📧 이메일"
-                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1E3A8A"))
+                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DBEAFE"))
             }
             "SMS" -> {
                 tvSourceBadge.text = "📱 문자 메시지"
-                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#312E81"))
+                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E0E7FF"))
             }
             else -> {
                 tvSourceBadge.text = "📋 일반 업무"
-                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#334155"))
+                tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E2E8F0"))
             }
         }
 
@@ -632,7 +632,7 @@ class TasksActivity : AppCompatActivity() {
                         tvAudioTimeStatus.text = "다른 기기에서 녹음되었거나 파일이 이동되었습니다 (대장에서 확인 가능)"
                         btnPlayPauseAudio.isEnabled = true
                         btnPlayPauseAudio.text = "📊 대장 열기"
-                        btnPlayPauseAudio.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#475569"))
+                        btnPlayPauseAudio.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#CBD5E1"))
                         btnPlayPauseAudio.setOnClickListener {
                             dialog.dismiss()
                             if (prefs.isFtsPaired || !prefs.ftsPhoneNumber.isNullOrBlank()) {
@@ -736,12 +736,12 @@ class TasksActivity : AppCompatActivity() {
                 val byteCount = SmsSenderUtil.getSmsByteCount(currentText)
                 if (byteCount > 80) {
                     tvQuickReplyHeader.text = "📨 장문(MMS) 자동 전환 ($targetPhone) · ${byteCount}B"
-                    tvQuickReplyHeader.setTextColor(Color.parseColor("#FBBF24"))
+                    tvQuickReplyHeader.setTextColor(Color.parseColor("#B45309"))
                     btnSendReply.text = "MMS 전송"
                     btnSendReply.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2563EB"))
                 } else {
                     tvQuickReplyHeader.text = "⚡ 문자(SMS) 바로 답장 ($targetPhone) · ${byteCount}/80B"
-                    tvQuickReplyHeader.setTextColor(Color.parseColor("#38BDF8"))
+                    tvQuickReplyHeader.setTextColor(Color.parseColor("#0284C7"))
                     btnSendReply.text = "문자 전송"
                     btnSendReply.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
                 }
@@ -928,7 +928,7 @@ class TasksActivity : AppCompatActivity() {
         val isDone = task.status == "DONE"
         if (isDone) {
             btnToggleDone.text = "↩️ 미완료 상태로 되돌리기"
-            btnToggleDone.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#475569"))
+            btnToggleDone.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#CBD5E1"))
         } else {
             btnToggleDone.text = "✅ 이 할 일 완료 처리하기"
             btnToggleDone.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
@@ -1044,8 +1044,8 @@ class TasksActivity : AppCompatActivity() {
     }
 
     private fun styleFilterTab(tab: TextView, isSelected: Boolean, activeColorHex: String = "#059669") {
-        val bgColor = if (isSelected) Color.parseColor(activeColorHex) else Color.parseColor("#1E293B")
-        val txtColor = if (isSelected) Color.parseColor("#FFFFFF") else Color.parseColor("#94A3B8")
+        val bgColor = if (isSelected) Color.parseColor(activeColorHex) else Color.parseColor("#FFFFFF")
+        val txtColor = if (isSelected) Color.parseColor("#FFFFFF") else Color.parseColor("#475569")
         tab.backgroundTintList = ColorStateList.valueOf(bgColor)
         tab.setTextColor(txtColor)
         tab.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
@@ -1076,7 +1076,7 @@ class TasksActivity : AppCompatActivity() {
             }
             else -> {
                 binding.btnSortTasks.text = "⇅ 최신순"
-                binding.btnSortTasks.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#334155"))
+                binding.btnSortTasks.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E2E8F0"))
             }
         }
     }
@@ -1606,7 +1606,7 @@ class TaskAdapter(
                 tvTitle.setTextColor(Color.GRAY)
             } else {
                 tvTitle.paintFlags = tvTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
-                tvTitle.setTextColor(Color.parseColor("#F8FAFC"))
+                tvTitle.setTextColor(Color.parseColor("#0F172A"))
             }
 
             // 출처 뱃지
@@ -1615,7 +1615,7 @@ class TaskAdapter(
                 "CALL_RECORDING" -> {
                     sourceLabel = "통화 녹음"
                     tvSourceBadge.text = "🎙️ 통화 녹음"
-                    tvSourceBadge.setBackgroundColor(Color.parseColor("#064E3B"))
+                    tvSourceBadge.setBackgroundColor(Color.parseColor("#ECFDF5"))
                 }
                 "MEETING_RECORDING" -> {
                     sourceLabel = "회의 녹음"
@@ -1625,12 +1625,12 @@ class TaskAdapter(
                 "MISSED_CALL" -> {
                     sourceLabel = "부재중 전화"
                     tvSourceBadge.text = "📞 부재중 전화"
-                    tvSourceBadge.setBackgroundColor(Color.parseColor("#78350F"))
+                    tvSourceBadge.setBackgroundColor(Color.parseColor("#FEF3C7"))
                 }
                 "ORDER_DELAY", "ORDER" -> {
                     sourceLabel = "주문 지연"
                     tvSourceBadge.text = "📦 주문 지연"
-                    tvSourceBadge.setBackgroundColor(Color.parseColor("#1E3A8A"))
+                    tvSourceBadge.setBackgroundColor(Color.parseColor("#DBEAFE"))
                 }
                 "KAKAO" -> {
                     sourceLabel = "카카오톡"
@@ -1640,23 +1640,23 @@ class TaskAdapter(
                 "EMAIL" -> {
                     sourceLabel = "이메일"
                     tvSourceBadge.text = "📧 이메일"
-                    tvSourceBadge.setBackgroundColor(Color.parseColor("#1E3A8A"))
+                    tvSourceBadge.setBackgroundColor(Color.parseColor("#DBEAFE"))
                 }
                 "SMS" -> {
                     if (cleanBadge == "수동 등록" || cleanBadge == "모바일 등록") {
                         sourceLabel = "직접 등록"
                         tvSourceBadge.text = "📋 직접 등록"
-                        tvSourceBadge.setBackgroundColor(Color.parseColor("#334155"))
+                        tvSourceBadge.setBackgroundColor(Color.parseColor("#E2E8F0"))
                     } else {
                         sourceLabel = "문자 메시지"
                         tvSourceBadge.text = "📱 문자 메시지"
-                        tvSourceBadge.setBackgroundColor(Color.parseColor("#312E81"))
+                        tvSourceBadge.setBackgroundColor(Color.parseColor("#E0E7FF"))
                     }
                 }
                 else -> {
                     sourceLabel = "일반 업무"
                     tvSourceBadge.text = "📋 일반 업무"
-                    tvSourceBadge.setBackgroundColor(Color.parseColor("#334155"))
+                    tvSourceBadge.setBackgroundColor(Color.parseColor("#E2E8F0"))
                 }
             }
 

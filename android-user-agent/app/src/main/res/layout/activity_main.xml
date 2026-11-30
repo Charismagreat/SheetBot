@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F172A">
+    android:background="#F1F5F9">
 
     <ScrollView
         android:id="@+id/mainScrollView"
@@ -30,7 +30,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="시트봇 모바일 에이전트"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -39,11 +39,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="🔍 기능 찾기"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:layout_marginEnd="6dp"
@@ -90,7 +90,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="🟡 시트봇 · 파일투시트 연결 확인 중..."
-                        android:textColor="#FFFFFF"
+                        android:textColor="#0F172A"
                         android:textSize="13.5sp"
                         android:textStyle="bold" />
 
@@ -99,11 +99,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="3dp"
                         android:text="▲"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -129,7 +129,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="연결된 계정: 확인 중..."
-                            android:textColor="#E2E8F0"
+                            android:textColor="#1E293B"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
@@ -138,11 +138,11 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_version"
-                            android:backgroundTint="#334155"
+                            android:backgroundTint="#E2E8F0"
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="3dp"
                             android:text="🔄 재점검"
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="10.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -154,14 +154,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:text="🌐 서버 통신: 🟡 확인 중..."
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp" />
 
                     <!-- 구분선 -->
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#1E293B"
+                        android:background="#E2E8F0"
                         android:layout_marginTop="8dp"
                         android:layout_marginBottom="8dp" />
 
@@ -179,11 +179,12 @@
                         android:focusable="true">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="26dp"
                             android:layout_height="wrap_content"
                             android:text="🌐"
                             android:textSize="18sp"
-                            android:layout_marginEnd="10dp" />
+                    android:gravity="center"
+                            android:layout_marginEnd="8dp" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -195,7 +196,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="시트봇 관제 센터"
-                                android:textColor="#FFFFFF"
+                                android:textColor="#0F172A"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
@@ -203,7 +204,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="발송 이력 실시간 확인 · AI 스마트 규칙 관리"
-                                android:textColor="#C7D2FE"
+                                android:textColor="#4338CA"
                                 android:textSize="10sp"
                                 android:layout_marginTop="1dp" />
                         </LinearLayout>
@@ -212,7 +213,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_version"
-                            android:backgroundTint="#312E81"
+                            android:backgroundTint="#E0E7FF"
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="3dp"
                             android:text="열기 ↗"
@@ -226,7 +227,7 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#1E293B"
+                        android:background="#E2E8F0"
                         android:layout_marginTop="8dp"
                         android:layout_marginBottom="8dp" />
 
@@ -250,7 +251,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="🛡️ 개인정보 100% 안전 보증"
-                                android:textColor="#2DD4BF"
+                                android:textColor="#0F766E"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
 
@@ -261,7 +262,7 @@
                                 android:paddingHorizontal="6dp"
                                 android:paddingVertical="1.5dp"
                                 android:text="서버 무보관 100%"
-                                android:textColor="#5EEAD4"
+                                android:textColor="#0F766E"
                                 android:textSize="9.5sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -270,7 +271,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="시트봇 서버에는 어떠한 개인정보나 통화·문자 내역도 남지 않습니다.\n모든 정보는 오직 이용자의 개인 구글 계정(드라이브/시트)으로만 전송되어 보관됩니다."
-                            android:textColor="#CCFBF1"
+                            android:textColor="#115E59"
                             android:textSize="10.5sp"
                             android:lineSpacingExtra="2.5dp" />
                     </LinearLayout>
@@ -292,11 +293,12 @@
                 android:focusable="true">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="26dp"
                     android:layout_height="wrap_content"
                     android:text="🔊"
                     android:textSize="18sp"
-                    android:layout_marginEnd="10dp" />
+                    android:gravity="center"
+                    android:layout_marginEnd="8dp" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -308,7 +310,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="실시간 음성 안내 (TTS)"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#0F172A"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
@@ -316,7 +318,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="결제 알림 및 자동화 실행 시 음성으로 안내"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="10.5sp"
                         android:layout_marginTop="1dp" />
                 </LinearLayout>
@@ -334,7 +336,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#1E293B"
+                android:background="#FFFFFF"
                 android:padding="16dp"
                 android:layout_marginBottom="14dp"
                 android:visibility="gone">
@@ -349,12 +351,20 @@
                     android:focusable="true">
 
                     <TextView
+                        android:layout_width="26dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="💰"
+                        android:textSize="18sp"
+                        android:layout_marginEnd="8dp" />
+
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="💰 내 토큰 지갑"
-                        android:textColor="#F8FAFC"
-                        android:textSize="14sp"
+                        android:text="내 토큰 지갑"
+                        android:textColor="#0F172A"
+                        android:textSize="13.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -374,9 +384,9 @@
                         android:id="@+id/btnRefreshWallet"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
-                        android:backgroundTint="#334155"
+                        android:backgroundTint="#E2E8F0"
                         android:text="🔄 새로고침"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="11sp"
                         android:layout_marginEnd="6dp" />
 
@@ -385,11 +395,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_version"
-                        android:backgroundTint="#0F172A"
+                        android:backgroundTint="#E2E8F0"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="3dp"
                         android:text="▲"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#1E293B"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -414,16 +424,17 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0"
-                            android:textColor="#34D399"
+                            android:textColor="#059669"
                             android:textSize="24sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="26dp"
                             android:layout_height="wrap_content"
                             android:text=" 토큰"
-                            android:textColor="#94A3B8"
-                            android:textSize="14sp"
+                            android:textColor="#475569"
+                            android:textSize="18sp"
+                    android:gravity="center"
                             android:textStyle="bold"
                             android:layout_marginStart="4dp"
                             android:layout_marginBottom="2dp" />
@@ -462,9 +473,9 @@
                             android:layout_width="0dp"
                             android:layout_height="42dp"
                             android:layout_weight="1"
-                            android:backgroundTint="#334155"
+                            android:backgroundTint="#E2E8F0"
                             android:text="🏷️ 코드 등록 (+1만T)"
-                            android:textColor="#F1F5F9"
+                            android:textColor="#0F172A"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -490,11 +501,12 @@
                 android:focusable="true">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="26dp"
                     android:layout_height="wrap_content"
                     android:text="📋"
-                    android:textSize="20sp"
-                    android:layout_marginEnd="10dp" />
+                    android:textSize="18sp"
+                    android:gravity="center"
+                    android:layout_marginEnd="8dp" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -506,7 +518,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="스마트 통합 할 일 허브"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="13.5sp"
                         android:textStyle="bold" />
 
@@ -515,7 +527,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="통화 녹음·부재중·주문 지연 실시간 과업 관리"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="10.5sp"
                         android:layout_marginTop="2dp" />
                 </LinearLayout>
@@ -550,11 +562,12 @@
             android:focusable="true">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="26dp"
                 android:layout_height="wrap_content"
                 android:text="👑"
-                android:textSize="20sp"
-                android:layout_marginEnd="10dp" />
+                android:textSize="18sp"
+                    android:gravity="center"
+                android:layout_marginEnd="8dp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -566,7 +579,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="관계 코파일럿 대장 (VIP)"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#0F172A"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -574,7 +587,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="상대방 신뢰·위험도 · 의심 검증 · 공개 평판 스캔"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="10.5sp"
                     android:layout_marginTop="2dp" />
             </LinearLayout>
@@ -586,7 +599,7 @@
                 android:backgroundTint="#D97706"
                 android:paddingHorizontal="9dp"
                 android:paddingVertical="4dp"
-                android:text="대장 열기 ›"
+                android:text="📊 대장 ↗"
                 android:textColor="#FFFBEB"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />
@@ -612,11 +625,12 @@
                 android:focusable="true">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="26dp"
                     android:layout_height="wrap_content"
                     android:text="⚡"
-                    android:textSize="20sp"
-                    android:layout_marginEnd="10dp" />
+                    android:textSize="18sp"
+                    android:gravity="center"
+                    android:layout_marginEnd="8dp" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -628,7 +642,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="파일투시트 통합 워크스페이스"
-                        android:textColor="#A78BFA"
+                        android:textColor="#7C3AED"
                         android:textSize="13.5sp"
                         android:textStyle="bold" />
 
@@ -637,7 +651,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="모든 프로젝트·시트 조회 · 승인/보류/반려 결재 · 파일 AI 적재"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="10.5sp"
                         android:layout_marginTop="2dp" />
                 </LinearLayout>
@@ -668,6 +682,14 @@
                 android:layout_marginTop="10dp">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📂"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:tag="btnOpenFtsWorkspaceAll"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
@@ -679,14 +701,22 @@
                     android:ellipsize="end"
                     android:paddingHorizontal="6dp"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#312E81"
-                    android:text="📂 전체 시트"
+                    android:backgroundTint="#E0E7FF"
+                    android:text="전체 시트"
                     android:textColor="#E0E7FF"
-                    android:textSize="12sp"
+                    android:textSize="13.5sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true"
                     android:layout_marginEnd="6dp" />
+
+                <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="✅"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
 
                 <TextView
                     android:tag="btnOpenFtsWorkspacePending"
@@ -701,13 +731,21 @@
                     android:paddingHorizontal="6dp"
                     android:background="@drawable/bg_badge_version"
                     android:backgroundTint="#065F46"
-                    android:text="✅ 결재 관리"
-                    android:textColor="#ECFDF5"
-                    android:textSize="12sp"
+                    android:text="결재 관리"
+                    android:textColor="#047857"
+                    android:textSize="13.5sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true"
                     android:layout_marginEnd="6dp" />
+
+                <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📤"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
 
                 <TextView
                     android:tag="btnOpenFtsWorkspaceIngest"
@@ -722,9 +760,9 @@
                     android:paddingHorizontal="6dp"
                     android:background="@drawable/bg_badge_version"
                     android:backgroundTint="#2563EB"
-                    android:text="📤 파일 적재"
+                    android:text="파일 적재"
                     android:textColor="#FFFFFF"
-                    android:textSize="12sp"
+                    android:textSize="13.5sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true" />
@@ -737,7 +775,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="14dp"
             android:layout_marginBottom="14dp">
 
@@ -752,11 +790,19 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🎙️"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🎙️ 말 한마디로 실행하는 AI 비서 &amp; 파투 검색"
-                    android:textColor="#38BDF8"
+                    android:text="말 한마디로 실행하는 AI 비서 &amp; 파투 검색"
+                    android:textColor="#0284C7"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
 
@@ -765,11 +811,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#F1F5F9"
                     android:paddingHorizontal="7dp"
                     android:paddingVertical="2dp"
-                    android:text="📊 대장"
-                    android:textColor="#38BDF8"
+                    android:text="📊 AI 비서 대장 ↗"
+                    android:textColor="#0284C7"
                     android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:clickable="true"
@@ -784,7 +830,7 @@
                     android:paddingHorizontal="7dp"
                     android:paddingVertical="2dp"
                     android:text="🪙 쓸 때만 차감"
-                    android:textColor="#34D399"
+                    android:textColor="#059669"
                     android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:layout_marginEnd="6dp" />
@@ -794,11 +840,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -814,7 +860,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="파투(FileToSheet)의 모든 프로젝트·시트 자연어 통합 검색부터 요약·집계·문자 발송·할일 등록까지 말이나 글로 한 번에 처리하세요."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 
@@ -823,7 +869,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#0F172A"
+                    android:background="#F1F5F9"
                     android:padding="10dp"
                     android:layout_marginBottom="10dp">
 
@@ -838,7 +884,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="💡 이용 요금 안내 &amp; 평생 무료 혜택"
-                            android:textColor="#FBBF24"
+                            android:textColor="#B45309"
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
@@ -847,11 +893,11 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_version"
-                            android:backgroundTint="#1E293B"
+                            android:backgroundTint="#F1F5F9"
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="3dp"
                             android:text="자세히 보기"
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="10.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -868,7 +914,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="• 평생 0원 무료: 0원 문자 발송·수신, 포스·배달앱 결제 알림 시트 기입, 통화 녹음 백업 등 모든 기본 자동화는 토큰 차감 없이 100% 완전 무료(0원)입니다.\n• 오직 AI만 소량 차감: AI 사용 1회당 약 200~300토큰의 소량만 차감됩니다. AI가 사용되지 않는 대부분의 작업에는 토큰이 차감되지 않으며 100% 무료로 제공됩니다."
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10.5sp"
                             android:lineSpacingExtra="2.5dp"
                             android:layout_marginBottom="8dp" />
@@ -877,9 +923,9 @@
                             android:id="@+id/btnConfirmTokenNotice"
                             android:layout_width="match_parent"
                             android:layout_height="36dp"
-                            android:backgroundTint="#334155"
+                            android:backgroundTint="#E2E8F0"
                             android:text="✓ 확인 (내용 접기)"
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -898,7 +944,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="💡 실행 가능한 추천 명령 (터치 시 자동 입력):"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp"
                         android:textStyle="bold"
                         android:layout_marginBottom="6dp" />
@@ -939,7 +985,7 @@
                         android:scrollbars="vertical"
                         android:hint="예: &quot;국민건강보험공단 내역 찾아줘&quot;, &quot;이번 달 영수증 합계 알려줘&quot;, &quot;내일 3시 미팅 할일 추가&quot;"
                         android:textColorHint="#94A3B8"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#0F172A"
                         android:textSize="13.5sp"
                         android:lineSpacingExtra="3dp"
                         android:layout_marginBottom="8dp" />
@@ -956,7 +1002,7 @@
                             android:layout_weight="1"
                             android:backgroundTint="#8B5CF6"
                             android:text="🎙️ 말로 입력"
-                            android:textColor="#FFFFFF"
+                            android:textColor="#0F172A"
                             android:textSize="12sp"
                             android:textStyle="bold"
                             android:layout_marginEnd="4dp" />
@@ -981,7 +1027,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#0F172A"
+                    android:background="#F1F5F9"
                     android:paddingHorizontal="10dp"
                     android:paddingVertical="8dp"
                     android:layout_marginBottom="4dp">
@@ -999,7 +1045,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="🕒 최근 검색 &amp; ⭐ 고정 질문 (☆ 터치 시 상시 고정)"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10.5sp"
                             android:textStyle="bold" />
 
@@ -1008,7 +1054,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_version"
-                            android:backgroundTint="#1E293B"
+                            android:backgroundTint="#F1F5F9"
                             android:paddingHorizontal="7dp"
                             android:paddingVertical="2.5dp"
                             android:text="⭐ 입력어 고정"
@@ -1024,11 +1070,11 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_version"
-                            android:backgroundTint="#1E293B"
+                            android:backgroundTint="#F1F5F9"
                             android:paddingHorizontal="7dp"
                             android:paddingVertical="2.5dp"
                             android:text="최근 지우기"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="9.5sp"
                             android:clickable="true"
                             android:focusable="true" />
@@ -1053,7 +1099,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#0F172A"
+                    android:background="#F1F5F9"
                     android:padding="11dp"
                     android:layout_marginTop="10dp"
                     android:visibility="gone">
@@ -1072,7 +1118,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp" />
 
                     <!-- 🔍 파투 전 프로젝트·전 시트 자연어 검색 결과 가독성 카드 컨테이너 (Tag 기반) -->
@@ -1108,7 +1154,7 @@
             android:layout_marginBottom="12dp"
             android:backgroundTint="#8B5CF6"
             android:text="🔔 금융사 앱 푸시 감지 권한 허용 (0원 통지)"
-            android:textColor="#FFFFFF"
+            android:textColor="#0F172A"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -1144,7 +1190,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="⚡ 파일투시트 (File to Sheet) 연동"
-                android:textColor="#A5B4FC"
+                android:textColor="#4338CA"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="6dp" />
@@ -1172,7 +1218,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="🚀 시트봇 (SheetBot 구글 시트) 연동"
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="6dp" />
@@ -1203,9 +1249,9 @@
                     android:id="@+id/btnManualPin"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:backgroundTint="#1E293B"
+                    android:backgroundTint="#F1F5F9"
                     android:text="🔢 6자리 핀코드로 직접 연동"
-                    android:textColor="#CBD5E1"
+                    android:textColor="#334155"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -1221,15 +1267,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 통화 녹음 구글 드라이브 자동 백업 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutCallRecordingHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1240,12 +1278,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🎙️"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🎙️ 통화 녹음 자동 분석"
-                    android:textColor="#E2E8F0"
-                    android:textSize="12.5sp"
+                    android:text="통화 녹음 자동 분석"
+                    android:textColor="#1E293B"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -1260,11 +1306,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -1274,7 +1320,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -1290,7 +1336,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="🎯 저장할 전화번호 / 이름 (비워두면 전체 저장):"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp" />
 
                     <TextView
@@ -1301,7 +1347,7 @@
                         android:paddingHorizontal="6dp"
                         android:paddingVertical="1dp"
                         android:text="전체 저장"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -1330,9 +1376,9 @@
                         android:layout_width="0dp"
                         android:layout_height="36dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#334155"
+                        android:backgroundTint="#E2E8F0"
                         android:text="📋 등록 대상 확인 / 제외"
-                        android:textColor="#F1F5F9"
+                        android:textColor="#0F172A"
                         android:textSize="11sp"
                         android:layout_marginStart="4dp" />
                 </LinearLayout>
@@ -1341,11 +1387,11 @@
                     android:id="@+id/etRecordingTargetFilter"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:paddingHorizontal="10dp"
                     android:hint="여러 개 입력 시 쉼표(,)로 구분 (예: 010-1234-5678, 거래처)"
-                    android:textColorHint="#64748B"
-                    android:textColor="#FFFFFF"
+                    android:textColorHint="#94A3B8"
+                    android:textColor="#0F172A"
                     android:textSize="11.5sp"
                     android:layout_marginBottom="8dp" />
 
@@ -1357,15 +1403,12 @@
                     android:layout_marginBottom="8dp">
 
                     <Button
+                style="@style/SheetBotLedgerButton"
                         android:id="@+id/btnOpenRecordingSheet"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
-                        android:text="📊 통화 기록 시트 ↗"
-                        android:textColor="#38BDF8"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold"
+                        android:text="📊 통화 기록 대장 ↗"
                         android:layout_marginEnd="4dp" />
 
                     <Button
@@ -1373,9 +1416,9 @@
                         android:layout_width="0dp"
                         android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:text="📁 통화 녹음 파일 폴더 ↗"
-                        android:textColor="#A78BFA"
+                        android:textColor="#7C3AED"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
                         android:layout_marginStart="4dp" />
@@ -1387,7 +1430,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:layout_marginBottom="8dp">
 
@@ -1401,7 +1444,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📁 연결된 녹음 앱 / 저장 위치:"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10.5sp" />
 
                         <TextView
@@ -1409,7 +1452,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="✨ 자동 감지 (에이닷, T전화, 갤럭시, 전체)"
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:ellipsize="end"
@@ -1420,9 +1463,9 @@
                         android:id="@+id/btnChangeRecordingFolder"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
-                        android:backgroundTint="#334155"
+                        android:backgroundTint="#E2E8F0"
                         android:text="⚙️ 변경"
-                        android:textColor="#F1F5F9"
+                        android:textColor="#0F172A"
                         android:textSize="11sp"
                         android:paddingHorizontal="10dp" />
                 </LinearLayout>
@@ -1433,7 +1476,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:layout_marginBottom="6dp">
 
@@ -1447,7 +1490,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📞 통화 끝나면 바로 자동 저장"
-                            android:textColor="#F1F5F9"
+                            android:textColor="#0F172A"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
@@ -1455,7 +1498,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="드라이브에 안전하게 보관하고 AI가 내용을 자동 요약해요."
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10sp" />
                     </LinearLayout>
 
@@ -1472,7 +1515,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:layout_marginBottom="8dp">
 
@@ -1486,7 +1529,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📶 Wi-Fi(와이파이) 연결 시에만 저장"
-                            android:textColor="#F1F5F9"
+                            android:textColor="#0F172A"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
@@ -1494,7 +1537,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="모바일 데이터(LTE/5G)를 아낄 수 있어요."
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10sp" />
                     </LinearLayout>
 
@@ -1510,7 +1553,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="10dp"
                     android:layout_marginBottom="8dp">
 
@@ -1526,7 +1569,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="🎙️ 화자 분리용 내 목소리 등록"
-                            android:textColor="#F1F5F9"
+                            android:textColor="#0F172A"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
@@ -1535,11 +1578,11 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_version"
-                            android:backgroundTint="#0F172A"
+                            android:backgroundTint="#E2E8F0"
                             android:paddingHorizontal="7dp"
                             android:paddingVertical="2dp"
                             android:text="확인 중..."
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="10sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -1548,7 +1591,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="내 목소리를 5초간 녹음해 두면 1채널 모노나 외부 녹음에서도 '나'와 '상대방'을 더 정확히 구분해요."
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="10sp"
                         android:layout_marginBottom="6dp" />
 
@@ -1585,7 +1628,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="💡 녹음 파일(.m4a, .mp3)을 직접 선택하여 시트에 백업 및 AI 전사합니다."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="10sp"
                     android:layout_marginTop="2dp"
                     android:layout_marginBottom="6dp" />
@@ -1611,14 +1654,6 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-            <!-- 상단 구분선 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:id="@+id/layoutInCallSummaryHeader"
                 android:layout_width="match_parent"
@@ -1630,12 +1665,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📞"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📞 수신·발신 전화 인콜 파투 브리핑"
-                    android:textColor="#38BDF8"
-                    android:textSize="12.5sp"
+                    android:text="수신·발신 전화 인콜 파투 브리핑"
+                    android:textColor="#0284C7"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -1650,11 +1693,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -1664,7 +1707,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -1672,7 +1715,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="전화가 걸려오거나 연결될 때, 파투(FileToSheet) 내 모든 프로젝트·시트에 기록된 '직전 통화 요약', '미완료 할 일(후속조치)', '최근 문자·카톡·메일 및 시트 내역'을 통화 화면 위에 플로팅 카드로 즉시 띄워줍니다."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:lineSpacingExtra="2dp"
                     android:layout_marginBottom="10dp" />
@@ -1683,7 +1726,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:layout_marginBottom="8dp">
 
@@ -1693,7 +1736,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="• 다른 앱 위에 표시: 확인 중"
-                        android:textColor="#CBD5E1"
+                        android:textColor="#334155"
                         android:textSize="11sp" />
 
                     <Button
@@ -1721,14 +1764,11 @@
 
                 <!-- 상시 노출 파투/시트 대장 열기 버튼 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenInCallSummarySheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 파투 통화·고객 통합 대장 열기 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                android:layout_height="40dp"
+                    android:text="📊 통화·고객 통합 대장 ↗" />
             </LinearLayout>
         </LinearLayout>
 
@@ -1742,15 +1782,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 부재중 전화(Missed Call) 0원 스마트 자동 회신 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutMissedCallHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1761,12 +1793,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📞"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📞 부재중 전화 자동 답장"
+                    android:text="부재중 전화 자동 답장"
                     android:textColor="#F97316"
-                    android:textSize="12.5sp"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -1781,11 +1821,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -1795,7 +1835,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -1803,7 +1843,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="📝 보낼 답장 문자 내용:"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginBottom="4dp" />
 
@@ -1811,23 +1851,20 @@
                     android:id="@+id/etMissedCallReply"
                     android:layout_width="match_parent"
                     android:layout_height="60dp"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:gravity="top|start"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 
                 <!-- 시트 열기 바로가기 뱃지 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenMissedCallSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 부재중 통화 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 부재중 통화 대장 ↗"
                     android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
@@ -1847,15 +1884,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 스마트폰 문자(SMS/LMS) 송수신 구글 시트 자동 기록 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutSmsSyncHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1866,12 +1895,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="💬"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="💬 문자 수발신 자동 기록"
-                    android:textColor="#E2E8F0"
-                    android:textSize="12.5sp"
+                    android:text="문자 수발신 자동 기록"
+                    android:textColor="#1E293B"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -1886,11 +1923,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -1900,7 +1937,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -1916,7 +1953,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="🎯 기록할 전화번호 / 이름 (비워두면 전체 기록):"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp" />
 
                     <TextView
@@ -1927,7 +1964,7 @@
                         android:paddingHorizontal="6dp"
                         android:paddingVertical="1dp"
                         android:text="전체 기록"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -1956,9 +1993,9 @@
                         android:layout_width="0dp"
                         android:layout_height="36dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#334155"
+                        android:backgroundTint="#E2E8F0"
                         android:text="📋 등록 대상 확인 / 제외"
-                        android:textColor="#F1F5F9"
+                        android:textColor="#0F172A"
                         android:textSize="11sp"
                         android:layout_marginStart="4dp" />
                 </LinearLayout>
@@ -1967,24 +2004,21 @@
                     android:id="@+id/etSmsTargetFilter"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:paddingHorizontal="10dp"
                     android:hint="여러 개 입력 시 쉼표(,)로 구분 (예: 010-1234-5678, 거래처)"
-                    android:textColorHint="#64748B"
-                    android:textColor="#FFFFFF"
+                    android:textColorHint="#94A3B8"
+                    android:textColor="#0F172A"
                     android:textSize="11.5sp"
                     android:layout_marginBottom="8dp" />
 
                 <!-- 시트 열기 바로가기 뱃지 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenSmsSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 문자 내역 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 문자 내역 대장 ↗"
                     android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
@@ -2005,15 +2039,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 카카오톡 수신 메시지 구글 시트 자동 기록 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutKakaoSyncHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -2024,12 +2050,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🟡"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🟡 카톡 대화 자동 기록"
-                    android:textColor="#FEE500"
-                    android:textSize="12.5sp"
+                    android:text="카톡 대화 자동 기록"
+                    android:textColor="#B45309"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2044,11 +2078,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2058,7 +2092,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -2074,7 +2108,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="🎯 기록할 채팅방 / 이름 (비워두면 전체 기록):"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp" />
 
                     <TextView
@@ -2085,7 +2119,7 @@
                         android:paddingHorizontal="6dp"
                         android:paddingVertical="1dp"
                         android:text="전체 기록"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -2094,9 +2128,9 @@
                     android:id="@+id/btnManageKakaoTargets"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
-                    android:backgroundTint="#334155"
+                    android:backgroundTint="#E2E8F0"
                     android:text="📋 등록 대상 확인 / 제외"
-                    android:textColor="#F1F5F9"
+                    android:textColor="#0F172A"
                     android:textSize="11sp"
                     android:layout_marginBottom="6dp" />
 
@@ -2104,11 +2138,11 @@
                     android:id="@+id/etKakaoTargetFilter"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:paddingHorizontal="10dp"
                     android:hint="여러 개 입력 시 쉼표(,)로 구분 (예: [주문방], 거래처, 고객상담)"
-                    android:textColorHint="#64748B"
-                    android:textColor="#FFFFFF"
+                    android:textColorHint="#94A3B8"
+                    android:textColor="#0F172A"
                     android:textSize="11.5sp"
                     android:layout_marginBottom="8dp" />
 
@@ -2126,14 +2160,11 @@
 
                 <!-- 시트 열기 바로가기 뱃지 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenKakaoSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 카카오톡 대화 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 카카오톡 대화 대장 ↗"
                     android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
@@ -2161,13 +2192,6 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:id="@+id/layoutEstimateSyncHeader"
                 android:layout_width="match_parent"
@@ -2179,12 +2203,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📑"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📑 간편 견적서 발행 대장"
-                    android:textColor="#38BDF8"
-                    android:textSize="12.5sp"
+                    android:text="간편 견적서 발행 대장"
+                    android:textColor="#0284C7"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2199,11 +2231,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2213,7 +2245,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -2221,7 +2253,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="구글 시트 단가표를 기반으로 사장님이 터치하여 30초 만에 공인 전자 견적서를 즉시 발행하고 고객 승인을 추적합니다."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 
@@ -2231,7 +2263,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:layout_marginBottom="8dp">
 
@@ -2239,7 +2271,7 @@
                         android:id="@+id/ivEstimateImagePreview"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="#0F172A"
+                        android:background="#F1F5F9"
                         android:scaleType="centerCrop"
                         android:contentDescription="견적 대표 썸네일 미리보기"
                         android:src="@android:drawable/ic_menu_gallery"
@@ -2255,7 +2287,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📸 견적 카톡 미리보기 사진"
-                            android:textColor="#E2E8F0"
+                            android:textColor="#1E293B"
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
@@ -2264,7 +2296,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="미등록 (기본 로고)"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="9.5sp"
                             android:layout_marginTop="2dp" />
                     </LinearLayout>
@@ -2291,14 +2323,11 @@
                     android:textStyle="bold" />
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenEstimateSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
-                    android:backgroundTint="#0369A1"
-                    android:text="📊 스마트 견적 및 단가 대장 구글 시트 열기 ↗"
-                    android:textColor="#E0F2FE"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 간편 견적 대장 ↗"
                     android:layout_marginTop="6dp" />
             </LinearLayout>
         </LinearLayout>
@@ -2313,15 +2342,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 사진 및 파일 구글 드라이브 업로드 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutFileUploadHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -2332,12 +2353,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📁"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📁 사진 · 문서 보관 &amp; 파일투시트(FileToSheet) 직결"
-                    android:textColor="#E2E8F0"
-                    android:textSize="12.5sp"
+                    android:text="사진 · 문서 보관 &amp; 파일투시트(FileToSheet) 직결"
+                    android:textColor="#1E293B"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2352,11 +2381,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2389,15 +2418,12 @@
                     android:layout_marginBottom="8dp">
 
                     <Button
+                style="@style/SheetBotLedgerButton"
                         android:id="@+id/btnOpenFileSheet"
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
-                        android:text="📊 사진 문서 보관 시트 ↗"
-                        android:textColor="#38BDF8"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold"
+                        android:text="📊 사진·문서 보관 대장 ↗"
                         android:layout_marginEnd="4dp" />
 
                     <Button
@@ -2405,9 +2431,9 @@
                         android:layout_width="0dp"
                         android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
+                        android:backgroundTint="#F1F5F9"
                         android:text="📁 사진 문서 보관 폴더 ↗"
-                        android:textColor="#A78BFA"
+                        android:textColor="#7C3AED"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
                         android:layout_marginStart="4dp" />
@@ -2433,13 +2459,6 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:id="@+id/layoutReceiptScannerHeader"
                 android:layout_width="match_parent"
@@ -2451,12 +2470,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🧾"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🧾 스마트 경비 영수증 관리 (AI OCR)"
-                    android:textColor="#E2E8F0"
-                    android:textSize="12.5sp"
+                    android:text="스마트 경비 영수증 관리 (AI OCR)"
+                    android:textColor="#1E293B"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2471,11 +2498,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2498,14 +2525,11 @@
                     android:layout_marginBottom="8dp" />
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenReceiptSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="🧾 경비 영수증 대장 열기 ↗"
-                    android:textColor="#34D399"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 경비 영수증 대장 ↗"
                     android:layout_marginBottom="8dp" />
 
                 <TextView
@@ -2539,12 +2563,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🪪"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🪪 스마트 명함 관리 (AI OCR)"
-                    android:textColor="#E2E8F0"
-                    android:textSize="12.5sp"
+                    android:text="스마트 명함 관리 (AI OCR)"
+                    android:textColor="#1E293B"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2559,11 +2591,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2586,14 +2618,11 @@
                     android:layout_marginBottom="8dp" />
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenBusinessCardSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="🪪 명함 관리 대장 열기 ↗"
-                    android:textColor="#60A5FA"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 명함 관리 대장 ↗"
                     android:layout_marginBottom="8dp" />
 
                 <!-- 📇 스마트폰 연락처 자동 동기화 스위치 -->
@@ -2602,7 +2631,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:paddingHorizontal="10dp"
                     android:paddingVertical="8dp"
                     android:layout_marginBottom="8dp">
@@ -2617,7 +2646,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="스마트폰 연락처 자동 동기화"
-                            android:textColor="#F1F5F9"
+                            android:textColor="#0F172A"
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
@@ -2625,7 +2654,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="명함 인식 시 내 휴대전화 주소록에도 즉시 저장합니다."
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10sp" />
                     </LinearLayout>
 
@@ -2651,9 +2680,9 @@
                     android:id="@+id/btnTestBusinessCardNotification"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
-                    android:backgroundTint="#334155"
+                    android:backgroundTint="#E2E8F0"
                     android:text="🧪 [디버깅] 명함 헤드업 알림 &amp; 팝업 3초 테스트"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#0F172A"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:visibility="gone"
@@ -2679,15 +2708,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 웹 링크 및 유튜브 영상 AI 자동 스크랩 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutLinkScrapHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -2698,12 +2719,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🌐"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🌐 웹 링크 &amp; 🔴 유튜브 3줄 요약 보관"
-                    android:textColor="#E2E8F0"
-                    android:textSize="12.5sp"
+                    android:text="웹 링크 &amp; 🔴 유튜브 3줄 요약 보관"
+                    android:textColor="#1E293B"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2718,11 +2747,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2732,20 +2761,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
                 <!-- 시트 열기 바로가기 뱃지 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenLinkScrapSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 링크 요약 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 링크 요약 대장 ↗"
                     android:layout_marginBottom="8dp" />
 
                 <TextView
@@ -2768,14 +2794,6 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-            <!-- 상단 구분선 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:id="@+id/layoutMeetingRecordingHeader"
                 android:layout_width="match_parent"
@@ -2787,12 +2805,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🎙️"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🎙️ 회의 녹음 자동 회의록"
-                    android:textColor="#38BDF8"
-                    android:textSize="12.5sp"
+                    android:text="회의 녹음 자동 회의록"
+                    android:textColor="#0284C7"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2807,11 +2833,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2821,7 +2847,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -2829,7 +2855,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="스마트폰 기본 음성 녹음기(삼성 Voice Recorder 등)로 녹음된 회의를 구글 드라이브에 보관하고, 다자간 화자 분리와 Action Items가 포함된 회의록 대장으로 자동 정리합니다."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="10.5sp"
                     android:layout_marginBottom="8dp" />
 
@@ -2838,7 +2864,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:layout_marginBottom="8dp">
 
@@ -2852,14 +2878,14 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📁 감지 폴더:"
-                            android:textColor="#94A3B8"
+                            android:textColor="#475569"
                             android:textSize="10.5sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="✨ 자동 감지 (삼성 음성 녹음기, Recordings)"
-                            android:textColor="#38BDF8"
+                            android:textColor="#0284C7"
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:ellipsize="end"
@@ -2869,9 +2895,9 @@
                     <Button
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
-                        android:backgroundTint="#334155"
+                        android:backgroundTint="#E2E8F0"
                         android:text="⚙️ 변경"
-                        android:textColor="#F1F5F9"
+                        android:textColor="#0F172A"
                         android:textSize="11sp"
                         android:paddingHorizontal="10dp" />
                 </LinearLayout>
@@ -2887,14 +2913,11 @@
 
                 <!-- 상시 노출 회의록 대장 구글 시트 열기 버튼 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenMeetingSheetAlways"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 AI 회의록 대장 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 AI 회의록 대장 ↗"
                     android:layout_marginTop="8dp" />
             </LinearLayout>
         </LinearLayout>
@@ -2940,15 +2963,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 🌐 내 웹사이트 실시간 다운타임 모니터링 & 비상 경보 (Uptime Sentinel) -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutWebsiteMonitorHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -2959,12 +2974,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="🚨"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🚨 내 웹사이트 실시간 접속 장애 감시"
+                    android:text="내 웹사이트 실시간 접속 장애 감시"
                     android:textColor="#F43F5E"
-                    android:textSize="12.5sp"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -2979,11 +3002,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -2993,7 +3016,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="12dp">
 
@@ -3001,7 +3024,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="🌐 감시 대상 웹사이트/쇼핑몰 URL:"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:layout_marginBottom="4dp" />
 
@@ -3017,12 +3040,12 @@
                         android:layout_width="0dp"
                         android:layout_height="38dp"
                         android:layout_weight="1"
-                        android:background="#1E293B"
+                        android:background="#FFFFFF"
                         android:paddingHorizontal="8dp"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#0F172A"
                         android:textSize="11sp"
                         android:hint="https://my-shop.com 또는 도메인"
-                        android:textColorHint="#64748B"
+                        android:textColorHint="#94A3B8"
                         android:inputType="textUri" />
 
                     <Button
@@ -3043,7 +3066,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="상태: 감시 꺼짐 (URL 등록 후 활성화)"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="6dp" />
@@ -3061,14 +3084,11 @@
 
                 <!-- 시트 열기 바로가기 뱃지 -->
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenWebsiteMonitorSheet"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 웹사이트 장애 기록 시트 ↗"
-                    android:textColor="#F43F5E"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
+                android:layout_height="40dp"
+                    android:text="📊 웹사이트 감시 대장 ↗"
                     android:layout_marginTop="6dp"
                     android:layout_marginBottom="6dp" />
 
@@ -3093,14 +3113,6 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-            <!-- 스마트폰 연락처 구글 시트 자동 동기화 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:id="@+id/layoutContactsHeader"
                 android:layout_width="match_parent"
@@ -3112,12 +3124,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="📇"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="📇 연락처 백업"
-                    android:textColor="#38BDF8"
-                    android:textSize="12.5sp"
+                    android:text="연락처 백업"
+                    android:textColor="#0284C7"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
@@ -3132,11 +3152,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -3146,14 +3166,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="📱 스마트폰 연락처 구글 시트 동기화"
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="4dp" />
@@ -3163,7 +3183,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="마지막 동기화: 없음"
-                    android:textColor="#CBD5E1"
+                    android:textColor="#334155"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 
@@ -3185,15 +3205,12 @@
                         android:layout_marginEnd="4dp" />
 
                     <Button
+                style="@style/SheetBotLedgerButton"
                         android:id="@+id/btnOpenContactsSheet"
                         android:layout_width="0dp"
-                        android:layout_height="42dp"
+                android:layout_height="40dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#1E293B"
-                        android:text="📊 연락처 백업 시트"
-                        android:textColor="#38BDF8"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold"
+                        android:text="📊 연락처 백업 대장 ↗"
                         android:layout_marginStart="4dp" />
                 </LinearLayout>
 
@@ -3215,7 +3232,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="14dp"
             android:layout_marginBottom="16dp"
             android:visibility="gone">
@@ -3224,7 +3241,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="최근 감지된 입금"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -3233,7 +3250,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="내역 없음"
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -3279,7 +3296,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="🗑️ 비우기"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11sp"
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
@@ -3325,9 +3342,9 @@
                 android:id="@+id/btnEnterAod"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
-                android:backgroundTint="#0F172A"
+                android:backgroundTint="#E2E8F0"
                 android:text="🌙 올웨이즈 블랙 모드 (절전 &amp; 번인 방지)"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp" />
@@ -3348,9 +3365,9 @@
                 android:id="@+id/btnUnlink"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:text="🗑️ 계정 삭제 (기기 연동 해제)"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp" />
         </LinearLayout>
 

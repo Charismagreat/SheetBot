@@ -290,7 +290,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 btnToggleViewMode.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2563EB"))
             } else {
                 btnToggleViewMode.text = "📊 표 보기"
-                btnToggleViewMode.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#334155"))
+                btnToggleViewMode.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E2E8F0"))
             }
             renderCurrentView()
         }
@@ -672,12 +672,12 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val headersToShow = if (currentHeaders.isNotEmpty()) currentHeaders else listOf("일련번호", "내용")
 
         val headerRow = TableRow(this).apply {
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
         // 결재 상태 헤더 추가
         val approvalHeaderTv = TextView(this).apply {
             text = "결재"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -687,7 +687,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         for (h in headersToShow) {
             val tv = TextView(this).apply {
                 text = h
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTypeface(typeface, Typeface.BOLD)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -716,7 +716,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             }
             val stTv = TextView(this).apply {
                 text = stLabel
-                setTextColor(Color.parseColor("#F8FAFC"))
+                setTextColor(Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setPadding(dp(10), dp(10), dp(10), dp(10))
             }
@@ -726,7 +726,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 val cellVal = optCleanString(rowObj, h).ifBlank { "-" }
                 val tv = TextView(this).apply {
                     text = cellVal
-                    setTextColor(Color.parseColor("#E2E8F0"))
+                    setTextColor(Color.parseColor("#1E293B"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                     maxWidth = dp(220)
@@ -924,13 +924,13 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         val rootScroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(24))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
+                setColor(Color.parseColor("#F1F5F9"))
             }
         }
         rootScroll.addView(root)
@@ -939,7 +939,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val handle = View(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(99).toFloat()
-                setColor(Color.parseColor("#475569"))
+                setColor(Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -955,20 +955,20 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
         val pathBadge = TextView(this).apply {
             text = "📁 $projLabel › $sheetLabel"
-            setTextColor(Color.parseColor("#38BDF8"))
+            setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(10), dp(5), dp(10), dp(5))
             background = GradientDrawable().apply {
                 cornerRadius = dp(99).toFloat()
-                setColor(Color.parseColor("#1E293B"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Color.parseColor("#FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val closeBtn = TextView(this).apply {
             text = "✕"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(dp(10), dp(4), dp(4), dp(4))
             setOnClickListener { dialog.dismiss() }
@@ -1000,7 +1000,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
         val titleTv = TextView(this).apply {
             text = modalTitle
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor("#0F172A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(
@@ -1012,7 +1012,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
         val descTv = TextView(this).apply {
             text = modalDesc
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setLineSpacing(dp(2).toFloat(), 1.0f)
             layoutParams = LinearLayout.LayoutParams(
@@ -1032,8 +1032,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = GradientDrawable().apply {
                 cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#1E293B"))
-                setStroke(dp(1), Color.parseColor("#334155"))
+                setColor(Color.parseColor("#FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1045,7 +1045,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
         val colTitleTv = TextView(this).apply {
             text = "📋 적재 대상 시트 컬럼 (${previewCols.size}개 항목 자동 매핑)"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#334155"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setTypeface(typeface, Typeface.BOLD)
         }
@@ -1064,13 +1064,13 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         for (colName in previewCols) {
             val chip = TextView(this).apply {
                 text = colName
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 setTypeface(typeface, Typeface.BOLD)
                 setPadding(dp(9), dp(4), dp(9), dp(4))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(99).toFloat()
-                    setColor(Color.parseColor("#0F172A"))
+                    setColor(Color.parseColor("#F1F5F9"))
                     setStroke(dp(1), Color.parseColor("#0284C7"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -1099,7 +1099,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 setPadding(dp(14), dp(13), dp(14), dp(13))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(12).toFloat()
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     setStroke(dp(1), Color.parseColor(accentColorHex))
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -1120,7 +1120,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
                     cornerRadius = dp(10).toFloat()
-                    setColor(Color.parseColor("#0F172A"))
+                    setColor(Color.parseColor("#F1F5F9"))
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
                     marginEnd = dp(12)
@@ -1139,7 +1139,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             }
             val tTv = TextView(this).apply {
                 text = title
-                setTextColor(Color.parseColor("#F8FAFC"))
+                setTextColor(Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 setTypeface(typeface, Typeface.BOLD)
             }
@@ -1167,7 +1167,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
             val sTv = TextView(this).apply {
                 text = subtitle
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1420,7 +1420,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1430,7 +1430,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
         val titleTv = TextView(this).apply {
             text = "🎧 스마트폰 최근 녹음 파일 선택 (${recentFiles.size}건)"
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor("#0F172A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setTypeface(typeface, Typeface.BOLD)
         }
@@ -1438,7 +1438,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
         val subTv = TextView(this).apply {
             text = "적재할 녹음 파일을 터치하면 AI가 통화 내용을 분석해 [$currentSheetName]에 자동 등록합니다."
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1458,8 +1458,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 setPadding(dp(14), dp(11), dp(14), dp(11))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(10).toFloat()
-                    setColor(Color.parseColor("#1E293B"))
-                    setStroke(dp(1), Color.parseColor("#334155"))
+                    setColor(Color.parseColor("#FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1477,14 +1477,14 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             }
             val contactTv = TextView(this).apply {
                 text = "🎙️ ${info.contactName}"
-                setTextColor(Color.parseColor("#34D399"))
+                setTextColor(Color.parseColor("#059669"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 setTypeface(typeface, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val timeTv = TextView(this).apply {
                 text = info.callTime
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             }
             topRow.addView(contactTv)
@@ -1493,7 +1493,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
             val fileNameTv = TextView(this).apply {
                 text = "${file.name} (${sizeKb}KB)"
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#334155"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.MIDDLE
@@ -1730,7 +1730,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1744,14 +1744,14 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
         val titleTv = TextView(this).apply {
             text = "✏️ [$currentSheetName] 새 행 직접 추가"
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor("#0F172A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val closeTv = TextView(this).apply {
             text = "✕"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(dp(8), dp(4), dp(4), dp(4))
             setOnClickListener { dialog.dismiss() }
@@ -1762,7 +1762,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
         val subTv = TextView(this).apply {
             text = "📁 $currentProjectName › $currentSheetName 시트의 컬럼에 맞춰 새 행을 추가합니다."
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1780,7 +1780,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 text = h
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1789,14 +1789,14 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             val et = EditText(this).apply {
                 hint = "$h 입력..."
                 setHintTextColor(Color.parseColor("#64748B"))
-                setTextColor(Color.parseColor("#F8FAFC"))
+                setTextColor(Color.parseColor("#0F172A"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 setSingleLine(true)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(8).toFloat()
-                    setColor(Color.parseColor("#1E293B"))
-                    setStroke(dp(1), Color.parseColor("#334155"))
+                    setColor(Color.parseColor("#FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1817,13 +1817,13 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
         val cancelBtn = TextView(this).apply {
             text = "취소"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#334155"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#334155"))
+                setColor(Color.parseColor("#E2E8F0"))
             }
             layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(8) }
             setOnClickListener { dialog.dismiss() }
@@ -1999,7 +1999,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val summary = extractRowPresentation(rowObj, currentHeaders, fallbackRowNum)
 
         tvSourceBadge.text = "📁 $currentProjectName • $currentSheetName"
-        tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1E3A8A"))
+        tvSourceBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DBEAFE"))
 
         fun refreshSheetApprovalUi() {
             val st = optCleanString(rowObj, "_approvalStatus").uppercase().ifBlank { "PENDING" }
@@ -2023,7 +2023,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 }
                 else -> {
                     tvStateBadge.text = "⏳ 결재대기"
-                    tvStateBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#475569"))
+                    tvStateBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#CBD5E1"))
                     tvApprovalReasonInfo.text = "⚖️ 모바일 결재 처리 (승인 / 보류 / 반려 즉시 반영)"
                 }
             }
@@ -2231,7 +2231,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     tvAudioTimeStatus.text = "웹 원본 증빙에서 확인하거나 다른 기기에서 녹음된 건입니다"
                     btnPlayPauseAudio.isEnabled = true
                     btnPlayPauseAudio.text = "🌐 웹 열기"
-                    btnPlayPauseAudio.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#475569"))
+                    btnPlayPauseAudio.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#CBD5E1"))
                     btnPlayPauseAudio.setOnClickListener {
                         dialog.dismiss()
                         openCurrentSheetInWeb()
@@ -2294,12 +2294,12 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 val byteCount = SmsSenderUtil.getSmsByteCount(currentText)
                 if (byteCount > 80) {
                     tvQuickReplyHeader.text = "📨 장문(MMS) 자동 전환 ($targetPhone) · ${byteCount}B"
-                    tvQuickReplyHeader.setTextColor(Color.parseColor("#FBBF24"))
+                    tvQuickReplyHeader.setTextColor(Color.parseColor("#B45309"))
                     btnSendReply.text = "MMS 전송"
                     btnSendReply.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2563EB"))
                 } else {
                     tvQuickReplyHeader.text = "⚡ 문자(SMS) 바로 답장 ($targetPhone) · ${byteCount}/80B"
-                    tvQuickReplyHeader.setTextColor(Color.parseColor("#38BDF8"))
+                    tvQuickReplyHeader.setTextColor(Color.parseColor("#0284C7"))
                     btnSendReply.text = "문자 전송"
                     btnSendReply.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
                 }
@@ -2451,7 +2451,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
 
         btnToggleDone.text = "📋 이 항목 내용 전체 복사하기"
-        btnToggleDone.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#334155"))
+        btnToggleDone.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E2E8F0"))
         btnToggleDone.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText(currentSheetName, allFieldsText.ifBlank { summary.primaryTitle }))
@@ -2623,8 +2623,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(12).toFloat()
-                    setColor(Color.parseColor("#1E293B"))
-                    setStroke(dp(1), Color.parseColor("#334155"))
+                    setColor(Color.parseColor("#FFFFFF"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 val lp = RecyclerView.LayoutParams(
                     RecyclerView.LayoutParams.MATCH_PARENT,
@@ -2660,13 +2660,13 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
                 val serialBadge = TextView(root.context).apply {
                     text = "#${p.serial}"
-                    setTextColor(Color.parseColor("#38BDF8"))
+                    setTextColor(Color.parseColor("#0284C7"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     setTypeface(typeface, Typeface.BOLD)
                     setPadding(dp(8), dp(2), dp(8), dp(2))
                     background = GradientDrawable().apply {
                         cornerRadius = dp(6).toFloat()
-                        setColor(Color.parseColor("#0C4A6E"))
+                        setColor(Color.parseColor("#E0F2FE"))
                     }
                 }
                 topRow.addView(serialBadge)
@@ -2697,13 +2697,13 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 if (p.badge.isNotBlank()) {
                     val stateBadge = TextView(root.context).apply {
                         text = p.badge
-                        setTextColor(Color.parseColor("#E0E7FF"))
+                        setTextColor(Color.parseColor("#3730A3"))
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                         setTypeface(typeface, Typeface.BOLD)
                         setPadding(dp(8), dp(2), dp(8), dp(2))
                         background = GradientDrawable().apply {
                             cornerRadius = dp(6).toFloat()
-                            setColor(Color.parseColor("#312E81"))
+                            setColor(Color.parseColor("#E0E7FF"))
                         }
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -2715,7 +2715,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
                 val dateTv = TextView(root.context).apply {
                     text = p.dateTime
-                    setTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(Color.parseColor("#475569"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     gravity = Gravity.END
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -2726,7 +2726,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 // 2. 메인 타이틀
                 val titleTv = TextView(root.context).apply {
                     text = p.primaryTitle
-                    setTextColor(Color.parseColor("#F8FAFC"))
+                    setTextColor(Color.parseColor("#0F172A"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                     setTypeface(typeface, Typeface.BOLD)
                     maxLines = 2
@@ -2742,7 +2742,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 if (p.secondarySubtitle.isNotBlank()) {
                     val subTv = TextView(root.context).apply {
                         text = p.secondarySubtitle
-                        setTextColor(Color.parseColor("#60A5FA"))
+                        setTextColor(Color.parseColor("#2563EB"))
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                         setTypeface(typeface, Typeface.BOLD)
                         layoutParams = LinearLayout.LayoutParams(
@@ -2757,7 +2757,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 if (p.bodyText.isNotBlank()) {
                     val bodyTv = TextView(root.context).apply {
                         text = p.bodyText
-                        setTextColor(Color.parseColor("#CBD5E1"))
+                        setTextColor(Color.parseColor("#334155"))
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                         setLineSpacing(0f, 1.25f)
                         maxLines = 3
@@ -2765,7 +2765,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                         setPadding(dp(10), dp(8), dp(10), dp(8))
                         background = GradientDrawable().apply {
                             cornerRadius = dp(8).toFloat()
-                            setColor(Color.parseColor("#0F172A"))
+                            setColor(Color.parseColor("#F1F5F9"))
                         }
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2780,7 +2780,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     val extraText = p.extraPairs.joinToString("  |  ") { "${it.first}: ${it.second}" }
                     val extraTv = TextView(root.context).apply {
                         text = extraText
-                        setTextColor(Color.parseColor("#94A3B8"))
+                        setTextColor(Color.parseColor("#475569"))
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
@@ -2796,7 +2796,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 if (p.approvalReason.isNotBlank()) {
                     val reasonTv = TextView(root.context).apply {
                         text = "💬 결재 사유/메모: ${p.approvalReason}"
-                        setTextColor(Color.parseColor("#FDE047"))
+                        setTextColor(Color.parseColor("#A16207"))
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2864,7 +2864,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
                 val detailTv = TextView(root.context).apply {
                     text = "상세 ›"
-                    setTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(Color.parseColor("#475569"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                     setTypeface(typeface, Typeface.BOLD)
                 }

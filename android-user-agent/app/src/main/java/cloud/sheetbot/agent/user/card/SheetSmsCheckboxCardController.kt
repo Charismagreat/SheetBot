@@ -135,12 +135,12 @@ class SheetSmsCheckboxCardController(
         val dialogView = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 30, 40, 20)
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
 
         val tvNotice = TextView(activity).apply {
             text = "사용 중인 구글 스프레드시트의 공유 링크(URL)를 입력하시면, '문자발송목록' 탭을 추가하고 표준 발송 서식을 자동으로 세팅해 드립니다."
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             textSize = 12f
             setPadding(0, 0, 0, 16)
         }
@@ -148,7 +148,7 @@ class SheetSmsCheckboxCardController(
 
         val tvUrlLabel = TextView(activity).apply {
             text = "🔗 구글 스프레드시트 링크 (또는 시트 ID):"
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 0, 0, 4)
         }
@@ -157,8 +157,8 @@ class SheetSmsCheckboxCardController(
         val etSheetUrl = EditText(activity).apply {
             hint = "https://docs.google.com/spreadsheets/d/..."
             setHintTextColor(Color.parseColor("#64748B"))
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 12.5f
             val currentUrl = prefs.getSheetUrl("SHEET_SMS_CHECKBOX")
@@ -170,7 +170,7 @@ class SheetSmsCheckboxCardController(
 
         val tvTabLabel = TextView(activity).apply {
             text = "📑 생성할 탭 이름:"
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 14, 0, 4)
         }
@@ -179,8 +179,8 @@ class SheetSmsCheckboxCardController(
         val currentTab = prefs.sheetSmsTargetTab.ifBlank { "문자발송목록" }
         val etTabName = EditText(activity).apply {
             setText(currentTab)
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 12.5f
         }
@@ -272,12 +272,12 @@ class SheetSmsCheckboxCardController(
         val dialogView = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 30, 40, 20)
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
         }
 
         val tvPermStatus = TextView(activity).apply {
             text = if (hasSendSmsPerm) "✅ [정상] 스마트폰 SMS 전송 권한 허용됨" else "⚠️ [경고] SMS 전송 권한 미허용 상태입니다."
-            setTextColor(if (hasSendSmsPerm) Color.parseColor("#34D399") else Color.parseColor("#F87171"))
+            setTextColor(if (hasSendSmsPerm) Color.parseColor("#059669") else Color.parseColor("#F87171"))
             textSize = 12f
             setPadding(0, 0, 0, 16)
         }
@@ -285,15 +285,15 @@ class SheetSmsCheckboxCardController(
 
         val tvPhoneLabel = TextView(activity).apply {
             text = "📱 테스트 수신 휴대폰 번호:"
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#1E293B"))
             textSize = 12f
         }
         dialogView.addView(tvPhoneLabel)
 
         val etPhone = EditText(activity).apply {
             setText("010-7523-5071")
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
         }
@@ -301,7 +301,7 @@ class SheetSmsCheckboxCardController(
 
         val tvMsgLabel = TextView(activity).apply {
             text = "💬 테스트 발송 문구:"
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 12, 0, 4)
         }
@@ -309,8 +309,8 @@ class SheetSmsCheckboxCardController(
 
         val etMessage = EditText(activity).apply {
             setText("[시트봇] 시트 체크박스 문자 자동 발송 테스트입니다.")
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#0F172A"))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
         }

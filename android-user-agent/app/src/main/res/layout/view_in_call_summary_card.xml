@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="SheetBot 인콜 파투·시트 브리핑"
-            android:textColor="#38BDF8"
+            android:textColor="#0284C7"
             android:textSize="12.5sp"
             android:textStyle="bold" />
 
@@ -40,7 +40,7 @@
             android:layout_height="28dp"
             android:gravity="center"
             android:text="▲"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="12sp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:layout_marginEnd="4dp" />
@@ -84,7 +84,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="고객 정보 확인 중..."
-                    android:textColor="#F8FAFC"
+                    android:textColor="#0F172A"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -97,7 +97,7 @@
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="1.5dp"
                     android:text="시트 고객"
-                    android:textColor="#38BDF8"
+                    android:textColor="#0284C7"
                     android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -108,7 +108,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="시트 대장 조회 중..."
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="12sp"
                 android:layout_marginTop="1dp" />
         </LinearLayout>
@@ -118,7 +118,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="010-0000-0000"
-            android:textColor="#CBD5E1"
+            android:textColor="#334155"
             android:textSize="12sp"
             android:fontFamily="monospace" />
     </LinearLayout>
@@ -145,7 +145,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="9dp"
             android:layout_marginBottom="6dp">
 
@@ -179,7 +179,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="등록된 직전 통화 요약이 없습니다."
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="12sp"
                 android:lineSpacingExtra="2dp" />
 
@@ -189,7 +189,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="후속 조치: -"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="11sp"
                 android:layout_marginTop="4dp"
                 android:visibility="gone" />
@@ -201,14 +201,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1E293B"
+            android:background="#FFFFFF"
             android:padding="8dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="📝 최근 문자 · 카톡 · 파투 시트 내역"
-                android:textColor="#34D399"
+                android:textColor="#059669"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="3dp" />
@@ -218,7 +218,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="등록된 특이사항 및 소통 내역이 없습니다."
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="11.5sp"
                 android:lineSpacingExtra="2dp" />
         </LinearLayout>
@@ -229,12 +229,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:background="#0F172A"
+            android:background="#F1F5F9"
             android:gravity="center"
             android:paddingVertical="7dp"
             android:paddingHorizontal="10dp"
             android:text="📊 파투에서 이 번호 전체 내역 열기 ↗"
-            android:textColor="#38BDF8"
+            android:textColor="#0284C7"
             android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>

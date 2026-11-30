@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#0F172A"
+    android:background="#F1F5F9"
     android:padding="16dp">
 
     <!-- 상단 드래그 핸들 -->
@@ -12,7 +12,7 @@
         android:layout_width="40dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
-        android:background="#334155"
+        android:background="#E2E8F0"
         android:layout_marginBottom="12dp" />
 
     <!-- 헤더 타이틀 & 닫기 버튼 -->
@@ -28,7 +28,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="🛍️ 시트봇 카드 스토어"
-            android:textColor="#38BDF8"
+            android:textColor="#0284C7"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#1E293B"
+            android:backgroundTint="#F1F5F9"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="Beta"
@@ -51,7 +51,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="✕"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="18sp"
             android:padding="4dp"
             android:clickable="true"
@@ -62,7 +62,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="필요한 업무 자동화 카드를 골라 내 메인 대시보드에 자유롭게 설치하고 관리하세요."
-        android:textColor="#94A3B8"
+        android:textColor="#475569"
         android:textSize="11.5sp"
         android:layout_marginBottom="12dp" />
 
@@ -71,11 +71,11 @@
         android:id="@+id/etMarketSearch"
         android:layout_width="match_parent"
         android:layout_height="40dp"
-        android:background="#1E293B"
+        android:background="#FFFFFF"
         android:paddingHorizontal="12dp"
         android:hint="🔍 카드 이름, 기능, 키워드 검색..."
-        android:textColorHint="#64748B"
-        android:textColor="#F8FAFC"
+        android:textColorHint="#94A3B8"
+        android:textColor="#0F172A"
         android:textSize="12.5sp"
         android:singleLine="true"
         android:layout_marginBottom="10dp" />
@@ -114,11 +114,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:text="🏪 매장 · 정산"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp"
                 android:layout_marginEnd="6dp"
                 android:clickable="true"
@@ -129,11 +129,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:text="👥 고객 · 영업"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp"
                 android:layout_marginEnd="6dp"
                 android:clickable="true"
@@ -144,11 +144,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:text="🤖 AI 자동화"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp"
                 android:layout_marginEnd="6dp"
                 android:clickable="true"
@@ -159,11 +159,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B"
+                android:backgroundTint="#F1F5F9"
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:text="🔒 맞춤 전용"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11.5sp"
                 android:clickable="true"
                 android:focusable="true" />
@@ -203,7 +203,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#1E293B"
+        android:background="#FFFFFF"
         android:paddingHorizontal="12dp"
         android:paddingVertical="10dp"
         android:layout_marginTop="10dp"
@@ -215,7 +215,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="💡 찾는 기능이 없나요? 나만의 카드 맞춤 제작 의뢰하기"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -223,7 +223,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="의뢰하기 ➔"
-            android:textColor="#38BDF8"
+            android:textColor="#0284C7"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>

@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:background="#450A0A"
+    android:background="#FEF2F2"
     android:padding="24dp">
 
     <!-- 경고 헤더 -->
@@ -31,7 +31,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="감지 시각: 2026-09-28 01:50:00"
-        android:textColor="#FCA5A5"
+        android:textColor="#DC2626"
         android:textSize="13sp"
         android:layout_marginBottom="20dp" />
 
@@ -49,7 +49,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="⚠️ https://your-website.com"
-            android:textColor="#FFFFFF"
+            android:textColor="#0F172A"
             android:textSize="15sp"
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
@@ -74,7 +74,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="🛡️ 휴대폰 인터넷 정상 (오탐 방지 교차 검증 완료)"
-            android:textColor="#FDE047"
+            android:textColor="#A16207"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>

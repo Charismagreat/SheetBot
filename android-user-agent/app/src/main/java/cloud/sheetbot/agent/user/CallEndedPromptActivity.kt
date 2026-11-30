@@ -431,10 +431,10 @@ class CallEndedPromptActivity : Activity() {
         val bytes = SmsSenderUtil.getSmsByteCount(text)
         if (bytes <= 80) {
             binding.tvByteModeBadge.text = "단문 SMS (${bytes}/80B)"
-            binding.tvByteModeBadge.setTextColor(Color.parseColor("#34D399"))
+            binding.tvByteModeBadge.setTextColor(Color.parseColor("#059669"))
         } else {
             binding.tvByteModeBadge.text = "장문 MMS 자동전환 (${bytes}B)"
-            binding.tvByteModeBadge.setTextColor(Color.parseColor("#38BDF8"))
+            binding.tvByteModeBadge.setTextColor(Color.parseColor("#0284C7"))
         }
     }
 
@@ -500,16 +500,16 @@ class CallEndedPromptActivity : Activity() {
             val previewOneLine = fetchedCallSummary.replace("\n", " ").trim()
             if (isSummaryAttached) {
                 binding.btnToggleAttachSummary.text = "✅ 📋 통화 핵심 요약 포함됨 (터치 시 해제)\n$previewOneLine"
-                binding.btnToggleAttachSummary.setBackgroundColor(Color.parseColor("#065F46"))
+                binding.btnToggleAttachSummary.setBackgroundColor(Color.parseColor("#D1FAE5"))
                 binding.btnToggleAttachSummary.setTextColor(Color.parseColor("#ECFDF5"))
             } else {
                 binding.btnToggleAttachSummary.text = "➕ 📋 통화 요약 함께 보내기: $previewOneLine"
-                binding.btnToggleAttachSummary.setBackgroundColor(Color.parseColor("#1E293B"))
-                binding.btnToggleAttachSummary.setTextColor(Color.parseColor("#E2E8F0"))
+                binding.btnToggleAttachSummary.setBackgroundColor(Color.parseColor("#FFFFFF"))
+                binding.btnToggleAttachSummary.setTextColor(Color.parseColor("#1E293B"))
             }
         } else {
             binding.btnToggleAttachSummary.text = "📋 등록된 직전 통화 요약 없음 (하단 약속 칩 활용 가능)"
-            binding.btnToggleAttachSummary.setBackgroundColor(Color.parseColor("#1E293B"))
+            binding.btnToggleAttachSummary.setBackgroundColor(Color.parseColor("#FFFFFF"))
             binding.btnToggleAttachSummary.setTextColor(Color.parseColor("#64748B"))
         }
 
@@ -517,16 +517,16 @@ class CallEndedPromptActivity : Activity() {
             val previewActionLine = fetchedActionItems.replace("\n", " ").trim()
             if (isActionAttached) {
                 binding.btnToggleAttachAction.text = "✅ 📌 후속 약속·할 일 포함됨 (터치 시 해제)\n$previewActionLine"
-                binding.btnToggleAttachAction.setBackgroundColor(Color.parseColor("#1E3A8A"))
+                binding.btnToggleAttachAction.setBackgroundColor(Color.parseColor("#DBEAFE"))
                 binding.btnToggleAttachAction.setTextColor(Color.parseColor("#EFF6FF"))
             } else {
                 binding.btnToggleAttachAction.text = "➕ 📌 후속 약속·할 일 함께 보내기: $previewActionLine"
-                binding.btnToggleAttachAction.setBackgroundColor(Color.parseColor("#1E293B"))
-                binding.btnToggleAttachAction.setTextColor(Color.parseColor("#93C5FD"))
+                binding.btnToggleAttachAction.setBackgroundColor(Color.parseColor("#FFFFFF"))
+                binding.btnToggleAttachAction.setTextColor(Color.parseColor("#1D4ED8"))
             }
         } else {
             binding.btnToggleAttachAction.text = "📌 등록된 미완료 할 일 없음 (하단 약속 칩으로 즉시 추가)"
-            binding.btnToggleAttachAction.setBackgroundColor(Color.parseColor("#1E293B"))
+            binding.btnToggleAttachAction.setBackgroundColor(Color.parseColor("#FFFFFF"))
             binding.btnToggleAttachAction.setTextColor(Color.parseColor("#64748B"))
         }
 

@@ -52,7 +52,7 @@ class AppUpdateController(
                 if (hasUpdate) {
                     binding.tvAppVersionBadge.text = "v$verName (UPDATE 🔴)"
                     binding.tvAppVersionBadge.setBackgroundResource(R.drawable.bg_badge_version_update)
-                    binding.tvAppVersionBadge.setTextColor(Color.parseColor("#FCA5A5"))
+                    binding.tvAppVersionBadge.setTextColor(Color.parseColor("#DC2626"))
                 } else {
                     binding.tvAppVersionBadge.text = "v$verName"
                     binding.tvAppVersionBadge.setBackgroundResource(R.drawable.bg_badge_version)

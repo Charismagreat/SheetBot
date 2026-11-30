@@ -6,4 +6,20 @@
     <color name="teal_700">#059669</color>
     <color name="black">#000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- 라이트모드 표준 시맨틱 팔레트 -->
+    <color name="bg_canvas">#F1F5F9</color>
+    <color name="bg_surface">#FFFFFF</color>
+    <color name="bg_surface_subtle">#F8FAFC</color>
+    <color name="border_subtle">#E2E8F0</color>
+    <color name="border_input">#CBD5E1</color>
+
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
+    <color name="text_muted">#64748B</color>
+
+    <color name="accent_blue">#2563EB</color>
+    <color name="accent_blue_soft">#EFF6FF</color>
+    <color name="accent_blue_border">#BFDBFE</color>
+    <color name="accent_blue_text">#1D4ED8</color>
 </resources>

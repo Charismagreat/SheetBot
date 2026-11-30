@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#0F172A">
+    android:background="#F1F5F9">
 
     <!-- 1. 상단 툴바 -->
     <LinearLayout
@@ -13,7 +13,7 @@
         android:gravity="center_vertical"
         android:paddingHorizontal="14dp"
         android:paddingVertical="11dp"
-        android:background="#1E293B">
+        android:background="#FFFFFF">
 
         <TextView
             android:id="@+id/btnBack"
@@ -38,7 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="⚡ 파일투시트 통합 워크스페이스"
-                android:textColor="#F8FAFC"
+                android:textColor="#0F172A"
                 android:textSize="15.5sp"
                 android:textStyle="bold"
                 android:singleLine="true"
@@ -50,7 +50,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="전체 프로젝트 · 시트 열람 · 결재 · 파일 AI 적재"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="11sp"
                 android:singleLine="true"
                 android:ellipsize="end" />
@@ -67,11 +67,11 @@
             android:maxLines="1"
             android:paddingHorizontal="11dp"
             android:text="📊 표 보기"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="11.5sp"
             android:textStyle="bold"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#334155"
+            android:backgroundTint="#E2E8F0"
             android:clickable="true"
             android:focusable="true" />
 
@@ -101,11 +101,11 @@
             android:maxLines="1"
             android:paddingHorizontal="10dp"
             android:text="🌐 웹"
-            android:textColor="#93C5FD"
+            android:textColor="#1D4ED8"
             android:textSize="11.5sp"
             android:textStyle="bold"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#1E3A8A"
+            android:backgroundTint="#DBEAFE"
             android:clickable="true"
             android:focusable="true" />
     </LinearLayout>
@@ -113,7 +113,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#334155" />
+        android:background="#E2E8F0" />
 
     <!-- 2-A. 1단: 전체 프로젝트 선택 바 -->
     <LinearLayout
@@ -121,7 +121,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#111827"
+        android:background="#F1F5F9"
         android:paddingStart="12dp"
         android:paddingEnd="8dp"
         android:paddingVertical="7dp">
@@ -130,7 +130,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="프로젝트:"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:textStyle="bold"
             android:layout_marginEnd="8dp" />
@@ -154,7 +154,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#1E293B" />
+        android:background="#E2E8F0" />
 
     <!-- 2-B. 2단: 선택된 프로젝트의 하위 시트(대장) 탭 바 -->
     <LinearLayout
@@ -171,7 +171,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="시트:"
-            android:textColor="#94A3B8"
+            android:textColor="#475569"
             android:textSize="11sp"
             android:textStyle="bold"
             android:layout_marginEnd="8dp" />
@@ -201,7 +201,7 @@
         android:paddingHorizontal="14dp"
         android:paddingTop="8dp"
         android:paddingBottom="6dp"
-        android:background="#0F172A">
+        android:background="#F1F5F9">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -226,8 +226,8 @@
                 android:layout_weight="1"
                 android:background="@null"
                 android:hint="이름, 상호, 전화번호, 내용 검색..."
-                android:textColor="#F8FAFC"
-                android:textColorHint="#64748B"
+                android:textColor="#0F172A"
+                android:textColorHint="#94A3B8"
                 android:textSize="13sp"
                 android:singleLine="true"
                 android:imeOptions="actionSearch" />
@@ -238,7 +238,7 @@
                 android:layout_height="26dp"
                 android:gravity="center"
                 android:text="✕"
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="13sp"
                 android:visibility="gone" />
         </LinearLayout>
@@ -307,10 +307,10 @@
                 android:paddingHorizontal="12dp"
                 android:layout_marginEnd="6dp"
                 android:text="⏳ 대기 (0)"
-                android:textColor="#CBD5E1"
+                android:textColor="#334155"
                 android:textSize="11.5sp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B" />
+                android:backgroundTint="#F1F5F9" />
 
             <TextView
                 android:id="@+id/chipFilterApproved"
@@ -323,10 +323,10 @@
                 android:paddingHorizontal="12dp"
                 android:layout_marginEnd="6dp"
                 android:text="✅ 승인 (0)"
-                android:textColor="#CBD5E1"
+                android:textColor="#334155"
                 android:textSize="11.5sp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B" />
+                android:backgroundTint="#F1F5F9" />
 
             <TextView
                 android:id="@+id/chipFilterHeld"
@@ -339,10 +339,10 @@
                 android:paddingHorizontal="12dp"
                 android:layout_marginEnd="6dp"
                 android:text="🟠 보류 (0)"
-                android:textColor="#CBD5E1"
+                android:textColor="#334155"
                 android:textSize="11.5sp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B" />
+                android:backgroundTint="#F1F5F9" />
 
             <TextView
                 android:id="@+id/chipFilterRejected"
@@ -355,10 +355,10 @@
                 android:paddingHorizontal="12dp"
                 android:layout_marginEnd="6dp"
                 android:text="🚫 반려 (0)"
-                android:textColor="#CBD5E1"
+                android:textColor="#334155"
                 android:textSize="11.5sp"
                 android:background="@drawable/bg_badge_version"
-                android:backgroundTint="#1E293B" />
+                android:backgroundTint="#F1F5F9" />
 
             <TextView
                 android:id="@+id/tvRowCountBadge"
@@ -370,7 +370,7 @@
                 android:maxLines="1"
                 android:paddingHorizontal="11dp"
                 android:text="0건 표시"
-                android:textColor="#38BDF8"
+                android:textColor="#0284C7"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:background="@drawable/bg_badge_version"
@@ -446,7 +446,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="적재된 데이터가 없습니다."
-                android:textColor="#E2E8F0"
+                android:textColor="#1E293B"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -457,7 +457,7 @@
                 android:layout_marginTop="6dp"
                 android:gravity="center"
                 android:text="우측 상단의 [📤 파일 적재] 버튼을 눌러 사진 촬영이나 문서를 등록하면 AI가 시트 컬럼에 맞춰 자동 적재합니다."
-                android:textColor="#94A3B8"
+                android:textColor="#475569"
                 android:textSize="12.5sp" />
         </LinearLayout>
 
@@ -495,7 +495,7 @@
                     android:layout_marginTop="14dp"
                     android:gravity="center"
                     android:text="⏳ 데이터를 불러오는 중..."
-                    android:textColor="#F8FAFC"
+                    android:textColor="#0F172A"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -506,7 +506,7 @@
                     android:layout_marginTop="5dp"
                     android:gravity="center"
                     android:text="선택하신 프로젝트·시트 내역을 가져오고 있습니다."
-                    android:textColor="#94A3B8"
+                    android:textColor="#475569"
                     android:textSize="11.5sp" />
             </LinearLayout>
         </LinearLayout>

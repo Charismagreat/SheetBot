@@ -128,7 +128,7 @@ class AiModelCardController(
                             adjustViewBounds = true
                             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                             setPadding(24, 24, 24, 24)
-                            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+                            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
                         }
                         AlertDialog.Builder(activity)
                             .setTitle("📷 등록된 제품 사진 원본 미리보기")
@@ -503,13 +503,13 @@ class AiModelCardController(
         val container = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(40, 24, 40, 20)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
         }
 
         val etName = EditText(activity).apply {
             hint = "모델 이름 (예: 지아, 민수, 서연)"
             setText(targetModel?.name ?: "")
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
             setHintTextColor(android.graphics.Color.parseColor("#64748B"))
             setBackgroundResource(R.drawable.bg_input_field)
             setPadding(20, 16, 20, 16)
@@ -520,12 +520,12 @@ class AiModelCardController(
             val currentVoice = targetModel?.voice ?: "Kore"
             val currentIdx = voiceKeys.indexOfFirst { it.equals(currentVoice, ignoreCase = true) }
             if (currentIdx >= 0) setSelection(currentIdx)
-            setBackgroundColor(android.graphics.Color.parseColor("#1E293B"))
+            setBackgroundColor(android.graphics.Color.parseColor("#FFFFFF"))
         }
         val etStyle = EditText(activity).apply {
             hint = "외모/스타일 프롬프트 (예: 26-year-old Korean female brand ambassador...)"
             setText(targetModel?.style ?: "")
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
             setHintTextColor(android.graphics.Color.parseColor("#64748B"))
             setBackgroundResource(R.drawable.bg_input_field)
             setPadding(20, 16, 20, 16)
@@ -535,21 +535,21 @@ class AiModelCardController(
 
         container.addView(android.widget.TextView(activity).apply {
             text = "👤 전속 모델 명칭 / 직함"
-            setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 0, 0, 6)
         })
         container.addView(etName)
         container.addView(android.widget.TextView(activity).apply {
             text = "🎙️ Gemini TTS 보이스 페르소나"
-            setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 16, 0, 6)
         })
         container.addView(spinnerVoice)
         container.addView(android.widget.TextView(activity).apply {
             text = "👗 외모·스타일 기준 프롬프트"
-            setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 16, 0, 6)
         })

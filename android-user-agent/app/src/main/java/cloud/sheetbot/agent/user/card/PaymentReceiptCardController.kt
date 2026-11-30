@@ -130,13 +130,13 @@ class PaymentReceiptCardController(
         val dialogView = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(40, 30, 40, 20)
-            setBackgroundColor(android.graphics.Color.parseColor("#1E293B"))
+            setBackgroundColor(android.graphics.Color.parseColor("#FFFFFF"))
         }
 
         // 권한 상태 뱃지
         val tvPermStatus = android.widget.TextView(activity).apply {
             text = if (hasSendSmsPerm) "✅ [정상] 스마트폰 SMS 전송 권한 허용됨" else "⚠️ [경고] SMS 전송 권한 미허용 상태입니다!\n(아래 테스트 발송 시 권한 허용 팝업이 뜹니다)"
-            setTextColor(if (hasSendSmsPerm) android.graphics.Color.parseColor("#34D399") else android.graphics.Color.parseColor("#F87171"))
+            setTextColor(if (hasSendSmsPerm) android.graphics.Color.parseColor("#059669") else android.graphics.Color.parseColor("#F87171"))
             textSize = 12f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(0, 0, 0, 16)
@@ -146,15 +146,15 @@ class PaymentReceiptCardController(
         // 수신 전화번호 입력란
         val tvPhoneLabel = android.widget.TextView(activity).apply {
             text = "📱 테스트 수신 휴대폰 번호:"
-            setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
             textSize = 12f
         }
         dialogView.addView(tvPhoneLabel)
 
         val etPhone = android.widget.EditText(activity).apply {
             setText("010-7523-5071")
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
+            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
             inputType = android.text.InputType.TYPE_CLASS_PHONE
@@ -164,7 +164,7 @@ class PaymentReceiptCardController(
         // 고객명 & 금액
         val tvCustLabel = android.widget.TextView(activity).apply {
             text = "👤 고객명 / 💰 금액(원):"
-            setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 16, 0, 4)
         }
@@ -178,16 +178,16 @@ class PaymentReceiptCardController(
                 marginEnd = 8
             }
             setText("차민서")
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
+            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
         }
         val etAmount = android.widget.EditText(activity).apply {
             layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setText("777")
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
+            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -198,7 +198,7 @@ class PaymentReceiptCardController(
 
         // 실시간 미리보기 텍스트
         val tvPreview = android.widget.TextView(activity).apply {
-            setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+            setTextColor(android.graphics.Color.parseColor("#475569"))
             textSize = 11f
             setPadding(0, 16, 0, 8)
         }
@@ -310,12 +310,12 @@ class PaymentReceiptCardController(
         val dialogView = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(40, 30, 40, 20)
-            setBackgroundColor(android.graphics.Color.parseColor("#1E293B"))
+            setBackgroundColor(android.graphics.Color.parseColor("#FFFFFF"))
         }
 
         val tvDesc = android.widget.TextView(activity).apply {
             text = "실제 은행 송금 없이 가상 입금 문자를 발생시켜 구글 시트 [주문접수대장] 실시간 매칭부터 영수증 발송까지 전 과정을 1초 만에 종합 진단합니다."
-            setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+            setTextColor(android.graphics.Color.parseColor("#475569"))
             textSize = 12f
             setPadding(0, 0, 0, 16)
         }
@@ -324,7 +324,7 @@ class PaymentReceiptCardController(
         // 고객명 & 금액 입력
         val tvCustLabel = android.widget.TextView(activity).apply {
             text = "👤 진단 대상 고객명 / 💰 결제 금액(원):"
-            setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
             textSize = 12f
             setPadding(0, 8, 0, 4)
         }
@@ -338,16 +338,16 @@ class PaymentReceiptCardController(
                 marginEnd = 8
             }
             setText("차민서")
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
+            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
         }
         val etAmount = android.widget.EditText(activity).apply {
             layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setText("444")
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
+            setBackgroundColor(android.graphics.Color.parseColor("#F1F5F9"))
             setPadding(20, 16, 20, 16)
             textSize = 13f
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -360,7 +360,7 @@ class PaymentReceiptCardController(
         val cbSendRealSms = android.widget.CheckBox(activity).apply {
             text = "매칭 성공 시 고객 번호로 실제 SMS 영수증 발송 & 대장 기록"
             isChecked = true
-            setTextColor(android.graphics.Color.parseColor("#38BDF8"))
+            setTextColor(android.graphics.Color.parseColor("#0284C7"))
             textSize = 12f
             setPadding(0, 16, 0, 8)
         }

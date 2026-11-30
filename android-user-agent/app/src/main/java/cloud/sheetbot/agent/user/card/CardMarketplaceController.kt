@@ -97,7 +97,7 @@ class CardMarketplaceController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setBackgroundResource(R.drawable.bg_card_scenario)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#0F172A"))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
                 setPadding(14, 12, 14, 12)
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -129,13 +129,13 @@ class CardMarketplaceController(
             }
             val bannerTitle = TextView(activity).apply {
                 text = "⚡ AI로 나만의 맞춤 카드 만들기 (안티그라비티 호환)"
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
             val bannerSub = TextView(activity).apply {
                 text = "앱 업데이트 없이 필요한 업무 카드를 AI로 즉시 생성하거나 안티그라비티 JSON 설계도를 등록해 바로 사용합니다."
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 textSize = 10.5f
                 setPadding(0, 3, 0, 0)
             }
@@ -175,7 +175,7 @@ class CardMarketplaceController(
             if (filtered.isEmpty()) {
                 val emptyTv = TextView(activity).apply {
                     text = "해당 조건의 카드가 없습니다.\n상단의 [+ 카드 생성] 버튼으로 직접 만들거나 아래에서 맞춤 제작을 의뢰해 보세요."
-                    setTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(Color.parseColor("#475569"))
                     textSize = 12f
                     gravity = Gravity.CENTER
                     setPadding(16, 40, 16, 40)
@@ -211,8 +211,8 @@ class CardMarketplaceController(
                         chip.setTypeface(null, android.graphics.Typeface.BOLD)
                     } else {
                         chip.setBackgroundResource(R.drawable.bg_badge_version)
-                        chip.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#1E293B"))
-                        chip.setTextColor(Color.parseColor("#94A3B8"))
+                        chip.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FFFFFF"))
+                        chip.setTextColor(Color.parseColor("#475569"))
                         chip.setTypeface(null, android.graphics.Typeface.NORMAL)
                     }
                 }
@@ -304,7 +304,7 @@ class CardMarketplaceController(
 
         val titleTv = TextView(activity).apply {
             text = card.title
-            setTextColor(Color.parseColor("#F8FAFC"))
+            setTextColor(Color.parseColor("#0F172A"))
             textSize = 12.5f
             setTypeface(null, android.graphics.Typeface.BOLD)
             val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -315,10 +315,10 @@ class CardMarketplaceController(
         if (!card.badge.isNullOrBlank()) {
             val badgeTv = TextView(activity).apply {
                 text = card.badge
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 textSize = 9.5f
                 setBackgroundResource(R.drawable.bg_badge_version)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#0F172A"))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
                 setPadding(6, 2, 6, 2)
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -348,8 +348,8 @@ class CardMarketplaceController(
             if (isCardCurrentlyActive) {
                 // 이미 메인 화면에 활성화되어 있는 경우
                 text = "✓ 사용 중"
-                setTextColor(Color.parseColor("#34D399"))
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#1E293B"))
+                setTextColor(Color.parseColor("#059669"))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FFFFFF"))
                 setOnClickListener {
                     AlertDialog.Builder(activity)
                         .setTitle("📦 기능 보관함으로 이동")
@@ -386,7 +386,7 @@ class CardMarketplaceController(
         // 2. 설명 문구
         val descTv = TextView(activity).apply {
             text = card.description
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             textSize = 11f
             setLineSpacing(2f, 1f)
             val lp = LinearLayout.LayoutParams(
@@ -416,7 +416,7 @@ class CardMarketplaceController(
 
         val catBadge = TextView(activity).apply {
             text = card.categoryName
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             textSize = 9.5f
         }
         metaLayout.addView(catBadge)

@@ -150,9 +150,19 @@ class DynamicCardController(
             )
         }
 
+        val iconTv = TextView(activity).apply {
+            text = card.icon
+            textSize = 18f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(26), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(8)
+            }
+        }
+        headerLayout.addView(iconTv)
+
         val titleTv = TextView(activity).apply {
-            text = "${card.icon} ${card.title}"
-            setTextColor(Color.parseColor("#F8FAFC"))
+            text = card.title
+            setTextColor(Color.parseColor("#0F172A"))
             textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -162,11 +172,11 @@ class DynamicCardController(
         if (!card.badge.isNullOrBlank()) {
             val badgeTv = TextView(activity).apply {
                 text = card.badge
-                setTextColor(Color.parseColor("#38BDF8"))
+                setTextColor(Color.parseColor("#0284C7"))
                 textSize = 9.5f
                 setTypeface(null, Typeface.BOLD)
                 setBackgroundResource(R.drawable.bg_badge_version)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#0F172A"))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
                 setPadding(dp(6), dp(2), dp(6), dp(2))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -191,7 +201,7 @@ class DynamicCardController(
         val toggleBtn = TextView(activity).apply {
             val isCollapsed = prefs.isDynamicCardCollapsed(card.key)
             text = if (isCollapsed) "▼" else "▲"
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#475569"))
             textSize = 12f
             setPadding(dp(8), dp(4), dp(4), dp(4))
         }
@@ -236,7 +246,7 @@ class DynamicCardController(
         if (card.description.isNotBlank()) {
             val descTv = TextView(activity).apply {
                 text = card.description
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#475569"))
                 textSize = 11.5f
                 setLineSpacing(dp(2).toFloat(), 1f)
                 layoutParams = LinearLayout.LayoutParams(
@@ -269,7 +279,7 @@ class DynamicCardController(
                 } else {
                     val fieldLabel = TextView(activity).apply {
                         text = inpLabel
-                        setTextColor(Color.parseColor("#CBD5E1"))
+                        setTextColor(Color.parseColor("#334155"))
                         textSize = 11f
                         setTypeface(null, Typeface.BOLD)
                         layoutParams = LinearLayout.LayoutParams(
@@ -284,7 +294,7 @@ class DynamicCardController(
                     val editText = EditText(activity).apply {
                         hint = inpPlaceholder
                         setHintTextColor(Color.parseColor("#64748B"))
-                        setTextColor(Color.parseColor("#F8FAFC"))
+                        setTextColor(Color.parseColor("#0F172A"))
                         textSize = 12f
                         inputType = when (inpType) {
                             "NUMBER" -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -292,9 +302,9 @@ class DynamicCardController(
                             else -> InputType.TYPE_CLASS_TEXT
                         }
                         val gd = GradientDrawable().apply {
-                            setColor(Color.parseColor("#0F172A"))
+                            setColor(Color.parseColor("#F1F5F9"))
                             cornerRadius = dp(8).toFloat()
-                            setStroke(dp(1), Color.parseColor("#334155"))
+                            setStroke(dp(1), Color.parseColor("#CBD5E1"))
                         }
                         background = gd
                         setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -315,12 +325,12 @@ class DynamicCardController(
             val defaultEt = EditText(activity).apply {
                 hint = "${card.title} 관련 메모 또는 AI 요청사항 입력 (선택)"
                 setHintTextColor(Color.parseColor("#64748B"))
-                setTextColor(Color.parseColor("#F8FAFC"))
+                setTextColor(Color.parseColor("#0F172A"))
                 textSize = 12f
                 val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0F172A"))
+                    setColor(Color.parseColor("#F1F5F9"))
                     cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#334155"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 background = gd
                 setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -341,7 +351,7 @@ class DynamicCardController(
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             val gd = GradientDrawable().apply {
-                setColor(Color.parseColor("#064E3B"))
+                setColor(Color.parseColor("#ECFDF5"))
                 cornerRadius = dp(6).toFloat()
             }
             background = gd
@@ -355,13 +365,13 @@ class DynamicCardController(
         }
         val tvAttachedName = TextView(activity).apply {
             text = "첨부된 파일 없음"
-            setTextColor(Color.parseColor("#A7F3D0"))
+            setTextColor(Color.parseColor("#047857"))
             textSize = 11f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnRemoveFile = TextView(activity).apply {
             text = "✕ 제거"
-            setTextColor(Color.parseColor("#FCA5A5"))
+            setTextColor(Color.parseColor("#DC2626"))
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setPadding(dp(6), dp(2), dp(6), dp(2))
@@ -387,12 +397,12 @@ class DynamicCardController(
 
             val btnCamera = Button(activity).apply {
                 text = "📷 카메라 촬영"
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 textSize = 11.5f
                 val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#475569"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 background = gd
                 layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
@@ -418,12 +428,12 @@ class DynamicCardController(
 
             val btnGallery = Button(activity).apply {
                 text = fileInputLabel
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(Color.parseColor("#1E293B"))
                 textSize = 11.5f
                 val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#FFFFFF"))
                     cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#475569"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
                 }
                 background = gd
                 layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.3f)
@@ -454,10 +464,10 @@ class DynamicCardController(
         // 5. 결과 표시 박스
         val tvResultBox = TextView(activity).apply {
             visibility = View.GONE
-            setTextColor(Color.parseColor("#A7F3D0"))
+            setTextColor(Color.parseColor("#047857"))
             textSize = 11.5f
             val gd = GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
+                setColor(Color.parseColor("#F1F5F9"))
                 cornerRadius = dp(8).toFloat()
                 setStroke(dp(1), Color.parseColor("#059669"))
             }
@@ -497,16 +507,12 @@ class DynamicCardController(
         }
 
         val btnOpenSheet = Button(activity).apply {
-            text = "📊 시트 열기"
-            setTextColor(Color.parseColor("#38BDF8"))
-            textSize = 11.5f
+            text = "📊 ${card.title} 대장 ↗"
+            setTextColor(Color.parseColor("#1D4ED8"))
+            textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            val gd = GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.parseColor("#0284C7"))
-            }
-            background = gd
+            isAllCaps = false
+            setBackgroundResource(R.drawable.bg_btn_open_ledger)
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
             setOnClickListener {
                 onOpenSheetChooser(sheetBindingType, sheetTitle)

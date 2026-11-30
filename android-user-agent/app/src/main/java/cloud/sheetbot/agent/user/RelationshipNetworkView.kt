@@ -57,13 +57,13 @@ class RelationshipNetworkView(context: Context) : View(context) {
     private val orbitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
-        color = Color.parseColor("#E2E8F0")
+        color = Color.parseColor("#1E293B")
         pathEffect = DashPathEffect(floatArrayOf(dp(5f), dp(4f)), 0f)
     }
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(1.1f)
-        color = Color.parseColor("#CBD5E1")
+        color = Color.parseColor("#334155")
     }
     private val edgeActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -72,7 +72,7 @@ class RelationshipNetworkView(context: Context) : View(context) {
     }
     private val centerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#E0E7FF")
+        color = Color.parseColor("#3730A3")
     }
     private val centerCirclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -96,7 +96,7 @@ class RelationshipNetworkView(context: Context) : View(context) {
         style = Paint.Style.FILL
     }
     private val nodeNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0F172A")
+        color = Color.parseColor("#F1F5F9")
         textSize = sp(10.5f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }

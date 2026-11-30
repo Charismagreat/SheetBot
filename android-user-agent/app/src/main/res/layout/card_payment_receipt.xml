@@ -9,15 +9,7 @@
             android:padding="13dp"
             android:layout_marginBottom="12dp">
 
-<!-- 매장 결제 확인 & 영수증 자동 문자 발송 섹션 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp" />
-
-            <LinearLayout
+<LinearLayout
                 android:id="@+id/layoutPaymentReceiptHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -29,12 +21,20 @@
                 android:focusable="true">
 
                 <TextView
+                    android:layout_width="26dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="💳"
+                    android:textSize="18sp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="💳 결제 확인 &amp; 영수증 자동 문자"
-                    android:textColor="#38BDF8"
-                    android:textSize="12.5sp"
+                    android:text="결제 확인 &amp; 영수증 자동 문자"
+                    android:textColor="#0284C7"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -44,7 +44,7 @@
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
                     android:text="AUTO"
-                    android:textColor="#34D399"
+                    android:textColor="#059669"
                     android:textSize="10sp"
                     android:textStyle="bold"
                     android:layout_marginEnd="6dp" />
@@ -54,11 +54,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#0F172A"
+                    android:backgroundTint="#E2E8F0"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="▲"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#1E293B"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -78,12 +78,20 @@
                     android:layout_marginBottom="8dp">
 
                     <TextView
+                        android:layout_width="26dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="🔔"
+                        android:textSize="18sp"
+                        android:layout_marginEnd="8dp" />
+
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="🔔 포스·배달앱·은행 알림 자동 감지"
-                        android:textColor="#E2E8F0"
-                        android:textSize="12sp"
+                        android:text="포스·배달앱·은행 알림 자동 감지"
+                        android:textColor="#1E293B"
+                        android:textSize="13.5sp"
                         android:textStyle="bold" />
 
                     <androidx.appcompat.widget.SwitchCompat
@@ -101,12 +109,20 @@
                     android:layout_marginBottom="8dp">
 
                     <TextView
+                        android:layout_width="26dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="📲"
+                        android:textSize="18sp"
+                        android:layout_marginEnd="8dp" />
+
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="📲 영수증 문자 자동 발송"
-                        android:textColor="#E2E8F0"
-                        android:textSize="12sp"
+                        android:text="영수증 문자 자동 발송"
+                        android:textColor="#1E293B"
+                        android:textSize="13.5sp"
                         android:textStyle="bold" />
 
                     <androidx.appcompat.widget.SwitchCompat
@@ -122,7 +138,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#0F172A"
+                android:background="#F1F5F9"
                 android:padding="10dp"
                 android:layout_marginBottom="8dp">
 
@@ -138,7 +154,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="📝 영수증 문자 문구 설정"
-                        android:textColor="#94A3B8"
+                        android:textColor="#475569"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
@@ -147,7 +163,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="[기본값]"
-                        android:textColor="#38BDF8"
+                        android:textColor="#0284C7"
                         android:textSize="10.5sp"
                         android:padding="2dp" />
                 </LinearLayout>
@@ -156,13 +172,13 @@
                     android:id="@+id/etReceiptSmsTemplate"
                     android:layout_width="match_parent"
                     android:layout_height="65dp"
-                    android:background="#1E293B"
+                    android:background="#FFFFFF"
                     android:padding="8dp"
                     android:gravity="top|start"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="11.5sp"
                     android:hint="[SheetBot] {고객명}님, {금액} 결제 확인! 감사합니다."
-                    android:textColorHint="#64748B"
+                    android:textColorHint="#94A3B8"
                     android:inputType="textMultiLine"
                     android:importantForAutofill="no" />
 
@@ -206,27 +222,21 @@
                 android:layout_marginBottom="4dp">
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenPaymentPushSheet"
                     android:layout_width="0dp"
-                    android:layout_height="38dp"
+                android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:backgroundTint="#1E293B"
-                    android:text="📊 결제 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
+                    android:text="📊 결제 알림 대장 ↗"
                     android:layout_marginEnd="4dp" />
 
                 <Button
+                style="@style/SheetBotLedgerButton"
                     android:id="@+id/btnOpenReceiptSmsSheet"
                     android:layout_width="0dp"
-                    android:layout_height="38dp"
+                android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:backgroundTint="#1E293B"
-                    android:text="📜 영수증 문자발송 시트 ↗"
-                    android:textColor="#38BDF8"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
+                    android:text="📊 영수증 발송 대장 ↗"
                     android:layout_marginStart="4dp" />
             </LinearLayout>
         </LinearLayout>
