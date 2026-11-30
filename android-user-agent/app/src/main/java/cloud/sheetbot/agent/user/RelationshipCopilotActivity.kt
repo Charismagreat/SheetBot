@@ -1756,14 +1756,38 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    /** 🗺️ 인터랙티브 전체 관계도(네트워크 맵)만 선택적으로 풀스크린 WebView 모달 오픈 */
-    @SuppressLint("SetJavaScriptEnabled")
+    /** 🗺️ 100% 네이티브 모바일 전용 인맥 관계도 & 4분면 매트릭스 모달 (0초 메모리 렌더링 + 주소록 치환 + 핀치줌) */
     private fun openNetworkMapModal() {
+        if (allProfiles.isEmpty()) {
+            Toast.makeText(this, "표시할 인맥 데이터가 아직 없습니다.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 주소록 이름 치환 + 표시 이름 중복 통합된 클린 데이터 준비
+        val deduped = LinkedHashMap<String, Pair<RelProfile, String>>()
+        for (p in allProfiles) {
+            val disp = resolveDisplayNameForCard(p)
+            val key = disp.lowercase().replace(Regex("\\s+"), "")
+            val prev = deduped[key]
+            if (prev == null) {
+                deduped[key] = p to disp
+            } else {
+                val prevScore = (if (prev.first.contactPhone.isNotBlank()) 4 else 0) +
+                    (if (prev.first.lockedLabels.isNotEmpty()) 2 else 0)
+                val currScore = (if (p.contactPhone.isNotBlank()) 4 else 0) +
+                    (if (p.lockedLabels.isNotEmpty()) 2 else 0)
+                if (currScore > prevScore) deduped[key] = p to disp
+            }
+        }
+        val baseItems = deduped.values.toList()
+
         val dialog = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#F8FAFC"))
         }
+
+        // 1. 상단 헤더
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1780,7 +1804,7 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             setOnClickListener { dialog.dismiss() }
         })
         bar.addView(TextView(this).apply {
-            text = "🗺️ 전체 인맥 관계도"
+            text = "🗺️ 전체 인맥 관계도 (${baseItems.size}명)"
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#0F172A"))
@@ -1788,44 +1812,380 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         })
         root.addView(bar)
 
-        val wv = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                useWideViewPort = true
-                loadWithOverviewMode = true
-                setSupportZoom(true)
-                builtInZoomControls = true
-                displayZoomControls = false
-                allowFileAccess = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        // 2. 상단 전환 탭 (1줄: 전체 관계도 | 4분면 매트릭스)
+        var activeTab = "MAP" // MAP | MATRIX
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(6), dp(12), dp(8))
+        }
+        val btnTabMap = TextView(this).apply {
+            text = "🗺️ 전체 관계도"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
             }
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
-            }
         }
-        val cm = CookieManager.getInstance()
-        cm.setAcceptCookie(true)
-        cm.setAcceptThirdPartyCookies(wv, true)
-        if (ftsPhone.length >= 10) {
-            cm.setCookie("https://file2sheet.cloud", "fts_user_phone=$ftsPhone; Path=/; Max-Age=2592000; SameSite=Lax")
-            cm.flush()
+        val btnTabMatrix = TextView(this).apply {
+            text = "💎 관계 4분면 매트릭스"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val mapUrl = if (isFtsMode) {
-            "https://file2sheet.cloud/relationship-copilot?ownerPhone=${Uri.encode(ftsPhone)}&tab=map&embed=1"
-        } else {
-            "https://sheetbot.cloud/relationship-copilot?tab=map&embed=1"
-        }
-        wv.loadUrl(mapUrl)
-        root.addView(wv)
+        tabRow.addView(btnTabMap)
+        tabRow.addView(btnTabMatrix)
+        root.addView(tabRow)
 
-        dialog.setOnDismissListener {
-            try {
-                wv.stopLoading()
-                wv.destroy()
-            } catch (_: Throwable) {}
+        // 3. 가로 스크롤 1줄 필터 칩 (세로 공간 최소화)
+        var mapFilter = "ALL"
+        var mapQuery = ""
+        val filterScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(2), dp(12), dp(8))
         }
+        val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val availableTags = LinkedHashSet<String>()
+        baseItems.forEach { (p, _) ->
+            p.lockedLabels.forEach { availableTags.add(it) }
+            p.autoLabels.forEach { availableTags.add(it) }
+        }
+        val filterDefs = mutableListOf(
+            "ALL" to "전체 (${baseItems.size})",
+            "CORE" to "💎 핵심신뢰",
+            "RISK" to "🚨 주의·보통"
+        )
+        availableTags.take(8).forEach { tag ->
+            filterDefs.add("TAG:$tag" to "#$tag")
+        }
+        val chipViews = mutableMapOf<String, TextView>()
+
+        // 4. 콤팩트 검색 + 줌 바 (1줄)
+        val toolRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(0), dp(12), dp(8))
+        }
+        val etMapSearch = EditText(this).apply {
+            hint = "🔍 이름·초성 검색"
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor("#0F172A"))
+            textSize = 12f
+            isSingleLine = true
+            background = roundBg("#F8FAFC", "#CBD5E1", 10)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+        }
+        val tvZoomPct = TextView(this).apply {
+            text = "100%"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#334155"))
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+        }
+        fun makeZoomBtn(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+            text = label
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#334155"))
+            gravity = Gravity.CENTER
+            background = roundBg("#F1F5F9", "#CBD5E1", 8)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(4) }
+            setOnClickListener { onClick() }
+        }
+
+        // 5. 메인 영역 (FrameLayout: 관계도 캔버스 + 하단 프리뷰 / 4분면 매트릭스 스크롤)
+        val stageFrame = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        val networkView = RelationshipNetworkView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            onZoomChanged = { pct -> tvZoomPct.text = "${pct}%" }
+        }
+        val previewCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundBg("#FFFFFF", "#4F46E5", 16, 2)
+            elevation = dp(6).toFloat()
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            visibility = View.GONE
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            ).apply { setMargins(dp(12), dp(8), dp(12), dp(14)) }
+        }
+        val mapHintBanner = TextView(this).apply {
+            text = "👆 두 손가락 확대·드래그 이동 · 노드 탭 시 상세 프리뷰"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#475569"))
+            background = roundBg("#FFFFFF", "#E2E8F0", 20)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = dp(8) }
+        }
+        stageFrame.addView(networkView)
+        stageFrame.addView(mapHintBanner)
+        stageFrame.addView(previewCard)
+
+        val matrixScroll = ScrollView(this).apply {
+            visibility = View.GONE
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        val matrixContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(24))
+        }
+        matrixScroll.addView(matrixContainer)
+        stageFrame.addView(matrixScroll)
+
+        // 노드 선택 시 하단 프리뷰 카드 표시 -> 클릭 시 네이티브 상세 모달 직결
+        networkView.onNodeSelected = { node ->
+            previewCard.removeAllViews()
+            if (node == null) {
+                previewCard.visibility = View.GONE
+            } else {
+                val p = node.profile
+                val favStr = if (p.favorability > 0) "+${p.favorability}" else "${p.favorability}"
+                val leftCol = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                leftCol.addView(TextView(this).apply {
+                    text = node.displayName + if (node.primaryTag.isNotBlank()) "  #${node.primaryTag}" else ""
+                    textSize = 14f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#0F172A"))
+                })
+                leftCol.addView(TextView(this).apply {
+                    text = "${p.riskGrade}(위험 ${p.riskScore}) · 신뢰 ${p.trustScore} · 우호 $favStr"
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#475569"))
+                    setPadding(0, dp(2), 0, 0)
+                })
+                val btnDetail = TextView(this).apply {
+                    text = "상세 보기 ›"
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    background = roundBg("#4F46E5", null, 10)
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    setOnClickListener {
+                        openProfileDetailDialog(p.contactKey, node.displayName)
+                    }
+                }
+                previewCard.addView(leftCol)
+                previewCard.addView(btnDetail)
+                previewCard.visibility = View.VISIBLE
+            }
+        }
+
+        fun getFilteredItems(): List<Pair<RelProfile, String>> {
+            val q = mapQuery.trim().lowercase()
+            val qNoSpace = q.replace(" ", "")
+            return baseItems.filter { (p, disp) ->
+                val tags = p.lockedLabels + p.autoLabels
+                val passFilter = when {
+                    mapFilter == "ALL" -> true
+                    mapFilter == "CORE" -> p.trustScore >= 80 && p.riskScore < 22
+                    mapFilter == "RISK" -> p.riskScore >= 22 || p.riskGrade.contains("주의") || p.riskGrade.contains("보통") || p.riskGrade.contains("위험")
+                    mapFilter.startsWith("TAG:") -> {
+                        val t = mapFilter.removePrefix("TAG:")
+                        tags.any { it == t }
+                    }
+                    else -> true
+                }
+                if (!passFilter) return@filter false
+                if (q.isEmpty()) return@filter true
+                disp.lowercase().contains(q) ||
+                    disp.lowercase().replace(" ", "").contains(qNoSpace) ||
+                    toChosung(disp).contains(qNoSpace) ||
+                    p.contactPhone.contains(q) ||
+                    tags.any { it.lowercase().contains(q) }
+            }
+        }
+
+        fun renderMatrix(items: List<Pair<RelProfile, String>>) {
+            matrixContainer.removeAllViews()
+            val qRisk = items.filter { it.first.riskScore >= 22 }
+            val qCore = items.filter { (p, _) -> p.riskScore < 22 && (p.trustScore >= 80 || (p.lockedLabels + p.autoLabels).any { it == "가족" || it == "VIP" }) }
+            val qBiz = items.filter { (p, _) -> p.riskScore < 22 && p !in qCore.map { it.first } && (p.lockedLabels + p.autoLabels).any { it.contains("거래처") || it.contains("공급사") } }
+            val qNormal = items.filter { pair -> pair !in qRisk && pair !in qCore && pair !in qBiz }
+
+            val quadrants = listOf(
+                Triple("⚠️ 주의 · 관찰 필요 (${qRisk.size}명)", "#FFFBEB" to "#F59E0B", qRisk),
+                Triple("💎 핵심 VIP · 고신뢰 인맥 (${qCore.size}명)", "#EEF2FF" to "#4F46E5", qCore),
+                Triple("🤝 거래처 · 공급사 네트워크 (${qBiz.size}명)", "#ECFDF5" to "#10B981", qBiz),
+                Triple("🌱 성장 · 일반 인맥 (${qNormal.size}명)", "#F8FAFC" to "#64748B", qNormal)
+            )
+            quadrants.forEach { (title, colors, list) ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = roundBg("#FFFFFF", colors.second, 14)
+                    setPadding(dp(12), dp(12), dp(12), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(10) }
+                }
+                card.addView(TextView(this).apply {
+                    text = title
+                    textSize = 13.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#0F172A"))
+                    setPadding(0, 0, 0, dp(8))
+                })
+                if (list.isEmpty()) {
+                    card.addView(TextView(this).apply {
+                        text = "해당 인맥이 없습니다."
+                        textSize = 11.5f
+                        setTextColor(Color.parseColor("#94A3B8"))
+                    })
+                } else {
+                    list.forEach { (p, disp) ->
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = roundBg(colors.first, "#E2E8F0", 10)
+                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { bottomMargin = dp(5) }
+                            setOnClickListener { openProfileDetailDialog(p.contactKey, disp) }
+                        }
+                        row.addView(TextView(this).apply {
+                            text = disp
+                            textSize = 13f
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(Color.parseColor("#0F172A"))
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        })
+                        row.addView(TextView(this).apply {
+                            text = "신뢰 ${p.trustScore} · 위험 ${p.riskScore} ›"
+                            textSize = 11.5f
+                            setTextColor(Color.parseColor("#475569"))
+                        })
+                        card.addView(row)
+                    }
+                }
+                matrixContainer.addView(card)
+            }
+        }
+
+        fun refreshView() {
+            val filtered = getFilteredItems()
+            previewCard.visibility = View.GONE
+            if (activeTab == "MAP") {
+                networkView.visibility = View.VISIBLE
+                mapHintBanner.visibility = View.VISIBLE
+                matrixScroll.visibility = View.GONE
+                val ownerShort = if (ftsPhone.length >= 4) "나" else "나"
+                networkView.setData(ownerShort, filtered)
+            } else {
+                networkView.visibility = View.GONE
+                mapHintBanner.visibility = View.GONE
+                matrixScroll.visibility = View.VISIBLE
+                renderMatrix(filtered)
+            }
+        }
+
+        fun updateTabUi() {
+            val isMap = activeTab == "MAP"
+            btnTabMap.background = if (isMap) roundBg("#4F46E5", null, 11) else roundBg("#F1F5F9", "#CBD5E1", 11)
+            btnTabMap.setTextColor(if (isMap) Color.WHITE else Color.parseColor("#334155"))
+            btnTabMatrix.background = if (!isMap) roundBg("#4F46E5", null, 11) else roundBg("#F1F5F9", "#CBD5E1", 11)
+            btnTabMatrix.setTextColor(if (!isMap) Color.WHITE else Color.parseColor("#334155"))
+            tvZoomPct.visibility = if (isMap) View.VISIBLE else View.GONE
+        }
+
+        fun updateChipsUi() {
+            chipViews.forEach { (code, chip) ->
+                if (code == mapFilter) {
+                    chip.background = roundBg("#4F46E5", null, 18)
+                    chip.setTextColor(Color.WHITE)
+                } else {
+                    chip.background = roundBg("#F8FAFC", "#CBD5E1", 18)
+                    chip.setTextColor(Color.parseColor("#334155"))
+                }
+            }
+        }
+
+        filterDefs.forEach { (code, label) ->
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(dp(11), dp(5), dp(11), dp(5))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    mapFilter = code
+                    updateChipsUi()
+                    refreshView()
+                }
+            }
+            chipViews[code] = chip
+            filterRow.addView(chip)
+        }
+        filterScroll.addView(filterRow)
+        root.addView(filterScroll)
+
+        toolRow.addView(etMapSearch)
+        toolRow.addView(makeZoomBtn("−") { networkView.zoomBy(0.82f) })
+        toolRow.addView(tvZoomPct)
+        toolRow.addView(makeZoomBtn("+") { networkView.zoomBy(1.22f) })
+        toolRow.addView(makeZoomBtn("🎯") { networkView.resetView() })
+        root.addView(toolRow)
+        root.addView(stageFrame)
+
+        btnTabMap.setOnClickListener {
+            activeTab = "MAP"
+            updateTabUi()
+            refreshView()
+        }
+        btnTabMatrix.setOnClickListener {
+            activeTab = "MATRIX"
+            updateTabUi()
+            refreshView()
+        }
+        etMapSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                mapQuery = s?.toString() ?: ""
+                refreshView()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        updateTabUi()
+        updateChipsUi()
+        refreshView()
+
         dialog.setContentView(root)
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         dialog.show()
