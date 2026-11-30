@@ -103,7 +103,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="👤 우리 회사 전속 모델 페르소나 (Model Registry)"
-                android:textColor="#E9D5FF"
+                android:textColor="#4C1D95"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="6dp" />
@@ -161,7 +161,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="모델명: 지아 (브랜드 앰배서더)"
-                        android:textColor="#F3E8FF"
+                        android:textColor="#0F172A"
                         android:textSize="11.5sp"
                         android:textStyle="bold" />
 
@@ -170,7 +170,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="🎙️ 음성: Kore (밝고 신뢰감 있는 여성)"
-                        android:textColor="#7C3AED"
+                        android:textColor="#6D28D9"
                         android:textSize="10.5sp"
                         android:layout_marginTop="2dp" />
 
@@ -179,7 +179,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="📐 전신: 168cm / 슬림 체형"
-                        android:textColor="#C4B5FD"
+                        android:textColor="#475569"
                         android:textSize="10sp"
                         android:layout_marginTop="2dp" />
 
@@ -230,7 +230,7 @@
                         android:gravity="center"
                         android:backgroundTint="#E0E7FF"
                         android:text="🌐 3D 뷰어"
-                        android:textColor="#DDD6FE"
+                        android:textColor="#4338CA"
                         android:textSize="9.5sp"
                         android:paddingHorizontal="6dp"
                         android:layout_marginTop="4dp" />
@@ -251,7 +251,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="🎬 [파이프라인 A] 원클릭 홍보 쇼츠 영상 제작 (Veo 3)"
-                android:textColor="#DDD6FE"
+                android:textColor="#5B21B6"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="6dp" />
@@ -476,9 +476,9 @@
                 android:id="@+id/btnStartAiModelShorts"
                 android:layout_width="match_parent"
                 android:layout_height="40dp"
-                android:backgroundTint="#8B5CF6"
+                android:backgroundTint="#7C3AED"
                 android:text="🚀 AI 전속 모델 홍보 쇼츠 영상 생성 (Veo 3)"
-                android:textColor="#0F172A"
+                android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -518,7 +518,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="🎬 홍보 쇼츠 영상 생성 완료!"
-                    android:textColor="#F5D0FE"
+                    android:textColor="#6D28D9"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="4dp" />
@@ -585,7 +585,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="🎙️ [파이프라인 B] 실시간 전속 모델 음성 상담 (Live API)"
-                android:textColor="#DDD6FE"
+                android:textColor="#5B21B6"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="4dp" />

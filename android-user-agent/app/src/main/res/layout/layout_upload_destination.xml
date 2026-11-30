@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="#0B132B"
+    android:background="@drawable/bg_input_field"
     android:padding="12dp"
     android:layout_marginBottom="10dp">
 

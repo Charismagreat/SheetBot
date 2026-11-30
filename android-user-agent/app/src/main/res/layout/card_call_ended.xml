@@ -303,9 +303,9 @@
                 <Button
                     android:tag="btnPreviewCallEndedDialog"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="40dp"
                     android:backgroundTint="#0284C7"
-                    android:text="🧪 명함 + 통화요약 발송 팝업 미리보기 (최근 통화 실데이터)"
+                    android:text="🧪 명함·통화요약 팝업 미리보기 (최근 통화)"
                     android:textColor="#FFFFFF"
                     android:textSize="11.5sp"
                     android:textStyle="bold"

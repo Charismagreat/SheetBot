@@ -107,7 +107,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="✨ AI 프리미엄 리디자인 (매장/상품 사진을 등록하면 AI가 감성 슬로건과 메뉴 구성을 자동 생성하여 업그레이드합니다)"
-            android:textColor="#67E8F9"
+            android:textColor="#0E7490"
             android:textSize="11sp"
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
@@ -147,7 +147,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="첨부된 사진: 0장 (선택 시 1600px 85% 자동 압축)"
-                    android:textColor="#CFFAFE"
+                    android:textColor="#0E7490"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 
@@ -223,9 +223,9 @@
                     android:id="@+id/btnStartSiteCreation"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
-                    android:backgroundTint="#06B6D4"
+                    android:backgroundTint="#0891B2"
                     android:text="🚀 10초 모바일 홈페이지 자동 생성"
-                    android:textColor="#0F172A"
+                    android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="8dp" />
@@ -256,7 +256,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#0C2533"
+                    android:background="#ECFEFF"
                     android:padding="10dp"
                     android:layout_marginTop="4dp"
                     android:visibility="gone">
@@ -266,7 +266,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="완성된 상호명 &amp; 슬로건"
-                        android:textColor="#67E8F9"
+                        android:textColor="#0E7490"
                         android:textSize="12sp"
                         android:textStyle="bold"
                         android:layout_marginBottom="4dp" />

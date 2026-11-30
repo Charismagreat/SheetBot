@@ -82,9 +82,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="💡 인스타그램 정책상 무인 직접 게시를 차단하므로, AI가 감성 피드·해시태그를 완성하고 공식 앱으로 1초 만에 붙여넣어 안전하게 게시할 수 있도록 지원합니다."
-            android:textColor="#BE185D"
+            android:textColor="#9D174D"
             android:textSize="10.5sp"
-            android:background="#831843"
+            android:background="#FDF2F8"
             android:padding="7dp"
             android:layout_marginBottom="8dp" />
 
@@ -174,7 +174,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="첨부된 사진: 0장 (선택 시 1600px 85% 자동 압축)"
-                    android:textColor="#FBCFE8"
+                    android:textColor="#BE185D"
                     android:textSize="11sp"
                     android:layout_marginBottom="8dp" />
 

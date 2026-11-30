@@ -207,9 +207,9 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="38dp"
-                        android:backgroundTint="#065F46"
+                        android:backgroundTint="#059669"
                         android:text="📱 내 주문 웹앱"
-                        android:textColor="#059669"
+                        android:textColor="#FFFFFF"
                         android:textSize="11sp"
                         android:textStyle="bold"
                         android:layout_marginEnd="4dp" />

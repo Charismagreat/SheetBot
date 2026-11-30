@@ -217,7 +217,7 @@
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="3dp"
                             android:text="열기 ↗"
-                            android:textColor="#A5B4FC"
+                            android:textColor="#3730A3"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -336,7 +336,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#FFFFFF"
+                android:background="@drawable/bg_card_scenario"
                 android:padding="16dp"
                 android:layout_marginBottom="14dp"
                 android:visibility="gone">
@@ -429,15 +429,16 @@
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="26dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text=" 토큰"
                             android:textColor="#475569"
-                            android:textSize="18sp"
-                    android:gravity="center"
+                            android:textSize="14sp"
+                            android:maxLines="1"
+                            android:singleLine="true"
                             android:textStyle="bold"
                             android:layout_marginStart="4dp"
-                            android:layout_marginBottom="2dp" />
+                            android:layout_marginBottom="3dp" />
                     </LinearLayout>
 
                     <Button
@@ -682,14 +683,6 @@
                 android:layout_marginTop="10dp">
 
                 <TextView
-                    android:layout_width="26dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="📂"
-                    android:textSize="18sp"
-                    android:layout_marginEnd="8dp" />
-
-                <TextView
                     android:tag="btnOpenFtsWorkspaceAll"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
@@ -700,23 +693,14 @@
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:paddingHorizontal="6dp"
-                    android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#E0E7FF"
-                    android:text="전체 시트"
-                    android:textColor="#E0E7FF"
-                    android:textSize="13.5sp"
+                    android:background="@drawable/bg_btn_open_ledger"
+                    android:text="📊 전체 대장"
+                    android:textColor="#1D4ED8"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true"
                     android:layout_marginEnd="6dp" />
-
-                <TextView
-                    android:layout_width="26dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="✅"
-                    android:textSize="18sp"
-                    android:layout_marginEnd="8dp" />
 
                 <TextView
                     android:tag="btnOpenFtsWorkspacePending"
@@ -730,22 +714,14 @@
                     android:ellipsize="end"
                     android:paddingHorizontal="6dp"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#065F46"
-                    android:text="결재 관리"
-                    android:textColor="#047857"
-                    android:textSize="13.5sp"
+                    android:backgroundTint="#059669"
+                    android:text="✅ 결재 관리"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true"
                     android:layout_marginEnd="6dp" />
-
-                <TextView
-                    android:layout_width="26dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="📤"
-                    android:textSize="18sp"
-                    android:layout_marginEnd="8dp" />
 
                 <TextView
                     android:tag="btnOpenFtsWorkspaceIngest"
@@ -760,9 +736,9 @@
                     android:paddingHorizontal="6dp"
                     android:background="@drawable/bg_badge_version"
                     android:backgroundTint="#2563EB"
-                    android:text="파일 적재"
+                    android:text="📤 파일 적재"
                     android:textColor="#FFFFFF"
-                    android:textSize="13.5sp"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true" />
@@ -775,7 +751,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#FFFFFF"
+            android:background="@drawable/bg_card_scenario"
             android:padding="14dp"
             android:layout_marginBottom="14dp">
 
@@ -826,11 +802,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#065F46"
+                    android:backgroundTint="#ECFDF5"
                     android:paddingHorizontal="7dp"
                     android:paddingVertical="2dp"
                     android:text="🪙 쓸 때만 차감"
-                    android:textColor="#059669"
+                    android:textColor="#047857"
                     android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:layout_marginEnd="6dp" />
@@ -1417,9 +1393,11 @@
                         android:layout_height="40dp"
                         android:layout_weight="1"
                         android:backgroundTint="#F1F5F9"
-                        android:text="📁 통화 녹음 파일 폴더 ↗"
-                        android:textColor="#7C3AED"
-                        android:textSize="11.5sp"
+                        android:text="📁 통화 녹음 폴더 ↗"
+                        android:textColor="#6D28D9"
+                        android:textSize="11sp"
+                        android:singleLine="true"
+                        android:paddingHorizontal="6dp"
                         android:textStyle="bold"
                         android:layout_marginStart="4dp" />
                 </LinearLayout>
@@ -3077,7 +3055,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="🚨 새벽 장애 시 화면 켜기 및 비상 사이렌 울리기"
-                    android:textColor="#FDA4AF"
+                    android:textColor="#BE123C"
                     android:textSize="11sp"
                     android:checked="true"
                     android:buttonTint="#F43F5E" />
@@ -3312,9 +3290,9 @@
             android:id="@+id/tvLogs"
             android:layout_width="match_parent"
             android:layout_height="180dp"
-            android:background="#020617"
+            android:background="@drawable/bg_terminal_logs"
             android:padding="12dp"
-            android:textColor="#10B981"
+            android:textColor="#34D399"
             android:textSize="10.5sp"
             android:fontFamily="monospace"
             android:scrollbars="vertical"
