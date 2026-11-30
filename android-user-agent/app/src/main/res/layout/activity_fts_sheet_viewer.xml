@@ -162,7 +162,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#162032"
+        android:background="#F8FAFC"
         android:paddingStart="12dp"
         android:paddingEnd="8dp"
         android:paddingVertical="7dp">

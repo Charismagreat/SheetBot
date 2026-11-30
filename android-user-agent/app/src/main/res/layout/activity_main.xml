@@ -773,42 +773,47 @@
                     android:textSize="18sp"
                     android:layout_marginEnd="8dp" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="말 한마디로 실행하는 AI 비서 &amp; 파투 검색"
-                    android:textColor="#0284C7"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical"
+                    android:layout_marginEnd="6dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="AI 비서 &amp; 파투 검색"
+                        android:textColor="#0284C7"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold"
+                        android:singleLine="true"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="말 한마디로 실행 · 🪙 쓸 때만 차감"
+                        android:textColor="#475569"
+                        android:textSize="10.5sp"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:layout_marginTop="1dp" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/btnOpenCopilotSheet"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#F1F5F9"
-                    android:paddingHorizontal="7dp"
-                    android:paddingVertical="2dp"
-                    android:text="📊 AI 비서 대장 ↗"
-                    android:textColor="#0284C7"
-                    android:textSize="9.5sp"
+                    android:background="@drawable/bg_btn_open_ledger"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="4dp"
+                    android:text="📊 대장 ↗"
+                    android:textColor="#1D4ED8"
+                    android:textSize="11sp"
                     android:textStyle="bold"
                     android:clickable="true"
                     android:focusable="true"
-                    android:layout_marginEnd="6dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_badge_version"
-                    android:backgroundTint="#ECFDF5"
-                    android:paddingHorizontal="7dp"
-                    android:paddingVertical="2dp"
-                    android:text="🪙 쓸 때만 차감"
-                    android:textColor="#047857"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold"
                     android:layout_marginEnd="6dp" />
 
                 <TextView

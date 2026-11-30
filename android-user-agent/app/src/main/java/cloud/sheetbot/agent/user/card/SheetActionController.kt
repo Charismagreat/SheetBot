@@ -249,7 +249,7 @@ class SheetActionController(
         }
         ftsSectorCard.addView(
             createSectorHeader(
-                title = "⚡ 파일투시트 (File to Sheet) 연동 대장",
+                title = "⚡ 파일투시트 연동 대장",
                 statusBadge = ftsStatusText,
                 isActive = isFtsLoggedIn,
                 badgeTextColor = if (isFtsLoggedIn) "#1D4ED8" else "#64748B",
@@ -341,7 +341,7 @@ class SheetActionController(
         }
         sbSectorCard.addView(
             createSectorHeader(
-                title = "🤖 시트봇 모바일 로그인 사용자 대장",
+                title = "🤖 시트봇 구글 시트 대장",
                 statusBadge = sbStatusText,
                 isActive = isGoogleLoggedIn,
                 badgeTextColor = if (isGoogleLoggedIn) "#047857" else "#64748B",
@@ -416,7 +416,7 @@ class SheetActionController(
         rootLayout.addView(sbSectorCard)
 
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("📂 $defaultTitle 열기")
+            .setTitle("📊 $cleanDefaultName")
             .setView(scrollView)
             .setNegativeButton("닫기", null)
             .create()
@@ -452,6 +452,16 @@ class SheetActionController(
                             ftsGoogleStatusSubtitle.text = "ℹ️ 파일투시트 [${ftsRes.sheetName ?: ftsSheetDisplayName}] 시트는 준비됨 (연결된 구글 시트 없음)"
                             subFtsGoogleSheet.text = "미연결 · 파일투시트 웹에서 구글 시트를 먼저 연결해 주세요"
                             subFtsGoogleWebApp.text = "미연결 · 파일투시트 웹에서 구글 시트를 먼저 연결해 주세요"
+                            btnFtsGoogleSheet.alpha = 0.72f
+                            btnFtsGoogleSheet.findViewWithTag<TextView>("optionArrow")?.apply {
+                                text = "미연결"
+                                setTextColor(Color.parseColor("#94A3B8"))
+                            }
+                            btnFtsGoogleWebApp.alpha = 0.72f
+                            btnFtsGoogleWebApp.findViewWithTag<TextView>("optionArrow")?.apply {
+                                text = "미연결"
+                                setTextColor(Color.parseColor("#94A3B8"))
+                            }
                         }
                     }
                 } catch (_: Exception) {}
@@ -494,27 +504,31 @@ class SheetActionController(
         badgeBgColor: String
     ): LinearLayout {
         return LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(4))
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(6))
 
             val titleTv = TextView(activity).apply {
                 text = title
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor(if (isActive) "#0F172A" else "#64748B"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setSingleLine(true)
+                maxLines = 1
             }
             val badgeTv = TextView(activity).apply {
                 text = statusBadge
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor(badgeTextColor))
-                setPadding(dp(8), dp(3), dp(8), dp(3))
+                setPadding(dp(8), dp(2), dp(8), dp(2))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(99).toFloat()
                     setColor(Color.parseColor(badgeBgColor))
                 }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
             }
             addView(titleTv)
             addView(badgeTv)
@@ -591,6 +605,7 @@ class SheetActionController(
         textContainer.addView(subTv)
 
         val arrowTv = TextView(activity).apply {
+            tag = "optionArrow"
             text = if (enabled) "열기 ›" else "잠김"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setTypeface(typeface, Typeface.BOLD)

@@ -250,10 +250,12 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val (btnLabel, tintHex) = when {
             sheet.contains("통화녹음") || sheet.contains("회의록") -> "🎙️ 녹음 적재" to "#059669"
             sheet.contains("명함관리") || (sheet.contains("명함") && !sheet.contains("발송")) -> "🪪 명함 등록" to "#4F46E5"
-            sheet.contains("영수증") -> "🧾 영수증 등록" to "#0284C7"
+            sheet.contains("영수증") && !sheet.contains("발송") && !sheet.contains("문자") -> "🧾 영수증 등록" to "#0284C7"
             sheet.contains("카카오톡") -> "💬 대화 적재" to "#D97706"
-            sheet.contains("문자송수신") || sheet.contains("이메일") || sheet.contains("부재중") || sheet.contains("명함발송") || sheet.contains("결제입금") ->
-                "➕ 내역 추가" to "#475569"
+            sheet.contains("문자송수신") || sheet.contains("이메일") || sheet.contains("부재중") ||
+                sheet.contains("명함발송") || sheet.contains("결제입금") || sheet.contains("영수증문자발송") ||
+                sheet.contains("발송") ->
+                "+ 내역 추가" to "#2563EB"
             else -> "📤 파일 적재" to "#2563EB"
         }
         btnUploadToCurrentSheet.text = btnLabel
@@ -359,10 +361,10 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         chipFilterRejected.text = "🚫 반려 ($cRejected)"
 
         fun styleChip(tv: TextView, active: Boolean, activeColor: String) {
-            tv.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#CBD5E1"))
+            tv.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#334155"))
             tv.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
             tv.backgroundTintList = ColorStateList.valueOf(
-                Color.parseColor(if (active) activeColor else "#1E293B")
+                Color.parseColor(if (active) activeColor else "#E2E8F0")
             )
         }
 
@@ -503,6 +505,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
     private fun renderProjectTabs() {
         layoutProjectTabs.removeAllViews()
+        var selectedChip: View? = null
         for (proj in allProjects) {
             val isSelected = proj.id == currentProjectId
             val pendingBadge = if (proj.pendingCount > 0) " • 대기 ${proj.pendingCount}" else ""
@@ -511,7 +514,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 text = label
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#CBD5E1"))
+                setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#334155"))
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 setSingleLine(true)
@@ -520,8 +523,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(99).toFloat()
-                    setColor(Color.parseColor(if (isSelected) "#0F766E" else "#1E293B"))
-                    setStroke(dp(1), Color.parseColor(if (isSelected) "#2DD4BF" else "#334155"))
+                    setColor(Color.parseColor(if (isSelected) "#0F766E" else "#FFFFFF"))
+                    setStroke(dp(1), Color.parseColor(if (isSelected) "#0D9488" else "#CBD5E1"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -543,7 +546,16 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     }
                 }
             }
+            if (isSelected) selectedChip = chip
             layoutProjectTabs.addView(chip)
+        }
+        // 선택된 프로젝트 탭이 화면 가로 중앙에 위치하도록 자동 스크롤
+        selectedChip?.let { target ->
+            val scrollView = findViewById<android.widget.HorizontalScrollView>(R.id.scrollProjectTabs)
+            scrollView?.post {
+                val targetX = (target.left - (scrollView.width - target.width) / 2).coerceAtLeast(0)
+                scrollView.smoothScrollTo(targetX, 0)
+            }
         }
     }
 
@@ -552,6 +564,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val activeProj = allProjects.firstOrNull { it.id == currentProjectId }
         val sheetsToShow = activeProj?.sheets ?: emptyList()
 
+        var selectedChip: View? = null
         for (sheet in sheetsToShow) {
             val isSelected = sheet.name == currentSheetName
             val label = "${sheet.name} (${sheet.rowCount})"
@@ -559,7 +572,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 text = label
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#94A3B8"))
+                setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#334155"))
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 setSingleLine(true)
@@ -568,8 +581,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(99).toFloat()
-                    setColor(Color.parseColor(if (isSelected) "#2563EB" else "#1E293B"))
-                    setStroke(dp(1), Color.parseColor(if (isSelected) "#60A5FA" else "#334155"))
+                    setColor(Color.parseColor(if (isSelected) "#2563EB" else "#FFFFFF"))
+                    setStroke(dp(1), Color.parseColor(if (isSelected) "#1D4ED8" else "#CBD5E1"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -587,7 +600,16 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     }
                 }
             }
+            if (isSelected) selectedChip = chip
             layoutSheetTabs.addView(chip)
+        }
+        // 카드에서 특정 대장을 열었을 때 선택된 시트 탭이 화면 중앙에 오도록 자동 스크롤
+        selectedChip?.let { target ->
+            val scrollView = findViewById<android.widget.HorizontalScrollView>(R.id.scrollSheetTabs)
+            scrollView?.post {
+                val targetX = (target.left - (scrollView.width - target.width) / 2).coerceAtLeast(0)
+                scrollView.smoothScrollTo(targetX, 0)
+            }
         }
     }
 
@@ -650,7 +672,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 tvEmptySubtitle.text = "결재 상태 필터나 검색어를 변경해 보세요."
             } else {
                 tvEmptyTitle.text = "[$currentSheetName]에 적재된 데이터가 없습니다."
-                tvEmptySubtitle.text = "우측 상단의 [📤 +파일·행 적재] 버튼을 눌러 사진 촬영이나 문서를 등록하면 AI가 시트 컬럼에 맞춰 자동 적재합니다."
+                val currentBtnText = btnUploadToCurrentSheet.text?.toString()?.takeIf { it.isNotBlank() } ?: "📤 파일 적재"
+                tvEmptySubtitle.text = "우측 상단의 [$currentBtnText] 버튼을 눌러 새 데이터를 등록하거나 자동화 실행 내역을 확인해 보세요."
             }
             return
         }
@@ -908,9 +931,11 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         return when {
             s.contains("통화녹음") || s.contains("회의록") -> SheetIngestCategory.AUDIO_RECORDING
             s.contains("명함관리") || (s.contains("명함") && !s.contains("발송")) -> SheetIngestCategory.BUSINESS_CARD
-            s.contains("영수증") -> SheetIngestCategory.RECEIPT
+            s.contains("영수증") && !s.contains("발송") && !s.contains("문자") -> SheetIngestCategory.RECEIPT
             s.contains("카카오톡") -> SheetIngestCategory.KAKAO_CHAT
-            s.contains("문자송수신") || s.contains("이메일") || s.contains("부재중") || s.contains("명함발송") || s.contains("결제입금") ->
+            s.contains("문자송수신") || s.contains("이메일") || s.contains("부재중") ||
+                s.contains("명함발송") || s.contains("결제입금") || s.contains("영수증문자발송") ||
+                s.contains("발송") ->
                 SheetIngestCategory.AUTO_LOG_SHEET
             else -> SheetIngestCategory.GENERAL_FTS_SHEET
         }
