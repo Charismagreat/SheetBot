@@ -433,7 +433,11 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
 
     suspend fun fetchExcludedProfiles(): RelExcludedListResponse = withContext(Dispatchers.IO) {
         try {
-            val url = buildUrl(mapOf("view" to "excluded"))
+            val url = if (isFtsMode) {
+                "${baseUrl()}?ownerPhone=${URLEncoder.encode(ftsPhone, "UTF-8")}&view=excluded"
+            } else {
+                "${baseUrl()}?view=excluded"
+            }
             val req = applyAuthHeaders(Request.Builder().url(url).get()).build()
             client.newCall(req).execute().use { resp ->
                 val raw = resp.body?.string().orEmpty()
