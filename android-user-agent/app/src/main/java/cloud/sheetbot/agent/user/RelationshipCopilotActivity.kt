@@ -399,6 +399,23 @@ class RelationshipCopilotActivity : AppCompatActivity() {
         actionRow.addView(btnBackfill); actionRow.addView(btnSync); actionRow.addView(btnNewVerify)
         contentContainer.addView(actionRow)
 
+        // 3-2b. 🧠 전체 AI 재판정 (오염 정리 · 중복 병합 포함) 원클릭 버튼
+        val btnRejudgeAll = TextView(this).apply {
+            text = "🧠 전체 AI 재판정 (오염 정리 · 중복 병합 포함)"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#4338CA"))
+            gravity = Gravity.CENTER
+            background = roundBg("#EEF2FF", "#A5B4FC", 11)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+            setOnClickListener { runRejudgeAllWithAi() }
+        }
+        contentContainer.addView(btnRejudgeAll)
+
         // 3-3. 자동 포착 검증 대기 경보 배너
         pendingBanner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -781,6 +798,28 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             Toast.makeText(this@RelationshipCopilotActivity, res.message.ifBlank { res.error ?: "완료" }, Toast.LENGTH_LONG).show()
             if (res.success) loadData()
         }
+    }
+
+    private fun runRejudgeAllWithAi() {
+        AlertDialog.Builder(this)
+            .setTitle("🧠 전체 AI 재판정")
+            .setMessage("기존 프로필의 오염 데이터(가짜 번호·날짜 이름·SaaS/공지)를 정리하고 중복 인물을 병합한 뒤, 최신 100% AI 맥락 엔진으로 일괄 재판정합니다.\n(최대 30~60초 소요될 수 있습니다)")
+            .setPositiveButton("실행") { _, _ ->
+                setLoading(true)
+                Toast.makeText(this, "🧠 오염 정리 및 전체 AI 재판정을 진행 중입니다...", Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch {
+                    val res = api.rejudgeAllWithAi(35)
+                    setLoading(false)
+                    Toast.makeText(
+                        this@RelationshipCopilotActivity,
+                        res.message.ifBlank { res.error ?: "완료" },
+                        Toast.LENGTH_LONG
+                    ).show()
+                    if (res.success) loadData()
+                }
+            }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun runSyncSheet() {

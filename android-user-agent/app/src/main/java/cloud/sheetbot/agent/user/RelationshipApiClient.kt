@@ -108,7 +108,7 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(150, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
 
@@ -459,6 +459,31 @@ class RelationshipApiClient(context: Context, val isFtsMode: Boolean, rawFtsPhon
                 RelActionResponse(true, msg, profile = updated)
             } else {
                 RelActionResponse(false, error = json.optString("error", "AI 재판정 실패"))
+            }
+        } catch (e: Exception) {
+            RelActionResponse(false, error = e.localizedMessage)
+        }
+    }
+
+    /** 🧠 전체 프로필 오염 정리 · 중복 병합 · 100% AI 일괄 재판정 */
+    suspend fun rejudgeAllWithAi(limit: Int = 35): RelActionResponse {
+        return try {
+            val body = JSONObject()
+                .put("action", "rejudge_all_with_ai")
+                .put("limit", limit)
+            val json = postAction(body)
+            if (json.optBoolean("success", false)) {
+                val updated = json.optInt("updatedCount", 0)
+                val removed = json.optInt("removedNoise", 0)
+                val cleanup = json.optJSONObject("cleanup")
+                val merged = cleanup?.optInt("mergedDuplicateCount", 0) ?: 0
+                val fixed = (cleanup?.optInt("fixedPhoneCount", 0) ?: 0) + (cleanup?.optInt("fixedNameCount", 0) ?: 0)
+                val msg = "🧠 전체 AI 재판정 완료: ${updated}명 재평가 · 노이즈 ${removed}건 정리" +
+                    (if (merged > 0) " · 중복 ${merged}건 병합" else "") +
+                    (if (fixed > 0) " · 표기 ${fixed}건 교정" else "")
+                RelActionResponse(true, msg)
+            } else {
+                RelActionResponse(false, error = json.optString("error", "전체 AI 재판정 실패"))
             }
         } catch (e: Exception) {
             RelActionResponse(false, error = e.localizedMessage)
