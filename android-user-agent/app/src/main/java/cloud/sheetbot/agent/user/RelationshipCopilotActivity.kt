@@ -1813,9 +1813,9 @@ class RelationshipCopilotActivity : AppCompatActivity() {
             cm.flush()
         }
         val mapUrl = if (isFtsMode) {
-            "https://file2sheet.cloud/relationship-copilot?ownerPhone=${Uri.encode(ftsPhone)}"
+            "https://file2sheet.cloud/relationship-copilot?ownerPhone=${Uri.encode(ftsPhone)}&tab=map&embed=1"
         } else {
-            "https://sheetbot.cloud/relationship-copilot"
+            "https://sheetbot.cloud/relationship-copilot?tab=map&embed=1"
         }
         wv.loadUrl(mapUrl)
         root.addView(wv)
