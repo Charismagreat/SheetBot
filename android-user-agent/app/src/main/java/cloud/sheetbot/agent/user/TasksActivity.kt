@@ -974,14 +974,24 @@ class TasksActivity : AppCompatActivity() {
             btnAddCalendar.visibility = View.GONE
         }
 
-        // 8. 🚫 할 일 아님 (AI 개인화 필터 학습 및 즉시 제외)
+        // 8. 🚫 할 일 아님 (AI 개인화 필터 학습 + 파투/시트봇 동시 삭제 + 로컬 영구 차단)
         btnNotATask.setOnClickListener {
             dialog.dismiss()
-            allTasks = allTasks.filterNot { it.id == task.id && it.title == task.title }
+            addLocalDismissedTaskKey(task.title)
+            allTasks = allTasks.filterNot {
+                it.id == task.id || normalizeTitleKeyForLocal(it.title) == normalizeTitleKeyForLocal(task.title)
+            }
+            saveTasksToLocalCache(allTasks)
             applyFilter()
-            Toast.makeText(this, "🚫 '할 일 아님'으로 AI에 학습하고 제외했습니다.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "🚫 '할 일 아님'으로 AI에 학습하고 영구 제외했습니다.", Toast.LENGTH_SHORT).show()
             lifecycleScope.launch(Dispatchers.IO) {
                 ApiClient.sendTaskNotATaskFeedback(userEmail, task.id, task.title)
+                val ftsPhone = prefs.ftsPhoneNumber
+                val ftsProjectId = prefs.ftsProjectId
+                val hasFts = prefs.isFtsPaired || !ftsPhone.isNullOrBlank() || !ftsProjectId.isNullOrBlank()
+                if (hasFts) {
+                    FileToSheetClient.toggleFtsTaskStatus(prefs, task.id, task.title, "IGNORED")
+                }
             }
         }
 
@@ -1373,7 +1383,7 @@ class TasksActivity : AppCompatActivity() {
 
         // ⚡ SWR(Stale-While-Revalidate): 로컬 캐시가 있으면 0.01초 만에 즉시 표시 후 백그라운드 동기화
         if (allTasks.isEmpty()) {
-            val cached = loadTasksFromLocalCache()
+            val cached = applyLocalOverridesToTasks(loadTasksFromLocalCache())
             if (cached.isNotEmpty()) {
                 allTasks = cached
                 applyFilter()
@@ -1414,7 +1424,7 @@ class TasksActivity : AppCompatActivity() {
                 // 1차 응답이 먼저 도착하면 화면에 즉시 표시하여 대기 체감 시간을 0초로 단축
                 val sbResult = sbDeferred?.await()
                 if (sbResult?.success == true && sbResult.tasks.isNotEmpty() && ftsDeferred?.isCompleted == false) {
-                    allTasks = mergeTasksList(sbResult.tasks)
+                    allTasks = applyLocalOverridesToTasks(mergeTasksList(sbResult.tasks))
                     applyFilter()
                 }
 
@@ -1426,8 +1436,8 @@ class TasksActivity : AppCompatActivity() {
 
                 CardInlineLoadingHelper.hide(binding.layoutTasksInlineLoading)
                 if (anySuccess) {
-                    allTasks = combinedTasks
-                    saveTasksToLocalCache(combinedTasks)
+                    allTasks = applyLocalOverridesToTasks(combinedTasks)
+                    saveTasksToLocalCache(allTasks)
                     applyFilter()
                     loadAiBriefingBanner()
                 } else if (allTasks.isEmpty()) {
@@ -1542,12 +1552,60 @@ class TasksActivity : AppCompatActivity() {
         binding.llEmptyTasks.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
     }
 
+    private fun normalizeTitleKeyForLocal(title: String): String {
+        return title
+            .replace("\uFFFD", "")
+            .replace(Regex("^\\[[^\\]]+\\]\\s*"), "")
+            .replace(Regex("[^가-힣a-zA-Z0-9]"), "")
+            .lowercase()
+    }
+
+    private fun addLocalDismissedTaskKey(title: String) {
+        try {
+            val key = normalizeTitleKeyForLocal(title)
+            if (key.length < 3) return
+            val sp = getSharedPreferences("sheetbot_tasks_cache", MODE_PRIVATE)
+            val set = (sp.getStringSet("dismissed_task_keys", emptySet()) ?: emptySet()).toMutableSet()
+            set.add(key)
+            sp.edit().putStringSet("dismissed_task_keys", set).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun setLocalDoneTaskKey(title: String, isDone: Boolean) {
+        try {
+            val key = normalizeTitleKeyForLocal(title)
+            if (key.length < 3) return
+            val sp = getSharedPreferences("sheetbot_tasks_cache", MODE_PRIVATE)
+            val set = (sp.getStringSet("done_task_keys", emptySet()) ?: emptySet()).toMutableSet()
+            if (isDone) set.add(key) else set.remove(key)
+            sp.edit().putStringSet("done_task_keys", set).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun applyLocalOverridesToTasks(tasks: List<TaskItemDto>): List<TaskItemDto> {
+        val sp = getSharedPreferences("sheetbot_tasks_cache", MODE_PRIVATE)
+        val dismissed = sp.getStringSet("dismissed_task_keys", emptySet()) ?: emptySet()
+        val localDone = sp.getStringSet("done_task_keys", emptySet()) ?: emptySet()
+        return tasks.mapNotNull { t ->
+            val key = normalizeTitleKeyForLocal(t.title)
+            if (key.isNotEmpty() && dismissed.contains(key)) return@mapNotNull null
+            if (key.isNotEmpty() && localDone.contains(key) && t.status != "DONE") {
+                t.copy(status = "DONE")
+            } else {
+                t
+            }
+        }
+    }
+
     private fun toggleTask(task: TaskItemDto, nextStatus: String) {
         val taskId = task.id
-        // 낙관적 UI 업데이트 (통계 숫자 + 탭 건수 + 필터링 목록 동시 즉시 반영)
+        val targetNorm = normalizeTitleKeyForLocal(task.title)
+        setLocalDoneTaskKey(task.title, nextStatus == "DONE")
+        // 낙관적 UI 업데이트 (통계 숫자 + 탭 건수 + 필터링 목록 + 로컬 캐시 동시 즉시 반영)
         allTasks = allTasks.map {
-            if (it.id == taskId || it.title.trim() == task.title.trim()) it.copy(status = nextStatus) else it
+            if (it.id == taskId || normalizeTitleKeyForLocal(it.title) == targetNorm) it.copy(status = nextStatus) else it
         }
+        saveTasksToLocalCache(allTasks)
         applyFilter()
 
         CoroutineScope(Dispatchers.IO).launch {
