@@ -136,7 +136,7 @@ object TaskBriefingManager {
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(android.R.drawable.ic_menu_agenda)
             .setContentTitle(title)
             .setContentText(briefingText.lineSequence().firstOrNull() ?: briefingText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(briefingText))
