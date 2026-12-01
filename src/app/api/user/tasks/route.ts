@@ -9,7 +9,7 @@ import { getKoreanTimeString } from "@/lib/date-utils";
 import {
   createTaskItem,
   checkOrderDelayTasks,
-  resolveUserTaskSpreadsheet,
+  getCachedUserTaskSpreadsheet,
   fetchAndSyncTasksFromFileToSheet,
   syncTaskStatusToFileToSheet,
   isNoiseTaskTitle,
@@ -70,21 +70,26 @@ export async function GET(req: NextRequest) {
       return true;
     });
 
-    // 4. 파일투시트(파투) '통합할일대장' 및 기존 시트(통화녹음/회의록/부재중/문자/카톡/주문/견적)에서 할 일 조회·동기화
-    // (초기 응답 지연을 방지하기 위해 최대 2.5초 Fast-Check 적용 후 초과 시 백그라운드로 완료)
-    const ftsSyncPromise = fetchAndSyncTasksFromFileToSheet(cleanEmail, {
-      phoneNumber: phoneParam,
-      projectId: projectIdParam,
-      existingSheetBotTasks: activeRows,
-    }).catch((e: any) => {
-      console.warn("[TaskHub API] fetchAndSyncTasksFromFileToSheet warning:", e?.message);
-      return [] as any[];
-    });
+    // 4. 파일투시트(파투) '통합할일대장' 동기화
+    // - skipFts=1 (모바일 앱이 파투를 직접 병렬 호출하는 경우): 이중 호출·대기를 제거하여 0.1초 내 즉시 응답
+    // - 웹 등 일반 호출: 로컬 127.0.0.1:4005 최우선 + 최대 1.2초 Fast-Check
+    const skipFts = searchParams.get("skipFts") === "1" || searchParams.get("skipFts") === "true";
+    let ftsTasks: any[] = [];
+    if (!skipFts) {
+      const ftsSyncPromise = fetchAndSyncTasksFromFileToSheet(cleanEmail, {
+        phoneNumber: phoneParam,
+        projectId: projectIdParam,
+        existingSheetBotTasks: activeRows,
+      }).catch((e: any) => {
+        console.warn("[TaskHub API] fetchAndSyncTasksFromFileToSheet warning:", e?.message);
+        return [] as any[];
+      });
 
-    const ftsTasks = await Promise.race([
-      ftsSyncPromise,
-      new Promise<any[]>((resolve) => setTimeout(() => resolve([]), 2500)),
-    ]);
+      ftsTasks = await Promise.race([
+        ftsSyncPromise,
+        new Promise<any[]>((resolve) => setTimeout(() => resolve([]), 1200)),
+      ]);
+    }
 
     const filteredFtsTasks = ftsTasks.filter((ft: any) => {
       const ftTitle = String(ft.title || "").trim();
@@ -262,8 +267,8 @@ export async function GET(req: NextRequest) {
       return true;
     });
 
-    // 마스터 스프레드시트 ID 확인
-    const spreadsheetId = await resolveUserTaskSpreadsheet(cleanEmail).catch(() => null);
+    // 마스터 스프레드시트 ID 확인 (0초 메모리 캐시 즉시 반환, 미스 시 백그라운드 워밍)
+    const spreadsheetId = getCachedUserTaskSpreadsheet(cleanEmail);
 
     return NextResponse.json({
       success: true,

@@ -1365,10 +1365,22 @@ class TasksActivity : AppCompatActivity() {
         loadTasksJob?.cancel()
         binding.pbLoadingTasks.visibility = View.GONE
         binding.llEmptyTasks.visibility = View.GONE
-        CardInlineLoadingHelper.show(
-            container = binding.layoutTasksInlineLoading,
-            message = "⏳ 할 일 목록을 동기화하고 있습니다..."
-        )
+
+        // ⚡ SWR(Stale-While-Revalidate): 로컬 캐시가 있으면 0.01초 만에 즉시 표시 후 백그라운드 동기화
+        if (allTasks.isEmpty()) {
+            val cached = loadTasksFromLocalCache()
+            if (cached.isNotEmpty()) {
+                allTasks = cached
+                applyFilter()
+            }
+        }
+
+        if (allTasks.isEmpty()) {
+            CardInlineLoadingHelper.show(
+                container = binding.layoutTasksInlineLoading,
+                message = "⏳ 할 일 목록을 동기화하고 있습니다..."
+            )
+        }
 
         loadTasksJob = lifecycleScope.launch {
             try {
@@ -1382,7 +1394,8 @@ class TasksActivity : AppCompatActivity() {
                             userEmail = userEmail,
                             status = "ALL",
                             phoneNumber = ftsPhone,
-                            projectId = ftsProjectId
+                            projectId = ftsProjectId,
+                            skipFts = hasFts
                         )
                     }
                 } else null
@@ -1409,9 +1422,10 @@ class TasksActivity : AppCompatActivity() {
                 CardInlineLoadingHelper.hide(binding.layoutTasksInlineLoading)
                 if (anySuccess) {
                     allTasks = combinedTasks
+                    saveTasksToLocalCache(combinedTasks)
                     applyFilter()
                     loadAiBriefingBanner()
-                } else {
+                } else if (allTasks.isEmpty()) {
                     val errMsg = sbResult?.error ?: ftsResult?.error ?: "할 일 목록을 불러오지 못했습니다."
                     Toast.makeText(this@TasksActivity, errMsg, Toast.LENGTH_SHORT).show()
                 }
@@ -1420,6 +1434,63 @@ class TasksActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 CardInlineLoadingHelper.hide(binding.layoutTasksInlineLoading)
             }
+        }
+    }
+
+    private fun saveTasksToLocalCache(tasks: List<TaskItemDto>) {
+        try {
+            val arr = org.json.JSONArray()
+            for (t in tasks.take(250)) {
+                arr.put(org.json.JSONObject().apply {
+                    put("id", t.id)
+                    put("title", t.title)
+                    if (t.description != null) put("description", t.description.take(400))
+                    if (t.contactName != null) put("contactName", t.contactName)
+                    if (t.contactPhone != null) put("contactPhone", t.contactPhone)
+                    if (t.dueDate != null) put("dueDate", t.dueDate)
+                    put("priority", t.priority)
+                    put("status", t.status)
+                    if (t.badgeText != null) put("badgeText", t.badgeText)
+                    put("sourceType", t.sourceType)
+                    put("createdAt", t.createdAt)
+                    if (t.deepLink != null) put("deepLink", t.deepLink)
+                })
+            }
+            getSharedPreferences("sheetbot_tasks_cache", MODE_PRIVATE)
+                .edit()
+                .putString("cached_tasks_v1", arr.toString())
+                .apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun loadTasksFromLocalCache(): List<TaskItemDto> {
+        return try {
+            val raw = getSharedPreferences("sheetbot_tasks_cache", MODE_PRIVATE)
+                .getString("cached_tasks_v1", null) ?: return emptyList()
+            val arr = org.json.JSONArray(raw)
+            val list = mutableListOf<TaskItemDto>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                list.add(
+                    TaskItemDto(
+                        id = o.optLong("id", 0L),
+                        title = o.optString("title", ""),
+                        description = if (o.has("description")) o.optString("description") else null,
+                        contactName = if (o.has("contactName")) o.optString("contactName") else null,
+                        contactPhone = if (o.has("contactPhone")) o.optString("contactPhone") else null,
+                        dueDate = if (o.has("dueDate")) o.optString("dueDate") else null,
+                        priority = o.optString("priority", "NORMAL ⚪"),
+                        status = o.optString("status", "PENDING"),
+                        badgeText = if (o.has("badgeText")) o.optString("badgeText") else null,
+                        sourceType = o.optString("sourceType", "SMS"),
+                        createdAt = o.optString("createdAt", ""),
+                        deepLink = if (o.has("deepLink")) o.optString("deepLink") else null
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

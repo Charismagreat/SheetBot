@@ -54,6 +54,18 @@ function normalizePriority(raw?: string): "URGENT 🔴" | "HIGH 🟡" | "NORMAL 
 // 사용자별 마스터 할 일 시트 ID 메모리 캐시 (0초 즉각 매핑)
 const userTaskSheetCache = new Map<string, string>();
 
+/**
+ * 0초 메모리 캐시에서 마스터 할 일 시트 ID 즉시 반환 (미스 시 백그라운드 워밍만 트리거, 응답 블로킹 없음)
+ */
+export function getCachedUserTaskSpreadsheet(userEmail: string): string | null {
+  const cleanEmail = userEmail.toLowerCase().trim();
+  const cached = userTaskSheetCache.get(cleanEmail) || null;
+  if (!cached) {
+    void resolveUserTaskSpreadsheet(cleanEmail).catch(() => {});
+  }
+  return cached;
+}
+
 // 🛡️ 1시간 멱등성 메모리 캐시 (동일 출처 + 동일 제목 중복 등록 원천 차단)
 const recentTasksMemoryCache = new Set<string>();
 
@@ -1034,14 +1046,13 @@ export async function extractAndCreateTasksFromMessage(
 
 const userFtsPhoneCache = new Map<string, string>();
 const FTS_INTERNAL_ENDPOINTS = [
-  "https://file2sheet.cloud",
-  "https://tunneling-service.onrender.com/t/mcp-server-fxkud1/p/FileToSheet",
+  "http://127.0.0.1:4005",
+  "http://localhost:4005",
   "http://127.0.0.1:3003",
   "http://127.0.0.1:4007",
   "http://127.0.0.1:3005",
-  "http://localhost:3003",
-  "http://localhost:4007",
-  "http://localhost:3005",
+  "https://file2sheet.cloud",
+  "https://tunneling-service.onrender.com/t/mcp-server-fxkud1/p/FileToSheet",
 ];
 
 /**

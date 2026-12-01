@@ -4188,7 +4188,8 @@ object ApiClient {
         status: String = "ALL",
         source: String = "ALL",
         phoneNumber: String? = null,
-        projectId: String? = null
+        projectId: String? = null,
+        skipFts: Boolean = false
     ): TaskListResult = withContext(Dispatchers.IO) {
         val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
         var lastError = "할 일 목록 조회 실패"
@@ -4198,6 +4199,7 @@ object ApiClient {
             val query = buildString {
                 append("status=").append(status)
                 append("&source=").append(source)
+                if (skipFts) append("&skipFts=1")
                 if (cleanPhone.isNotBlank()) append("&phoneNumber=").append(cleanPhone)
                 if (!projectId.isNullOrBlank()) append("&projectId=").append(java.net.URLEncoder.encode(projectId, "UTF-8"))
             }
