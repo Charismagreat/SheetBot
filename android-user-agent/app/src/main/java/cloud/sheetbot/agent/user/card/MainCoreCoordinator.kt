@@ -289,7 +289,8 @@ class MainCoreCoordinator(
             val hasGoogle = prefs.hasGoogleAccount
             val hasFts = prefs.isFtsPaired
             if (isPaired) {
-                binding.layoutUnlinkZone.visibility = View.VISIBLE
+                // 계정 삭제(기기 연동 해제) 버튼은 홈 화면 오터치 방지를 위해 보관함 시트 최하단으로 이동
+                binding.layoutUnlinkZone.visibility = View.GONE
                 val isWalletHidden = prefs.hiddenCardKeys.contains("cardWallet")
                 binding.layoutWalletCard.visibility = if (isWalletHidden || isFts) View.GONE else View.VISIBLE
 

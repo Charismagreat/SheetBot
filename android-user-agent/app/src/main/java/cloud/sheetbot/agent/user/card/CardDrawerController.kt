@@ -146,6 +146,10 @@ class CardDrawerController(
         // 향후 신규 카드 배포/추가 시에도 자동으로 시트봇 보관함에 들어가도록 보장
         val allAvailableKeys = allCards.filter { it.key != "cardStore" }.map { it.key }.toSet()
         prefs.migrateSystemCardsToStoreIfNeeded(allAvailableKeys)
+        // 🛍️ '시트봇 스토어'가 과거 실수로 보관함에 들어간 기기라도 실행 시 자동 복원·고정
+        if (prefs.hiddenCardKeys.contains("cardStore")) {
+            prefs.hiddenCardKeys = prefs.hiddenCardKeys - "cardStore"
+        }
         syncDefaultOrderIfEmpty()
         applyCardVisibilityAndOrder()
         refreshDrawerList()
@@ -246,6 +250,8 @@ class CardDrawerController(
      */
     fun setupCardSwipeGestures() {
         allCards.forEach { cardInfo ->
+            // 🛍️ '시트봇 스토어' 카드는 홈 화면 필수 고정 카드이므로 우측 스와이프 보관 대상에서 제외
+            if (cardInfo.key == "cardStore") return@forEach
             val cardView = findCardView(cardInfo) ?: return@forEach
             val headerView = cardInfo.headerResId?.let { activity.findViewById<View>(it) }
 
@@ -363,6 +369,8 @@ class CardDrawerController(
      * 카드 숨기기 (보관함으로 넣기)
      */
     fun hideCard(key: String) {
+        // 🛍️ '시트봇 스토어' 카드는 고정 카드이므로 보관함 이동 차단
+        if (key == "cardStore") return
         val currentHidden = prefs.hiddenCardKeys.toMutableSet()
         currentHidden.add(key)
         prefs.hiddenCardKeys = currentHidden
@@ -958,6 +966,50 @@ class CardDrawerController(
             authBtnContainer.addView(subBtnLayout)
 
             rootLayout.addView(authBtnContainer)
+
+            // ══════════════════════════════════════════════════════════
+            // [섹션 4: ⚠️ 계정 및 기기 관리 (홈 화면 오터치 방지를 위해 보관함 최하단 격리)]
+            // ══════════════════════════════════════════════════════════
+            val isLoggedInOrPaired = prefs.isPaired || prefs.isFtsPaired || !prefs.userEmail.isNullOrBlank()
+            if (isLoggedInOrPaired) {
+                val divider3 = View(activity).apply {
+                    setBackgroundColor(Color.parseColor("#E2E8F0"))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                        topMargin = dp(20)
+                        bottomMargin = dp(14)
+                    }
+                }
+                rootLayout.addView(divider3)
+
+                val dangerHeader = TextView(activity).apply {
+                    text = "⚠️ 계정 및 기기 관리"
+                    setTextColor(Color.parseColor("#64748B"))
+                    textSize = 11.5f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setPadding(0, 0, 0, dp(8))
+                }
+                rootLayout.addView(dangerHeader)
+
+                val btnDeleteAccount = Button(activity).apply {
+                    text = "🗑️ 계정 삭제 (기기 연동 해제)"
+                    setTextColor(Color.parseColor("#BE123C"))
+                    textSize = 11.5f
+                    val gdDanger = GradientDrawable().apply {
+                        setColor(Color.parseColor("#FFF1F2"))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), Color.parseColor("#FECDD3"))
+                    }
+                    background = gdDanger
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply {
+                        bottomMargin = dp(8)
+                    }
+                    setOnClickListener {
+                        dialog.dismiss()
+                        activity.findViewById<View>(R.id.btnUnlink)?.performClick()
+                    }
+                }
+                rootLayout.addView(btnDeleteAccount)
+            }
         }
 
         renderContent()

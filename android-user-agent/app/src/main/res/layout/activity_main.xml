@@ -3312,14 +3312,15 @@
         <!-- 📦 추가 기능 보관함 (Card Drawer, v2.1.99 모듈 분리) -->
         <include layout="@layout/card_drawer" />
 
-        <!-- 🌙 유틸리티: 올웨이즈 블랙 모드 (AOD 절전 & 번인 방지) -->
+        <!-- 🌙 유틸리티: 올웨이즈 블랙 모드 (일반 이용자용 홈 화면에서 제거/숨김) -->
         <LinearLayout
             android:id="@+id/cardUtility"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:layout_marginTop="16dp"
-            android:gravity="center">
+            android:gravity="center"
+            android:visibility="gone">
 
             <Button
                 android:id="@+id/btnEnterAod"
