@@ -362,6 +362,7 @@ class TasksActivity : AppCompatActivity() {
         initialName: String?,
         initialPhone: String?
     ) {
+        try {
         val dialog = BottomSheetDialog(this)
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_task_action_sheet, null)
         dialog.setContentView(view)
@@ -988,6 +989,10 @@ class TasksActivity : AppCompatActivity() {
             dialog.behavior.skipCollapsed = true
         }
         dialog.show()
+        } catch (e: Exception) {
+            android.util.Log.e("TasksActivity", "showTaskActionBottomSheet crash prevented", e)
+            Toast.makeText(this, "상세 창을 여는 중 오류가 발생했습니다: ${e.localizedMessage ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun isUrgentTask(task: TaskItemDto): Boolean {

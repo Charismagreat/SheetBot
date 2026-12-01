@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:fillViewport="true"
-    android:background="#F1F5F9">
-
-<LinearLayout
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="#F1F5F9"
-    android:padding="20dp">
+    android:padding="18dp">
 
     <!-- 상단 핸들 바 -->
     <View
@@ -270,15 +264,14 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 상세 내용 / 원문 메시지 / 통화 요약 스크롤 영역 -->
+    <!-- 상세 내용 / 원문 메시지 / 통화 요약 스크롤 영역 (단일 NestedScrollView, 고정 높이로 하단 버튼 항상 보장) -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollSheetDescription"
         android:layout_width="match_parent"
-        android:layout_height="170dp"
-        android:nestedScrollingEnabled="true"
+        android:layout_height="140dp"
         android:background="#FFFFFF"
         android:padding="12dp"
-        android:layout_marginBottom="12dp">
+        android:layout_marginBottom="10dp">
 
         <TextView
             android:id="@+id/tvSheetTaskDescription"
@@ -479,4 +472,3 @@
         android:backgroundTint="#E2E8F0" />
 
 </LinearLayout>
-</androidx.core.widget.NestedScrollView>
