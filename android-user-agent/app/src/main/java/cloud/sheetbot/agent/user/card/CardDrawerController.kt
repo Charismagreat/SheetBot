@@ -688,7 +688,7 @@ class CardDrawerController(
                     // [▲] 위로 이동 버튼
                     val upBtn = TextView(activity).apply {
                         text = "▲"
-                        setTextColor(if (index > 0) Color.parseColor("#0284C7") else Color.parseColor("#475569"))
+                        setTextColor(if (index > 0) Color.parseColor("#0284C7") else Color.parseColor("#CBD5E1"))
                         textSize = 13f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -702,7 +702,7 @@ class CardDrawerController(
                     // [▼] 아래로 이동 버튼
                     val downBtn = TextView(activity).apply {
                         text = "▼"
-                        setTextColor(if (index < activeCards.size - 1) Color.parseColor("#0284C7") else Color.parseColor("#475569"))
+                        setTextColor(if (index < activeCards.size - 1) Color.parseColor("#0284C7") else Color.parseColor("#CBD5E1"))
                         textSize = 13f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -713,19 +713,19 @@ class CardDrawerController(
                     }
                     row.addView(downBtn)
 
-                    // [✕ 보관] 버튼
+                    // [✕ 보관] 버튼 (라이트모드 소프트 로즈 톤 통일)
                     val hideBtn = TextView(activity).apply {
-                        text = "✕ 스토어 보관"
-                        setTextColor(Color.parseColor("#F43F5E"))
+                        text = "✕ 보관하기"
+                        setTextColor(Color.parseColor("#BE123C"))
                         textSize = 11f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         val gdHide = GradientDrawable().apply {
-                            setColor(Color.parseColor("#2D1520"))
-                            cornerRadius = dp(6).toFloat()
-                            setStroke(dp(1), Color.parseColor("#4C1D24"))
+                            setColor(Color.parseColor("#FFF1F2"))
+                            cornerRadius = dp(8).toFloat()
+                            setStroke(dp(1), Color.parseColor("#FECDD3"))
                         }
                         background = gdHide
-                        setPadding(dp(8), dp(5), dp(8), dp(5))
+                        setPadding(dp(10), dp(6), dp(10), dp(6))
                         setOnClickListener {
                             hideCard(card.key)
                             renderContent()
@@ -752,18 +752,18 @@ class CardDrawerController(
             // [섹션 2: 🛍️ 시트봇 스토어에 보관된 카드 (하단에 카테고리별 노출)]
             // ══════════════════════════════════════════════════════════
             val archiveHeader = TextView(activity).apply {
-                text = "📦 시트봇 보관함에 둔 카드 (${archivedCards.size}개) - 좌측으로 밀거나 터치하여 홈에 추가"
-                setTextColor(Color.parseColor("#A855F7"))
-                textSize = 13f
+                text = "📦 시트봇 보관함에 둔 카드 (${archivedCards.size}개)"
+                setTextColor(Color.parseColor("#7C3AED"))
+                textSize = 13.5f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setPadding(0, 0, 0, dp(4))
             }
             rootLayout.addView(archiveHeader)
 
             val swipeHintTv = TextView(activity).apply {
-                text = "💡 카드를 왼쪽(⬅️)으로 쓱 밀면 홈 화면으로 즉시 꺼내집니다."
+                text = "💡 카드를 왼쪽(⬅️)으로 밀거나 '+ 홈에 꺼내기'를 누르면 홈에 추가됩니다."
                 setTextColor(Color.parseColor("#64748B"))
-                textSize = 10.5f
+                textSize = 11f
                 setPadding(0, 0, 0, dp(8))
             }
             rootLayout.addView(swipeHintTv)
@@ -786,7 +786,7 @@ class CardDrawerController(
                         setTextColor(Color.parseColor("#475569"))
                         textSize = 11.5f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
-                        setPadding(0, dp(8), 0, dp(4))
+                        setPadding(0, dp(10), 0, dp(6))
                     }
                     rootLayout.addView(catSubHeader)
 
@@ -797,14 +797,14 @@ class CardDrawerController(
                             isClickable = true
                             isFocusable = true
                             val gd = GradientDrawable().apply {
-                                setColor(Color.parseColor("#090D16"))
-                                cornerRadius = dp(8).toFloat()
+                                setColor(Color.parseColor("#FFFFFF"))
+                                cornerRadius = dp(10).toFloat()
                                 setStroke(dp(1), Color.parseColor("#E2E8F0"))
                             }
                             background = gd
                             setPadding(dp(12), dp(10), dp(12), dp(10))
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                                bottomMargin = dp(6)
+                                bottomMargin = dp(8)
                             }
                             setOnClickListener {
                                 restoreCard(card.key)
@@ -825,24 +825,26 @@ class CardDrawerController(
 
                         val nameTv = TextView(activity).apply {
                             text = "${card.icon} ${card.title}"
-                            setTextColor(Color.parseColor("#334155"))
-                            textSize = 12f
+                            setTextColor(Color.parseColor("#0F172A"))
+                            textSize = 12.5f
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            setPadding(0, 0, dp(8), 0)
                             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                         }
                         row.addView(nameTv)
 
                         val restoreBtn = TextView(activity).apply {
                             text = "+ 홈에 꺼내기"
-                            setTextColor(Color.parseColor("#0284C7"))
+                            setTextColor(Color.parseColor("#1D4ED8"))
                             textSize = 11f
                             typeface = android.graphics.Typeface.DEFAULT_BOLD
                             val gdBtn = GradientDrawable().apply {
-                                setColor(Color.parseColor("#FFFFFF"))
-                                cornerRadius = dp(6).toFloat()
-                                setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                                setColor(Color.parseColor("#EFF6FF"))
+                                cornerRadius = dp(8).toFloat()
+                                setStroke(dp(1), Color.parseColor("#BFDBFE"))
                             }
                             background = gdBtn
-                            setPadding(dp(10), dp(5), dp(10), dp(5))
+                            setPadding(dp(10), dp(6), dp(10), dp(6))
                             setOnClickListener {
                                 restoreCard(card.key)
                                 renderContent()
