@@ -12,6 +12,7 @@ import {
   resolveUserTaskSpreadsheet,
   fetchAndSyncTasksFromFileToSheet,
   syncTaskStatusToFileToSheet,
+  isNoiseTaskTitle,
 } from "@/lib/task-hub-helper";
 
 /**
@@ -61,13 +62,11 @@ export async function GET(req: NextRequest) {
       orderDirection: "DESC",
     }).catch(() => ({ rows: [] }));
 
-    // 3. 소프트 삭제 필터링, 더미 항목 및 레거시 요약 절단 행, 단순 택배 알림톡 제거
+    // 3. 소프트 삭제 필터링, 더미 항목 및 레거시 요약 절단 행, 단순 택배/공지/스팸 알림 제거
     const activeRows = (res.rows || []).filter((r: any) => {
       if (r.deleted_at) return false;
       const t = String(r.title || "").trim();
-      if (!t || /^\[후속\s*조치\s*\d*\]$/i.test(t) || t.startsWith("(없음")) return false;
-      if (t.includes("연탄맥 설정 환경 문제로 인한 개발 지연 해결 방안")) return false;
-      if (t.includes("딩동♬") || t.includes("집배송 안내") || t.includes("롯데택배로 수거")) return false;
+      if (!t || isNoiseTaskTitle(t)) return false;
       return true;
     });
 
@@ -88,8 +87,8 @@ export async function GET(req: NextRequest) {
     ]);
 
     const filteredFtsTasks = ftsTasks.filter((ft: any) => {
-      const ftTitle = String(ft.title || "");
-      if (ftTitle.includes("딩동♬") || ftTitle.includes("집배송 안내") || ftTitle.includes("롯데택배로 수거")) {
+      const ftTitle = String(ft.title || "").trim();
+      if (!ftTitle || isNoiseTaskTitle(ftTitle)) {
         return false;
       }
       if (sourceFilter && sourceFilter !== "ALL") {

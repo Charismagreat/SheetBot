@@ -30,6 +30,7 @@ import {
   parseActionItems,
   autoResolveMissedCallTasks,
 } from "@/lib/task-hub-helper";
+import { detectAndAutoCloseTasksFromOutbound } from "@/lib/task-ai-intelligence";
 import {
   ingestContactSignal,
   generateCounterpartyVerificationKit,
@@ -815,7 +816,7 @@ async function triggerAiAudioAnalysis(params: {
 첨부된 통화 녹음 파일("${fileName}")의 음성을 분석하여, 통화 참여자인 '본인(기기 소유자)'과 '상대방(${contactName})'의 발화를 타임라인 순서대로 명확히 구분하여 다음 JSON 포맷으로만 답변하세요. 마크다운 따옴표나 기타 텍스트 없이 순수 JSON만 반환하세요:
 {
   "summary": "1. [주요 문의 및 통화 목적]\\n2. [협의 및 결정 사항]\\n3. [기타 특이사항]",
-  "actionItems": "• [후속 조치 1]\\n• [후속 조치 2]",
+  "actionItems": "• [본인이 실제로 수행해야 할 구체적 비즈니스 후속 조치만 작성. 없으면 빈 문자열 \\"\\"]",
   "transcript": "[상대방 (${contactName})]: [발화 내용]\\n[본인]: [발화 내용]\\n..."${vipJsonSchemaExt}
 }
 
@@ -832,7 +833,11 @@ async function triggerAiAudioAnalysis(params: {
    - 현장/업무상 일시적 조급함(situationalStress)과 대인 비우호(interpersonalHostility)는 엄격히 구분하세요.
 ${channelGuide}
 ${voiceProfileHint}
-3. 전사(transcript)는 반드시 두 참여자의 대화를 한 문장/발화 단위로 번갈아가며 타임라인 순으로 화자 분리하여 전사해야 합니다. 화자 분리 없이 한 문단으로 뭉뚱그려 작성하면 안 됩니다.`;
+3. 전사(transcript)는 반드시 두 참여자의 대화를 한 문장/발화 단위로 번갈아가며 타임라인 순으로 화자 분리하여 전사해야 합니다. 화자 분리 없이 한 문단으로 뭉뚱그려 작성하면 안 됩니다.
+4. 후속 조치(actionItems) 엄격 작성 규칙:
+   - 본인이 실제로 수행해야 할 명확한 비즈니스 약속·업무(견적/자료 송부, 콜백 약속, 미팅 일정 조율, 발주/입금/정산 처리 등)가 있을 때만 작성하세요.
+   - 스팸·텔레마케팅·광고 전화, 단순 안부/인사, 통화 중 이미 완료·종결된 문의, 용건이 불분명한 짧은 통화에서는 억지로 할 일을 만들지 말고 반드시 빈 문자열("")을 반환하세요.
+   - "스팸 차단 등록", "수신 거부 등록", "필요 시 재연락" 같은 기계적 권고 문구는 절대 작성하지 마세요.`;
 
     let rawText = "";
     let isBatchSuccess = false;
@@ -955,8 +960,8 @@ ${voiceProfileHint}
       rawText = rawText.replace(/^```\s*/, "").replace(/\s*```$/, "");
     }
 
-    let summary = "1. 통화 확인 완료\n2. 후속 조치 요망\n3. 상세 내용 녹음 참조";
-    let actionItems = "• 담당자 확인 필요";
+    let summary = "1. 통화 확인 완료\n2. 상세 내용 녹음 참조";
+    let actionItems = "";
     let transcript = "음성 분석 완료";
     let parsedJson: any = null;
 
@@ -1071,6 +1076,16 @@ ${voiceProfileHint}
     // 1. 통화 완료 시 기존 부재중 전화 할 일이 있었다면 자동 해결(DONE) 처리
     await autoResolveMissedCallTasks(cleanEmail, contactName).catch((e: any) =>
       console.warn("[AiAudioAnalysis] autoResolveMissedCallTasks error:", e.message)
+    );
+
+    // 1-2. 통화 요약/전사에 기존 과업 완료 단서가 있으면 AI 자동 완료 감지 (Zero-Block 백그라운드)
+    void detectAndAutoCloseTasksFromOutbound({
+      userEmail: cleanEmail,
+      outboundText: `${summary}\n${transcript.slice(0, 300)}`,
+      contactName,
+      channel: "CALL",
+    }).catch((e: any) =>
+      console.warn("[AiAudioAnalysis] detectAndAutoCloseTasksFromOutbound warning:", e?.message)
     );
 
     // 2. 추출된 Action Items를 스마트 할 일 대장에 자동 등록

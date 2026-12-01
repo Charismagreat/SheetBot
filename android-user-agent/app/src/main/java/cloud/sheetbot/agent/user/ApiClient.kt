@@ -4356,6 +4356,89 @@ object ApiClient {
         false
     }
 
+    data class TaskBriefingResult(
+        val success: Boolean,
+        val pendingCount: Int = 0,
+        val staleCount: Int = 0,
+        val briefingText: String = "",
+        val top3Titles: List<String> = emptyList(),
+        val aiGenerated: Boolean = false
+    )
+
+    /**
+     * 🚫 특정 할 일을 "할일 아님"으로 AI 학습 및 제외 (POST /api/user/tasks/feedback)
+     */
+    suspend fun sendTaskNotATaskFeedback(
+        userEmail: String,
+        taskId: Long,
+        title: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
+        val json = JSONObject().apply {
+            if (taskId > 0) put("taskId", taskId)
+            put("title", title)
+            put("feedbackType", "NOT_A_TASK")
+        }
+        val body = json.toString().toRequestBody(JSON_MEDIA_TYPE)
+        for (host in hosts) {
+            try {
+                val reqBuilder = Request.Builder()
+                    .url("$host/api/user/tasks/feedback")
+                    .post(body)
+                if (userEmail.isNotBlank()) reqBuilder.addHeader("x-sheetbot-user-email", userEmail)
+                client.newCall(reqBuilder.build()).execute().use { res ->
+                    val resStr = res.body?.string() ?: ""
+                    val resJson = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
+                    if (res.isSuccessful && resJson.optBoolean("success", false)) {
+                        return@withContext true
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        false
+    }
+
+    /**
+     * 🎯 관계 인텔리전스 연동 AI 모닝 브리핑 & 오늘의 핵심 Top 3 조회 (GET /api/user/tasks/briefing)
+     */
+    suspend fun fetchTaskBriefing(userEmail: String): TaskBriefingResult = withContext(Dispatchers.IO) {
+        if (userEmail.isBlank()) return@withContext TaskBriefingResult(success = false)
+        val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
+        for (host in hosts) {
+            try {
+                val req = Request.Builder()
+                    .url("$host/api/user/tasks/briefing")
+                    .get()
+                    .addHeader("x-sheetbot-user-email", userEmail)
+                    .build()
+                client.newCall(req).execute().use { res ->
+                    val resStr = res.body?.string() ?: ""
+                    val json = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
+                    if (res.isSuccessful && json.optBoolean("success", false)) {
+                        val top3Arr = json.optJSONArray("top3")
+                        val titles = mutableListOf<String>()
+                        if (top3Arr != null) {
+                            for (i in 0 until top3Arr.length()) {
+                                val obj = top3Arr.optJSONObject(i)
+                                val t = obj?.optString("title", "")?.trim().orEmpty()
+                                if (t.isNotBlank()) titles.add(t)
+                            }
+                        }
+                        return@withContext TaskBriefingResult(
+                            success = true,
+                            pendingCount = json.optInt("pendingCount", 0),
+                            staleCount = json.optInt("staleCount", 0),
+                            briefingText = json.optString("briefingText", "").trim(),
+                            top3Titles = titles,
+                            aiGenerated = json.optBoolean("aiGenerated", false)
+                        )
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        TaskBriefingResult(success = false)
+    }
+
     /**
      * 🤖 할 일(과업) 맥락에 맞춘 AI 추천 답장 문구 3종 생성 (POST /api/user/tasks/suggest-reply)
      */

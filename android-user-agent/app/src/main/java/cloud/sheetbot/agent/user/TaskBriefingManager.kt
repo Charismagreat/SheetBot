@@ -48,6 +48,27 @@ object TaskBriefingManager {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // 1순위: AI 모닝 브리핑 & 오늘의 핵심 Top 3 API 호출
+                val aiBriefing = ApiClient.fetchTaskBriefing(userEmail)
+                if (aiBriefing.success) {
+                    context.getSharedPreferences("sheetbot_prefs", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString(PREF_KEY_LAST_BRIEFING_DATE, todayStr)
+                        .apply()
+
+                    if (aiBriefing.pendingCount > 0 && aiBriefing.briefingText.isNotBlank()) {
+                        showAiBriefingNotification(
+                            context = context,
+                            totalPending = aiBriefing.pendingCount,
+                            staleCount = aiBriefing.staleCount,
+                            briefingText = aiBriefing.briefingText
+                        )
+                        Log.i(TAG, "🎉 [AI 데일리 모닝 브리핑 발행 완료] 미완료: ${aiBriefing.pendingCount}건, 장기: ${aiBriefing.staleCount}건")
+                    }
+                    return@launch
+                }
+
+                // 2순위 폴백: 기존 단순 할 일 목록 기반 브리핑
                 val result = ApiClient.fetchTasks(userEmail, "PENDING")
                 if (!result.success) return@launch
 
@@ -77,6 +98,54 @@ object TaskBriefingManager {
                 Log.w(TAG, "모닝 브리핑 체크 실패: ${e.localizedMessage}")
             }
         }
+    }
+
+    private fun showAiBriefingNotification(
+        context: Context,
+        totalPending: Int,
+        staleCount: Int,
+        briefingText: String
+    ) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "스마트 할 일 모닝 브리핑",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "매일 아침 AI가 선정한 오늘의 핵심 Top 3 할 일 브리핑을 알려드립니다."
+            }
+            manager.createNotificationChannel(channel)
+        }
+
+        val intent = Intent(context, TasksActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val pendingIntent = PendingIntent.getActivity(context, 0, intent, flags)
+
+        val title = if (staleCount > 0) {
+            "🎯 [SheetBot AI 브리핑] 미완료 ${totalPending}건 (장기 ${staleCount}건)"
+        } else {
+            "🎯 [SheetBot AI 브리핑] 오늘의 핵심 할 일 (${totalPending}건)"
+        }
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(briefingText.lineSequence().firstOrNull() ?: briefingText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(briefingText))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        manager.notify(NOTIFICATION_ID, notification)
     }
 
     private fun showNotification(

@@ -366,8 +366,8 @@ export async function processPendingBatchJobs(): Promise<{
             // [MEETING] 회의록 대장 수거 (B: 회의명/주제, C: 참석자, F: 3줄 요약, G: 결정사항/Action Items, H: 화자별 전사록)
             let meetingTitle = '회의록';
             let participants = '본인, 참석자';
-            let summary = '1. 회의 안건 확인\n2. 주요 논의 진행\n3. 후속 과제 도출';
-            let actionItems = '• 담당자 확인 필요';
+            let summary = '1. 회의 안건 확인\n2. 주요 논의 진행';
+            let actionItems = '';
             let transcript = '회의 음성 분석 완료';
 
             try {
@@ -448,8 +448,8 @@ export async function processPendingBatchJobs(): Promise<{
             });
           } else {
             // [RECORDING] 통화 녹음 대장 수거 (E: 요약, F: Action Items, G: 전사문)
-            let summary = '1. 통화 확인 완료\n2. 후속 조치 요망\n3. 상세 내용 녹음 참조';
-            let actionItems = '• 담당자 확인 필요';
+            let summary = '1. 통화 확인 완료\n2. 상세 내용 녹음 참조';
+            let actionItems = '';
             let transcript = '음성 분석 완료';
             let parsedRecordingJson: any = null;
 

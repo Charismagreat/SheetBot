@@ -11,6 +11,12 @@ import { HOST_KNOWN_SHEET_IDS } from "@/lib/sheet-binding-helper";
 import { setupDatabase } from "@/lib/setup-db";
 import { realtimeHub } from "@/lib/realtime-hub";
 import { getKoreanTimeString } from "@/lib/date-utils";
+import {
+  getUserTaskIgnoreProfile,
+  shouldBlockByUserIgnoreProfile,
+  buildIgnorePromptHint,
+  tryMergeWithExistingPendingTask,
+} from "@/lib/task-ai-intelligence";
 
 export interface TaskItemInput {
   userEmail: string;
@@ -154,6 +160,57 @@ export async function resolveUserTaskSpreadsheet(userEmail: string): Promise<str
   return null;
 }
 
+const MIN_AI_TASK_CONFIDENCE = 0.75;
+
+/**
+ * 할 일로 등록·노출되어서는 안 되는 노이즈/스팸/시스템알림/기계적 더미 제목 판별 (전역 단일 기준)
+ */
+export function isNoiseTaskTitle(rawTitle: string): boolean {
+  const t = String(rawTitle || "").replace(/\uFFFD+/g, "").trim();
+  if (t.length < 4) return true;
+
+  // 1. 무의미한 더미/빈 후속조치 문구
+  if (
+    /^(?:\[후속\s*조치\s*\d*\]|\(없음[^)]*\)|\(후속\s*조치\s*없음\)|없음(?:\s|$|-)|해당\s*없음|특이사항\s*없음)$/i.test(
+      t
+    )
+  ) {
+    return true;
+  }
+  if (
+    /담당자\s*확인\s*필요|확인\s*완료|특이사항\s*없음|별도\s*후속\s*조치\s*없음|후속\s*조치\s*없음|할\s*일\s*없음|추가\s*조치\s*불필요/i.test(
+      t
+    )
+  ) {
+    return true;
+  }
+
+  // 2. 통화 녹음 AI가 스팸/단순 통화에서 억지로 만든 기계적 권고
+  if (
+    /스팸\s*(?:의심\s*)?(?:번호\s*)?(?:수신\s*)?차단|수신\s*거부\s*등록|불필요한\s*(?:마케팅|텔레마케팅|영업|광고성?)\s*전화|텔레마케팅\/영업\s*전화|필요\s*시\s*상대방.*재(?:연락|발신)|관련\s*문의\s*필요\s*시.*재연락\s*여부\s*확인/i.test(
+      t
+    )
+  ) {
+    return true;
+  }
+
+  // 3. 택배/결제수단 등록/보험 갱신/대량 공지/뉴스 스크랩 등 시스템 알림·비할일 패턴
+  if (
+    /딩동♬|집배송\s*안내|롯데택배로\s*수거|결제수단이?\s*(?:등록|변경|해지)되었습니다|모바일\s*갱신안내|역량강화교육\s*안내|무료수신거부|수신거부\s*080|\(광고\)|\[광고\]|연탄맥 설정 환경 문제로 인한 개발 지연 해결 방안/i.test(
+      t
+    )
+  ) {
+    return true;
+  }
+
+  // 4. 신문/뉴스 스크랩 패턴
+  if (/\(\d{1,2}월\s*\d{1,2}일\s*[가-힣]{2,8}(?:신문|경제|일보)\)/.test(t)) {
+    return true;
+  }
+
+  return false;
+}
+
 /**
  * 스마트 통합 할 일 허브에 신규 과업 원자적 등록 (DB + 구글 시트 마스터 대장)
  */
@@ -165,7 +222,11 @@ export async function createTaskItem(input: TaskItemInput): Promise<{ success: b
     const priority = normalizePriority(input.priority);
     const status = "PENDING";
     const taskId = Date.now();
-    const finalTitle = (input.taskTitle || input.title || "새로운 할 일").trim();
+    const finalTitle = (input.taskTitle || input.title || "").trim();
+    if (!finalTitle || isNoiseTaskTitle(finalTitle)) {
+      console.log(`[TaskHubHelper] 🛡️ Noise task blocked before insert: "${finalTitle}"`);
+      return { success: false };
+    }
     const finalSourceId = input.sourceRef || input.sourceId || null;
     // 🛡️ 중복 방어 키 생성 (사용자 + 출처식별자 + 할일제목)
     const idempotencyKey = `${cleanEmail}::${finalSourceId || 'none'}::${finalTitle}`;
@@ -375,14 +436,7 @@ export function parseActionItems(actionItemsText: string): ParsedTaskItem[] {
 
   for (const line of lines) {
     const cleaned = line.replace(/^[•\-\*\d\.\s]+/, "").trim();
-    if (
-      cleaned.length >= 4 &&
-      !cleaned.includes("확인 완료") &&
-      !cleaned.includes("특이사항 없음") &&
-      !/^\[후속\s*조치\s*\d*\]$/i.test(cleaned) &&
-      !cleaned.startsWith("(없음") &&
-      !cleaned.startsWith("없음 -")
-    ) {
+    if (cleaned.length >= 4 && !isNoiseTaskTitle(cleaned)) {
       let priority: "URGENT 🔴" | "HIGH 🟡" | "NORMAL ⚪" = "NORMAL ⚪";
       if (cleaned.includes("긴급") || cleaned.includes("당일") || cleaned.includes("즉시")) {
         priority = "URGENT 🔴";
@@ -583,8 +637,8 @@ function unwrapMessageTasksJson(rawText: string): any {
 }
 
 /**
- * 광고, OTP 인증번호, 단순 입출금/결제 알림, 택배 배송 완료 등 할 일 추출 제외 대상인지 판별
- * 또한 실질적인 업무 요청/일정/확인/회신 단서가 포함되어 있는지 1차 고속 필터링 (Zero-Waste Token Guard)
+ * 광고, OTP 인증번호, 단순 입출금/결제 알림, 택배 배송 완료, 시스템 공지, 뉴스 스크랩, 사적 잡담 등
+ * 할 일 추출 제외 대상인지 판별하고, 실질적인 업무 요청 단서가 있는지 1차 고속 필터링 (Zero-Waste Token Guard)
  */
 export function isActionableBusinessMessage(rawMessage: string): boolean {
   if (!rawMessage) return false;
@@ -602,7 +656,7 @@ export function isActionableBusinessMessage(rawMessage: string): boolean {
 
   // 2. 일회용 인증번호(OTP), 보안코드, 단순 로그인 알림 제외
   if (
-    /인증번호|보안코드|확인코드|본인확인.*\[\d{4,6}\]|\[\d{4,6}\].*인증|verification\s*code|새로운\s*기기에서\s*로그인|보안\s*알림/i.test(
+    /인증번호|보안코드|확인코드|본인확인.*\[\d{4,6}\]|\[\d{4,6}\].*인증|verification\s*code|새로운\s*기기에서\s*로그인|보안\s*알림|본인인증이\s*완료되었습니다/i.test(
       text
     )
   ) {
@@ -611,7 +665,7 @@ export function isActionableBusinessMessage(rawMessage: string): boolean {
 
   // 3. 단순 택배 수거/발송/집배송/배달 완료 시스템 알림 제외
   if (
-    /택배.*배송.*완료|배달이?\s*완료되었습니다|집배송\s*안내|수거되어\s*발송|딩동♬|택배입니다|택배\s*배송은\s*발송일로부터/i.test(
+    /택배.*배송.*완료|배달이?\s*완료되었습니다|배송이?\s*출발하였습니다|집배송\s*안내|수거되어\s*발송|딩동♬|택배입니다|택배\s*배송은\s*발송일로부터/i.test(
       text
     )
   ) {
@@ -624,9 +678,16 @@ export function isActionableBusinessMessage(rawMessage: string): boolean {
     return false;
   }
 
-  // 4. 순수 은행 입출금 / 카드 결제 승인 알림 제외 (단, 사람이 직접 요청하는 문장이 함께 있는 경우는 허용)
+  // 4. 순수 은행 입출금 / 카드 결제 승인 / 결제수단 등록 알림 제외
+  if (
+    /결제수단이?\s*(?:등록|변경|해지)되었습니다|자동이체\s*(?:등록|출금|예정)\s*안내|이용대금\s*명세서|청구서가?\s*발행/i.test(
+      text
+    )
+  ) {
+    return false;
+  }
   const isBankOrCardAlert =
-    /(?:신한|국민|KB|우리|하나|농협|NH|기업|IBK|카카오뱅크|토스뱅크|새마을|우체국|수협|신협|씨티|SC제일|현대카드|삼성카드|롯데카드|비씨카드|BC카드)[\s\S]{0,40}(?:입금|출금|승인|잔액|체크|결제)/i.test(
+    /(?:신한|국민|KB|우리|하나|농협|NH|기업|IBK|카카오뱅크|토스뱅크|새마을|우체국|수협|신협|씨티|SC제일|현대카드|삼성카드|롯데카드|비씨카드|BC카드|스마일페이|네이버페이|카카오페이)[\s\S]{0,40}(?:입금|출금|승인|잔액|체크|결제|등록)/i.test(
       text
     );
   const hasHumanRequestVerb =
@@ -635,9 +696,30 @@ export function isActionableBusinessMessage(rawMessage: string): boolean {
     return false;
   }
 
-  // 5. 업무 요청·회신·일정·서류·결제/발주 단서 포함 여부 검사
+  // 5. 신문/뉴스 스크랩, 기관/보험/택시 일괄 안내 공지 제외
+  if (/\(\d{1,2}월\s*\d{1,2}일\s*[가-힣]{2,8}(?:신문|경제|일보)\)|조간\s*브리핑|주요\s*뉴스\s*브리핑/.test(text)) {
+    return false;
+  }
+  if (
+    /모바일\s*갱신안내|보험\s*만기\s*안내|역량강화교육\s*안내|콜택시입니다|예약콜\s*상담\s*과정에서|고객님,\s*안녕하십니까\.\s*언제나\s*변함없이/i.test(
+      text
+    )
+  ) {
+    return false;
+  }
+
+  // 6. 사적 농담/단순 인사·안부 제외 (명시적 업무 서류·정산·일정 요청 키워드가 없는 경우)
+  const hasFormalBizArtifact =
+    /견적서?|발주서?|세금계산서|계산서|거래명세서|계약서|제안서|도면|샘플|정산|입금\s*확인|출고|납품|미팅|회의|방문\s*일정|콜백|회신/.test(
+      text
+    );
+  if (/(?:맛점|굿모닝|좋은\s*아침|즐거운\s*주말|수고하셨|ㅋㅋ|ㅎㅎ|선물\s*안\s*보내)/.test(text) && !hasFormalBizArtifact) {
+    return false;
+  }
+
+  // 7. 실질적인 업무 요청·회신·일정·서류·정산 단서 포함 여부 검사 (단독 '?', '오늘', '내일', '결제', '예약' 등 과잉 매칭 제거)
   const actionableCueRegex =
-    /부탁|요청|주세요|주시면|바랍니다|바래요|요망|확인해|체크해|알려주|보내주|전달해|회신|답장|연락|전화|콜백|통화|견적|발주|세금계산서|계산서|거래명세서|영수증|계약서|제안서|시안|도면|샘플|파일|자료|송금|입금|결제|정산|환불|출고|납품|배송|발송|주문|예약|접수|수정|변경|취소|미팅|회의|방문|출장|일정|약속|내일|모레|오늘|금일|명일|이번\s*주|다음\s*주|월요일|화요일|수요일|목요일|금요일|\d{1,2}월\s*\d{1,2}일|\d{1,2}시\s*(?:반|\d{1,2}분)?|까지|언제|가능한가요|가능할까요|되나요|\?/;
+    /부탁|요청|주세요|주시면|바랍니다|바래요|요망|확인해|체크해|알려주|보내주|송부해|전달해|발행해|회신|답장|콜백|연락\s*주|전화\s*주|견적서?|발주서?|세금계산서|거래명세서|계약서|제안서|시안|도면|샘플|입금\s*확인|정산\s*(?:요청|부탁|확인)|환불\s*(?:요청|처리)|출고\s*(?:요청|일정|확인)|납품\s*(?:일정|요청|확인)|수정\s*(?:요청|부탁)|검토\s*(?:요청|부탁)|미팅\s*(?:일정|잡|요청|가능)|회의\s*(?:일정|요청)|방문\s*(?:일정|예정|요청)|가능한가요|가능할까요/;
 
   return actionableCueRegex.test(text);
 }
@@ -680,45 +762,6 @@ function inferDueDateFromText(text: string): string | undefined {
   return undefined;
 }
 
-/**
- * AI Caller 지연/오류 시 즉시 작동하는 결정론적 규칙 기반 할 일 추출 폴백 (Heuristic Fallback)
- */
-function extractTasksFromMessageHeuristic(
-  cleanText: string,
-  senderLabel: string,
-  sourceType: "SMS" | "KAKAO" | "EMAIL"
-): Array<{ title: string; dueDate?: string; priority: string; badgeText: string }> {
-  const dueDate = inferDueDateFromText(cleanText);
-  const isUrgent = /긴급|급한|급히|즉시|당장|오늘까지|금일\s*중|바랍니다/.test(cleanText);
-  const priority = isUrgent ? "URGENT 🔴" : "HIGH 🟡";
-  const prefix = senderLabel && senderLabel !== "미등록 연락처" ? `[${senderLabel}] ` : "";
-
-  let summary = cleanText
-    .replace(/\s+/g, " ")
-    .trim();
-  if (summary.length > 56) {
-    summary = summary.slice(0, 56) + "...";
-  }
-
-  let badgeText =
-    sourceType === "KAKAO" ? "카톡 요청" : sourceType === "EMAIL" ? "이메일 요청" : "문자 요청";
-  if (/견적|발주|단가/.test(cleanText)) badgeText = "견적/발주";
-  else if (/세금계산서|계산서|입금|송금|결제|정산/.test(cleanText)) badgeText = "정산/계산서";
-  else if (/계약서|계약|협약|법률|서류|검토/.test(cleanText)) badgeText = "계약/서류";
-  else if (/미팅|회의|방문|일정|약속|\d{1,2}시/.test(cleanText)) badgeText = "일정/약속";
-  else if (/연락|전화|콜백|회신|답장/.test(cleanText)) badgeText = "회신요망";
-  else if (/출고|납품|배송|발송/.test(cleanText)) badgeText = "출고/납품";
-
-  return [
-    {
-      title: `${prefix}${summary}`,
-      dueDate,
-      priority,
-      badgeText,
-    },
-  ];
-}
-
 function extractPhoneFromMessageBody(text: string): string | undefined {
   if (!text) return undefined;
   const m = text.match(
@@ -732,6 +775,61 @@ function extractPhoneFromMessageBody(text: string): string | undefined {
   if (d.length === 10 && d.startsWith("0")) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
   if (d.length === 9 && d.startsWith("02")) return `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}`;
   return m[1].trim();
+}
+
+export interface AiExtractedTaskCandidate {
+  title: string;
+  dueDate?: string;
+  priority: string;
+  badgeText?: string;
+  confidence?: number;
+}
+
+/**
+ * AI 할 일 추출 JSON 결과를 엄격하게 검증(isActionable + confidence >= 0.75 + 노이즈 차단)하여 통과된 항목만 반환
+ */
+export function filterAiExtractedTasks(
+  parsed: any,
+  cleanText: string,
+  defaultBadge: string,
+  minConfidence = MIN_AI_TASK_CONFIDENCE
+): AiExtractedTaskCandidate[] {
+  if (!parsed || typeof parsed !== "object") return [];
+  if (parsed.isActionable === false) return [];
+
+  const rootConfidence =
+    typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
+      ? parsed.confidence
+      : undefined;
+  if (rootConfidence !== undefined && rootConfidence < minConfidence) {
+    return [];
+  }
+
+  if (!Array.isArray(parsed.tasks)) return [];
+
+  const out: AiExtractedTaskCandidate[] = [];
+  for (const item of parsed.tasks.slice(0, 3)) {
+    const t = String(item?.title || "").trim();
+    if (!t || t.length < 4 || isNoiseTaskTitle(t)) continue;
+
+    const itemConf =
+      typeof item?.confidence === "number" && Number.isFinite(item.confidence)
+        ? item.confidence
+        : rootConfidence ?? 0.8;
+    if (itemConf < minConfidence) continue;
+
+    out.push({
+      title: t,
+      dueDate:
+        item?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.dueDate).trim())
+          ? String(item.dueDate).trim()
+          : inferDueDateFromText(cleanText),
+      priority: String(item?.priority || "HIGH"),
+      badgeText: String(item?.badgeText || "").trim() || defaultBadge,
+      confidence: itemConf,
+    });
+  }
+  return out;
 }
 
 /**
@@ -761,6 +859,22 @@ export async function extractAndCreateTasksFromMessage(
 
     const resolvedPhone = input.contactPhone || extractPhoneFromMessageBody(cleanText);
 
+    // 0. 개인화 AI 필터 학습 프로필 조회 (과거 2회 이상 '할일 아님' 처리된 발신자/채팅방은 0토큰 즉시 차단)
+    const ignoreProfile = await getUserTaskIgnoreProfile(input.userEmail);
+    if (
+      shouldBlockByUserIgnoreProfile(ignoreProfile, {
+        contactName: input.contactName,
+        chatRoomName: input.chatRoomName,
+        contactPhone: resolvedPhone,
+      })
+    ) {
+      console.log(
+        `[TaskHubHelper] 🛡️ Blocked by personalized ignore profile: ${senderLabel} (${input.sourceType})`
+      );
+      return { extractedCount: 0, taskIds };
+    }
+    const ignorePromptHint = buildIgnorePromptHint(ignoreProfile);
+
     const channelLabel =
       input.sourceType === "KAKAO"
         ? "카카오톡"
@@ -775,14 +889,10 @@ export async function extractAndCreateTasksFromMessage(
         : "문자 요청";
     const todayIso = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-    let extractedTasks: Array<{
-      title: string;
-      dueDate?: string;
-      priority: string;
-      badgeText?: string;
-    }> = [];
+    let extractedTasks: AiExtractedTaskCandidate[] = [];
 
-    // 1. 이지데스크 표준 AI Caller 호출 (6초 타임아웃 방어 + 2중 언래핑)
+    // 1. 이지데스크 표준 AI Caller 호출 (8초 타임아웃 방어 + 2중 언래핑 + 신뢰도 게이트)
+    // ⚠️ AI 실패/타임아웃 시 무차별 휴리스틱 강제 등록을 하지 않고 안전하게 스킵하여 노이즈 0% 보장
     try {
       const prompt = [
         `오늘 날짜: ${todayIso}`,
@@ -793,62 +903,35 @@ export async function extractAndCreateTasksFromMessage(
         cleanText.slice(0, 900),
         `"""`,
         ``,
-        `위 메시지에서 수신자(사용자)가 처리해야 할 실질적인 업무 할 일(Action Item: 견적/자료 발송, 회신/콜백, 미팅/방문 일정, 발주/출고/입금/세금계산서 처리, 계약/서류 검토, 확인 요청 등)만 추출하여 아래 JSON 형식으로만 응답하세요.`,
-        `단순 인사, 광고, 뉴스레터, 단순 알림, 할 일이 없는 내용이면 {"tasks": []}를 반환하세요.`,
-        `할 일 제목(title)에는 발신자명과 핵심 행동을 50자 이내로 명확히 작성하세요 (예: "[${senderLabel}] 수정 견적서 확인 및 회신 발송").`,
-        `JSON 형식:`,
-        `{"tasks":[{"title":"할 일 내용","dueDate":"YYYY-MM-DD 또는 빈 문자열","priority":"URGENT 또는 HIGH 또는 NORMAL","badgeText":"견적/발주 | 일정/약속 | 회신요망 | 정산/계산서 | 계약/서류 | ${defaultBadge} 중 택1"}]}`,
+        `[엄격한 분류 기준]`,
+        `1) 할 일(isActionable=true): 수신자(본인)에게 직접적인 업무 행동(견적/자료/세금계산서 발송, 개별 회신/콜백, 본인 참여 미팅/방문 일정 확정, 발주/출고/입금/계약 검토 요청)을 요구하는 메시지만 추출하세요.`,
+        `2) 할 일 아님(isActionable=false, tasks=[]): 단체방 일반 공지/뉴스 스크랩/특강·세미나 일괄 안내, 시스템 알림톡(결제수단 등록/갱신 안내/택배/인증번호), 단순 인사·안부·농담, 수신자가 직접 처리할 행동이 없는 정보 공유.`,
+        `3) 확신도(confidence)를 0.0~1.0 사이 숫자로 엄격히 평가하세요. 애매하면 0.5 이하를 부여하고 tasks를 비우세요.`,
+        `4) 할 일 제목(title)에는 발신자명과 핵심 행동을 50자 이내로 명확히 작성하세요 (예: "[${senderLabel}] 수정 견적서 확인 및 회신 발송").`,
+        ...(ignorePromptHint ? [``, ignorePromptHint] : []),
+        `JSON 형식으로만 응답:`,
+        `{"isActionable":true,"confidence":0.9,"reason":"판단 근거 1줄","tasks":[{"title":"할 일 내용","dueDate":"YYYY-MM-DD 또는 빈 문자열","priority":"URGENT 또는 HIGH 또는 NORMAL","badgeText":"견적/발주 | 일정/약속 | 회신요망 | 정산/계산서 | 계약/서류 | ${defaultBadge} 중 택1","confidence":0.9}]}`,
       ].join("\n");
 
       const aiRes = await Promise.race([
         callAiCaller(prompt, {
           caller: "sheetbot-message-task-extractor",
           temperature: 0.1,
-          maxOutputTokens: 350,
+          maxOutputTokens: 380,
         }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
       ]);
 
       if (aiRes && aiRes.text) {
         const parsed = unwrapMessageTasksJson(aiRes.text);
-        if (parsed && Array.isArray(parsed.tasks)) {
-          for (const item of parsed.tasks.slice(0, 3)) {
-            const t = String(item?.title || "").trim();
-            if (t.length >= 4 && !t.startsWith("(없음") && !t.includes("할 일 없음")) {
-              extractedTasks.push({
-                title: t,
-                dueDate:
-                  item?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.dueDate).trim())
-                    ? String(item.dueDate).trim()
-                    : inferDueDateFromText(cleanText),
-                priority: String(item?.priority || "HIGH"),
-                badgeText: String(item?.badgeText || "").trim() || defaultBadge,
-              });
-            }
-          }
-        } else {
-          // JSON 파싱에 실패한 경우 규칙 기반 폴백 작동
-          extractedTasks = extractTasksFromMessageHeuristic(
-            cleanText,
-            senderLabel,
-            input.sourceType
-          );
-        }
+        extractedTasks = filterAiExtractedTasks(parsed, cleanText, defaultBadge);
       } else {
-        // AI 타임아웃 시 규칙 기반 폴백 작동
-        extractedTasks = extractTasksFromMessageHeuristic(
-          cleanText,
-          senderLabel,
-          input.sourceType
+        console.log(
+          `[TaskHubHelper] ⏭️ AI task extractor timed out or empty for ${input.sourceType} (${senderLabel}). Skipping to avoid noise.`
         );
       }
     } catch (aiErr: any) {
-      console.warn("[TaskHubHelper] AI task extraction fallback:", aiErr?.message);
-      extractedTasks = extractTasksFromMessageHeuristic(
-        cleanText,
-        senderLabel,
-        input.sourceType
-      );
+      console.warn("[TaskHubHelper] AI task extraction skipped on error:", aiErr?.message);
     }
 
     if (extractedTasks.length === 0) {
@@ -865,6 +948,27 @@ export async function extractAndCreateTasksFromMessage(
       : cleanText;
 
     for (const task of extractedTasks) {
+      const resolvedContactName =
+        input.contactName && input.contactName !== "미등록 연락처"
+          ? input.contactName
+          : input.chatRoomName || senderLabel;
+
+      // 크로스 채널 AI 맥락 병합: 동일 고객의 기존 PENDING 할일과 같은 용건이면 중복 카드 대신 병합
+      const mergeRes = await tryMergeWithExistingPendingTask({
+        userEmail: input.userEmail,
+        title: task.title,
+        description: fullDesc,
+        sourceType: input.sourceType,
+        contactName: resolvedContactName,
+        contactPhone: resolvedPhone,
+        dueDate: task.dueDate,
+        priority: task.priority,
+      });
+      if (mergeRes.merged && mergeRes.targetTaskId) {
+        taskIds.push(mergeRes.targetTaskId);
+        continue;
+      }
+
       const created = await createTaskItem({
         userEmail: input.userEmail,
         userPhone: input.userPhone,
@@ -873,10 +977,7 @@ export async function extractAndCreateTasksFromMessage(
         description: fullDesc,
         sourceType: input.sourceType,
         sourceId: baseSourceId,
-        contactName:
-          input.contactName && input.contactName !== "미등록 연락처"
-            ? input.contactName
-            : input.chatRoomName || senderLabel,
+        contactName: resolvedContactName,
         contactPhone: resolvedPhone,
         dueDate: task.dueDate,
         priority: task.priority,
@@ -1194,7 +1295,7 @@ export async function fetchAndSyncTasksFromFileToSheet(
       const fTitle = String(ft.title || "").replace(/\uFFFD+/g, "").trim();
       const norm = normalizeTaskTitleKey(fTitle);
       if (!fTitle || !norm || sbNormSet.has(norm)) continue;
-      if (fTitle.includes("연탄맥 설정 환경 문제로 인한 개발 지연 해결 방안")) continue;
+      if (isNoiseTaskTitle(fTitle)) continue;
       sbNormSet.add(norm);
 
       rowsToInsert.push({

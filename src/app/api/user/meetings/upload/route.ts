@@ -661,6 +661,7 @@ ${voiceProfileHint}
 2. actionItems(결정 사항 및 할 일):
    - 회의 중 언급된 '누가, 언제까지, 무엇을 할 것인지'를 구체적으로 정리하세요.
    - 담당자가 불분명한 경우 '담당자 미정'으로 표시하세요.
+   - 실질적으로 후속 실행이 필요한 할 일이 없는 단순 공유/정보성 회의는 억지로 항목을 만들지 말고 빈 문자열("")을 반환하세요.
 3. transcript(상세 회의록):
    - 화자들의 대화를 타임라인 순서대로 번갈아가며 한 문장/발화 단위로 정확히 분리하여 전사하세요. 문단을 합치지 마세요.`;
 
@@ -745,8 +746,8 @@ ${voiceProfileHint}
 
           let meetingTitle = meetingTopic || "회의록";
           let participants = "본인, 참석자";
-          let summary = "1. 회의 안건 확인\n2. 주요 논의 진행\n3. 후속 과제 도출";
-          let actionItems = "• 담당자 확인 필요";
+          let summary = "1. 회의 안건 확인\n2. 주요 논의 진행";
+          let actionItems = "";
           let transcript = "회의 음성 분석 완료";
 
           try {

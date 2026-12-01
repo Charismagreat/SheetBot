@@ -447,4 +447,29 @@
         android:textStyle="bold"
         android:backgroundTint="#10B981" />
 
+    <!-- 📅 일정/미팅 유형일 때만 노출되는 원탭 구글 캘린더 등록 버튼 -->
+    <Button
+        android:id="@+id/btnActionAddCalendar"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="8dp"
+        android:text="📅 구글 캘린더에 일정 바로 등록"
+        android:textColor="#FFFFFF"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:backgroundTint="#2563EB"
+        android:visibility="gone" />
+
+    <!-- 🚫 AI 개인화 학습: 할 일 아님 (무시 및 제외) 버튼 -->
+    <Button
+        android:id="@+id/btnActionNotATask"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:text="🚫 할 일 아님 (AI 학습 및 제외)"
+        android:textColor="#64748B"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:backgroundTint="#E2E8F0" />
+
 </LinearLayout>

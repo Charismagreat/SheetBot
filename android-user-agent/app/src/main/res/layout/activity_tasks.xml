@@ -148,6 +148,54 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- 🎯 AI 선정 오늘의 핵심 Top 3 브리핑 배너 (로딩 완료 시 자동 노출) -->
+    <LinearLayout
+        android:id="@+id/cardAiTop3Briefing"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:padding="12dp"
+        android:background="#1E293B"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/tvAiBriefingTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="🎯 AI 선정 오늘의 핵심 Top 3"
+                android:textColor="#38BDF8"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvAiBriefingToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="접기 ▲"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:paddingHorizontal="6dp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvAiBriefingBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp"
+            android:lineSpacingExtra="3dp" />
+    </LinearLayout>
+
     <!-- 필터 탭 (진행 중 / 완료 / 전체) 및 우측 정렬 전환 + 추가 버튼 -->
     <LinearLayout
         android:layout_width="match_parent"

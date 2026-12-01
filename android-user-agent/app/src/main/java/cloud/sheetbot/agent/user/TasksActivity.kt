@@ -394,6 +394,8 @@ class TasksActivity : AppCompatActivity() {
         val etReply = view.findViewById<EditText>(R.id.etQuickReplyMessage)
         val btnSendReply = view.findViewById<Button>(R.id.btnSendQuickReplyNow)
         val btnToggleDone = view.findViewById<Button>(R.id.btnActionToggleTaskDone)
+        val btnAddCalendar = view.findViewById<Button>(R.id.btnActionAddCalendar)
+        val btnNotATask = view.findViewById<Button>(R.id.btnActionNotATask)
 
         stopAndReleaseAudioPlayer()
         dialog.setOnDismissListener {
@@ -939,6 +941,44 @@ class TasksActivity : AppCompatActivity() {
             dialog.dismiss()
         }
 
+        // 7. 📅 일정/미팅 할일 원탭 구글 캘린더 등록 버튼
+        val combinedForCal = "${task.title} ${task.description.orEmpty()}"
+        if (Regex("미팅|회의|방문|약속|일정|세미나|인터뷰").containsMatchIn(combinedForCal)) {
+            btnAddCalendar.visibility = View.VISIBLE
+            btnAddCalendar.setOnClickListener {
+                try {
+                    val dateStr = if (!task.dueDate.isNullOrBlank() && Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(task.dueDate)) {
+                        task.dueDate.replace("-", "")
+                    } else {
+                        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.KOREA).format(java.util.Date())
+                    }
+                    val titleEnc = java.net.URLEncoder.encode(task.title.take(60), "UTF-8")
+                    val detailsEnc = java.net.URLEncoder.encode(
+                        "고객: ${task.contactName ?: "-"}\n${task.description.orEmpty().take(200)}",
+                        "UTF-8"
+                    )
+                    val calUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=$titleEnc&dates=${dateStr}T090000/${dateStr}T100000&details=$detailsEnc"
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(calUrl)))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "캘린더 앱을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }
+        } else {
+            btnAddCalendar.visibility = View.GONE
+        }
+
+        // 8. 🚫 할 일 아님 (AI 개인화 필터 학습 및 즉시 제외)
+        btnNotATask.setOnClickListener {
+            dialog.dismiss()
+            allTasks = allTasks.filterNot { it.id == task.id && it.title == task.title }
+            applyFilter()
+            Toast.makeText(this, "🚫 '할 일 아님'으로 AI에 학습하고 제외했습니다.", Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch(Dispatchers.IO) {
+                ApiClient.sendTaskNotATaskFeedback(userEmail, task.id, task.title)
+            }
+        }
+
         dialog.behavior.apply {
             state = BottomSheetBehavior.STATE_EXPANDED
             skipCollapsed = true
@@ -1365,6 +1405,7 @@ class TasksActivity : AppCompatActivity() {
                 if (anySuccess) {
                     allTasks = combinedTasks
                     applyFilter()
+                    loadAiBriefingBanner()
                 } else {
                     val errMsg = sbResult?.error ?: ftsResult?.error ?: "할 일 목록을 불러오지 못했습니다."
                     Toast.makeText(this@TasksActivity, errMsg, Toast.LENGTH_SHORT).show()
@@ -1374,6 +1415,31 @@ class TasksActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 CardInlineLoadingHelper.hide(binding.layoutTasksInlineLoading)
             }
+        }
+    }
+
+    private fun loadAiBriefingBanner() {
+        if (userEmail.isBlank()) return
+        lifecycleScope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) { ApiClient.fetchTaskBriefing(userEmail) }
+                if (res.success && res.pendingCount > 0 && res.briefingText.isNotBlank()) {
+                    binding.cardAiTop3Briefing.visibility = View.VISIBLE
+                    binding.tvAiBriefingTitle.text = if (res.staleCount > 0) {
+                        "🎯 AI 선정 오늘의 핵심 Top ${res.top3Titles.size.coerceAtLeast(1)} (장기 ${res.staleCount}건)"
+                    } else {
+                        "🎯 AI 선정 오늘의 핵심 Top ${res.top3Titles.size.coerceAtLeast(1)}"
+                    }
+                    binding.tvAiBriefingBody.text = res.briefingText
+                    binding.cardAiTop3Briefing.setOnClickListener {
+                        val isVisible = binding.tvAiBriefingBody.visibility == View.VISIBLE
+                        binding.tvAiBriefingBody.visibility = if (isVisible) View.GONE else View.VISIBLE
+                        binding.tvAiBriefingToggle.text = if (isVisible) "펼치기 ▼" else "접기 ▲"
+                    }
+                } else {
+                    binding.cardAiTop3Briefing.visibility = View.GONE
+                }
+            } catch (_: Exception) {}
         }
     }
 
