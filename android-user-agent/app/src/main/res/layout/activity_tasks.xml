@@ -4,16 +4,16 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#0B132B">
+    android:background="#F1F5F9">
 
-    <!-- 상단 앱바 툴바 -->
+    <!-- 상단 앱바 툴바 (라이트모드 고대비) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingHorizontal="16dp"
-        android:background="#1C2541">
+        android:background="#FFFFFF">
 
         <ImageView
             android:id="@+id/btnBack"
@@ -21,7 +21,7 @@
             android:layout_height="32dp"
             android:src="@android:drawable/ic_menu_revert"
             android:contentDescription="뒤로가기"
-            app:tint="#E2E8F0"
+            app:tint="#1E293B"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
 
         <TextView
@@ -40,7 +40,7 @@
             android:layout_height="32dp"
             android:src="@android:drawable/ic_popup_sync"
             android:contentDescription="새로고침"
-            app:tint="#38BDF8"
+            app:tint="#0284C7"
             android:layout_marginEnd="8dp"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
 
@@ -50,9 +50,14 @@
             android:layout_height="32dp"
             android:src="@android:drawable/ic_menu_share"
             android:contentDescription="웹 대시보드 열기"
-            app:tint="#34D399"
+            app:tint="#059669"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E2E8F0" />
 
     <!-- 요약 통계 바 -->
     <LinearLayout
@@ -60,7 +65,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:padding="12dp"
-        android:background="#16203B">
+        android:background="#F8FAFC">
 
         <LinearLayout
             android:id="@+id/cardFilterPending"
@@ -148,7 +153,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 🎯 AI 선정 오늘의 핵심 Top 3 브리핑 배너 (로딩 완료 시 자동 노출) -->
+    <!-- 🎯 AI 선정 오늘의 핵심 Top 3 브리핑 배너 (라이트 인디고 톤) -->
     <LinearLayout
         android:id="@+id/cardAiTop3Briefing"
         android:layout_width="match_parent"
@@ -157,7 +162,7 @@
         android:layout_marginHorizontal="12dp"
         android:layout_marginTop="8dp"
         android:padding="12dp"
-        android:background="#1E293B"
+        android:background="#EEF2FF"
         android:visibility="gone">
 
         <LinearLayout
@@ -172,7 +177,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="🎯 AI 선정 오늘의 핵심 Top 3"
-                android:textColor="#38BDF8"
+                android:textColor="#3730A3"
                 android:textSize="12.5sp"
                 android:textStyle="bold" />
 
@@ -181,8 +186,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="접기 ▲"
-                android:textColor="#94A3B8"
+                android:textColor="#6366F1"
                 android:textSize="11sp"
+                android:textStyle="bold"
                 android:paddingHorizontal="6dp" />
         </LinearLayout>
 
@@ -191,7 +197,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:textColor="#E2E8F0"
+            android:textColor="#1E293B"
             android:textSize="12sp"
             android:lineSpacingExtra="3dp" />
     </LinearLayout>
@@ -227,7 +233,7 @@
             android:textColor="#475569"
             android:textSize="11.5sp"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#F1F5F9"
+            android:backgroundTint="#FFFFFF"
             android:paddingHorizontal="9dp"
             android:paddingVertical="6dp"
             android:layout_marginEnd="6dp" />
@@ -240,7 +246,7 @@
             android:textColor="#475569"
             android:textSize="11.5sp"
             android:background="@drawable/bg_badge_version"
-            android:backgroundTint="#F1F5F9"
+            android:backgroundTint="#FFFFFF"
             android:paddingHorizontal="9dp"
             android:paddingVertical="6dp" />
 
