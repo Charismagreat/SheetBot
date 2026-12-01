@@ -1559,6 +1559,10 @@ class TasksActivity : AppCompatActivity() {
         updateFilterUi()
 
         val pendingCountNow = allTasks.count { it.status == "PENDING" }
+        getSharedPreferences("sheetbot_tasks_cache", MODE_PRIVATE)
+            .edit()
+            .putInt("last_exact_pending_count", pendingCountNow)
+            .apply()
         if (pendingCountNow == 0) {
             binding.cardAiTop3Briefing.visibility = View.GONE
         }

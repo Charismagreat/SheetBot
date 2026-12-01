@@ -302,8 +302,16 @@ class ServerStatusCardController(
 
     /**
      * 📋 스마트 통합 할 일 허브 실시간 미완료 과업 뱃지 갱신 (시트봇 + 파일투시트 통합, TasksActivity와 100% 동일 기준)
+     * - 반드시 status="ALL"로 조회하여 한쪽(파투/시트봇)에서 이미 DONE 처리된 항목을 PENDING에서 정확히 제외합니다.
      */
     fun refreshTasksBadge(userEmail: String) {
+        // 1. 직전 TasksActivity가 계산한 정확한 건수가 있으면 0.01초 즉시 UI 선반영
+        val cachePrefs = activity.getSharedPreferences("sheetbot_tasks_cache", android.content.Context.MODE_PRIVATE)
+        if (cachePrefs.contains("last_exact_pending_count")) {
+            val cachedCount = cachePrefs.getInt("last_exact_pending_count", 0)
+            applyTasksBadgeUi(cachedCount)
+        }
+
         scope.launch(Dispatchers.IO) {
             val ftsPhone = prefs.ftsPhoneNumber
             val ftsProjectId = prefs.ftsProjectId
@@ -312,7 +320,7 @@ class ServerStatusCardController(
             val sbResult = if (userEmail.isNotBlank() || !ftsPhone.isNullOrBlank()) {
                 ApiClient.fetchTasks(
                     userEmail = userEmail,
-                    status = "PENDING",
+                    status = "ALL",
                     phoneNumber = ftsPhone,
                     projectId = ftsProjectId,
                     skipFts = hasFts
@@ -321,13 +329,12 @@ class ServerStatusCardController(
                 null
             }
             val ftsResult = if (hasFts) {
-                FileToSheetClient.fetchFtsTasks(prefs, "PENDING")
+                FileToSheetClient.fetchFtsTasks(prefs, "ALL")
             } else {
                 null
             }
 
             val anySuccess = (sbResult?.success == true) || (ftsResult?.success == true)
-            val cachePrefs = activity.getSharedPreferences("sheetbot_tasks_cache", android.content.Context.MODE_PRIVATE)
             val dismissedKeys = cachePrefs.getStringSet("dismissed_task_keys", emptySet()) ?: emptySet()
             val localDoneKeys = cachePrefs.getStringSet("done_task_keys", emptySet()) ?: emptySet()
 
@@ -337,33 +344,48 @@ class ServerStatusCardController(
                     .replace(Regex("[^가-힣a-zA-Z0-9]"), "")
                     .lowercase()
 
-            val mergedKeys = mutableSetOf<String>()
             val allCandidates = (sbResult?.tasks ?: emptyList()) + (ftsResult?.tasks ?: emptyList())
+            val serverDoneKeys = mutableSetOf<String>()
+            for (t in allCandidates) {
+                if (t.status == "DONE" && t.title.isNotBlank()) {
+                    val key = normalizeKey(t.title)
+                    if (key.isNotEmpty()) serverDoneKeys.add(key)
+                }
+            }
+
+            val mergedPendingKeys = mutableSetOf<String>()
             for (t in allCandidates) {
                 if (t.status != "PENDING" || t.title.isBlank()) continue
                 val key = normalizeKey(t.title)
                 if (key.isEmpty()) continue
-                if (dismissedKeys.contains(key) || localDoneKeys.contains(key)) continue
-                mergedKeys.add(key)
+                if (dismissedKeys.contains(key) || localDoneKeys.contains(key) || serverDoneKeys.contains(key)) continue
+                mergedPendingKeys.add(key)
             }
 
-            val count = mergedKeys.size
+            val count = mergedPendingKeys.size
+            if (anySuccess) {
+                cachePrefs.edit().putInt("last_exact_pending_count", count).apply()
+            }
 
             withContext(Dispatchers.Main) {
                 if (!activity.isFinishing && !activity.isDestroyed && anySuccess) {
-                    if (count > 0) {
-                        binding.tvTasksHubBadge.text = "대기 ${count}건 ›"
-                        binding.tvTasksHubBadge.backgroundTintList =
-                            android.content.res.ColorStateList.valueOf(Color.parseColor("#B45309")) // Amber
-                        binding.tvTasksHubSubtitle.text = "현재 진행해야 할 후속 과업이 ${count}건 있습니다."
-                    } else {
-                        binding.tvTasksHubBadge.text = "완료됨 ✓"
-                        binding.tvTasksHubBadge.backgroundTintList =
-                            android.content.res.ColorStateList.valueOf(Color.parseColor("#047857")) // Emerald
-                        binding.tvTasksHubSubtitle.text = "모든 후속 조치 및 할 일이 완료되었습니다."
-                    }
+                    applyTasksBadgeUi(count)
                 }
             }
+        }
+    }
+
+    private fun applyTasksBadgeUi(count: Int) {
+        if (count > 0) {
+            binding.tvTasksHubBadge.text = "대기 ${count}건 ›"
+            binding.tvTasksHubBadge.backgroundTintList =
+                android.content.res.ColorStateList.valueOf(Color.parseColor("#B45309")) // Amber
+            binding.tvTasksHubSubtitle.text = "현재 진행해야 할 후속 과업이 ${count}건 있습니다."
+        } else {
+            binding.tvTasksHubBadge.text = "완료됨 ✓"
+            binding.tvTasksHubBadge.backgroundTintList =
+                android.content.res.ColorStateList.valueOf(Color.parseColor("#047857")) // Emerald
+            binding.tvTasksHubSubtitle.text = "모든 후속 조치 및 할 일이 완료되었습니다."
         }
     }
 
