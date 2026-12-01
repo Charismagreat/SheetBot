@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.charset.Charset
 
 /**
  * 스마트폰에서 수발신되는 MMS(사진·PDF·문서·동영상 등 첨부파일 포함 문자)를 실시간 감지하여
@@ -62,7 +63,8 @@ class MmsObserver(
             Telephony.Mms._ID,
             Telephony.Mms.DATE,
             Telephony.Mms.MESSAGE_BOX,
-            Telephony.Mms.SUBJECT
+            Telephony.Mms.SUBJECT,
+            Telephony.Mms.SUBJECT_CHARSET
         )
 
         val cursor = try {
@@ -92,13 +94,16 @@ class MmsObserver(
                 val dateCol = c.getColumnIndex(Telephony.Mms.DATE)
                 val boxCol = c.getColumnIndex(Telephony.Mms.MESSAGE_BOX)
                 val subCol = c.getColumnIndex(Telephony.Mms.SUBJECT)
+                val subCsCol = c.getColumnIndex(Telephony.Mms.SUBJECT_CHARSET)
                 if (idCol != -1 && boxCol != -1) {
                     mmsId = c.getLong(idCol)
                     val rawDate = if (dateCol != -1) c.getLong(dateCol) else 0L
                     // 안드로이드 MMS DATE 컬럼은 초(seconds) 단위
                     dateMs = if (rawDate in 1L..9_999_999_999L) rawDate * 1000L else rawDate
                     msgBox = c.getInt(boxCol)
-                    subject = if (subCol != -1) (c.getString(subCol) ?: "").trim() else ""
+                    val rawSubject = if (subCol != -1) (c.getString(subCol) ?: "").trim() else ""
+                    val subjectCharsetMib = if (subCsCol != -1 && !c.isNull(subCsCol)) c.getInt(subCsCol) else 0
+                    subject = decodeMmsSubject(rawSubject, subjectCharsetMib)
                 }
             }
         }
@@ -225,7 +230,7 @@ class MmsObserver(
         val cursor = try {
             context.contentResolver.query(
                 MMS_PART_URI,
-                arrayOf("_id", "ct", "name", "cl", "fn", "_data", "text"),
+                arrayOf("_id", "ct", "name", "cl", "fn", "_data", "text", "chset"),
                 "mid = ?",
                 arrayOf(mmsId.toString()),
                 null
@@ -245,15 +250,16 @@ class MmsObserver(
                 val fnCol = (c.getString(4) ?: "").trim()
                 val dataPath = c.getString(5)
                 val inlineText = c.getString(6)
+                val partCharsetMib = if (c.columnCount > 7 && !c.isNull(7)) c.getInt(7) else 0
 
                 // SMIL 레이아웃 메타데이터는 무시
                 if (contentType == "application/smil" || contentType.isBlank()) continue
 
                 if (contentType == "text/plain") {
                     val extracted = if (!dataPath.isNullOrBlank()) {
-                        readTextPart(partId)
+                        readTextPart(partId, partCharsetMib)
                     } else {
-                        inlineText ?: ""
+                        decodeMmsSubject(inlineText ?: "", partCharsetMib)
                     }
                     if (extracted.isNotBlank()) textParts.add(extracted.trim())
                     continue
@@ -299,10 +305,66 @@ class MmsObserver(
         return Pair(textParts.joinToString("\n"), attachmentList)
     }
 
-    private fun readTextPart(partId: String): String {
+    /**
+     * MIBenum 값(106=UTF-8, 38=EUC-KR/MS949 등)을 Java Charset으로 변환합니다.
+     */
+    private fun resolveMmsCharset(charsetMib: Int): Charset {
+        return when (charsetMib) {
+            106 -> Charsets.UTF_8
+            38, 2026 -> try { Charset.forName("MS949") } catch (_: Exception) { Charset.forName("EUC-KR") }
+            3 -> Charsets.US_ASCII
+            4 -> Charsets.ISO_8859_1
+            1000, 1015 -> Charsets.UTF_16
+            else -> Charsets.UTF_8
+        }
+    }
+
+    /**
+     * Android Telephony.Mms.SUBJECT(sub)는 ISO-8859-1 바이트 시퀀스로 저장되는 경우가 많아
+     * sub_cs(SUBJECT_CHARSET)에 맞춰 UTF-8 / MS949(EUC-KR)로 안전하게 복원합니다.
+     * 이미 단말 ContentProvider에서 정상 한글로 디코딩된 문자열은 이중 변환하지 않습니다.
+     */
+    private fun decodeMmsSubject(raw: String, charsetMib: Int): String {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return ""
+
+        // 이미 정상 한글(가-힣)이 포함되고 라틴 확장 깨짐(0x80..0xFF)이 없다면 그대로 반환
+        val hasHangul = trimmed.any { it in '\uAC00'..'\uD7A3' }
+        val hasLatin1HighBytes = trimmed.any { it.code in 0x0080..0x00FF }
+        if (hasHangul && !hasLatin1HighBytes) return trimmed
+
+        // 모든 문자가 0x00..0xFF 범위(ISO-8859-1 바이트 표현)이고 0x80 이상이 포함된 경우 복원 시도
+        val isPureLatin1Range = trimmed.all { it.code <= 0x00FF }
+        if (!isPureLatin1Range || !hasLatin1HighBytes) return trimmed
+
+        val rawBytes = trimmed.toByteArray(Charsets.ISO_8859_1)
+        return decodeBytesSmart(rawBytes, charsetMib).trim().ifBlank { trimmed }
+    }
+
+    /**
+     * 바이트 배열을 지정된 MIBenum 문자셋으로 디코딩하되, 치환문자(\uFFFD)가 발생하면
+     * UTF-8 ↔ MS949(EUC-KR) 자동 폴백으로 한글 깨짐을 방지합니다.
+     */
+    private fun decodeBytesSmart(bytes: ByteArray, charsetMib: Int): String {
+        if (bytes.isEmpty()) return ""
+        val primary = resolveMmsCharset(charsetMib)
+        val firstTry = String(bytes, primary)
+        if (!firstTry.contains('\uFFFD')) return firstTry
+
+        val fallback = if (primary == Charsets.UTF_8) {
+            try { Charset.forName("MS949") } catch (_: Exception) { Charset.forName("EUC-KR") }
+        } else {
+            Charsets.UTF_8
+        }
+        val secondTry = String(bytes, fallback)
+        return if (!secondTry.contains('\uFFFD')) secondTry else firstTry
+    }
+
+    private fun readTextPart(partId: String, charsetMib: Int = 0): String {
         val partUri = Uri.parse("content://mms/part/$partId")
         return try {
-            context.contentResolver.openInputStream(partUri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val bytes = context.contentResolver.openInputStream(partUri)?.use { it.readBytes() } ?: return ""
+            decodeBytesSmart(bytes, charsetMib)
         } catch (_: Exception) {
             ""
         }
