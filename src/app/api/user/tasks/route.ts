@@ -62,11 +62,11 @@ export async function GET(req: NextRequest) {
       orderDirection: "DESC",
     }).catch(() => ({ rows: [] }));
 
-    // 3. 소프트 삭제 필터링, 더미 항목 및 레거시 요약 절단 행, 단순 택배/공지/스팸 알림 제거
+    // 3. 소프트 삭제 필터링, 더미 항목 및 레거시 요약 절단 행, 단순 택배/공지/스팸 알림 제거 (제목+본문+대표번호 통합 검사)
     const activeRows = (res.rows || []).filter((r: any) => {
       if (r.deleted_at) return false;
       const t = String(r.title || "").trim();
-      if (!t || isNoiseTaskTitle(t)) return false;
+      if (!t || isNoiseTaskTitle(t, r.description, r.contact_phone, r.contact_name)) return false;
       return true;
     });
 
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
 
     const filteredFtsTasks = ftsTasks.filter((ft: any) => {
       const ftTitle = String(ft.title || "").trim();
-      if (!ftTitle || isNoiseTaskTitle(ftTitle)) {
+      if (!ftTitle || isNoiseTaskTitle(ftTitle, ft.description, ft.contact_phone, ft.contact_name)) {
         return false;
       }
       if (sourceFilter && sourceFilter !== "ALL") {

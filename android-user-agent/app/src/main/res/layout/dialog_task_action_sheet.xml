@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true"
+    android:background="#F1F5F9">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -268,8 +274,8 @@
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollSheetDescription"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxHeight="220dp"
+        android:layout_height="170dp"
+        android:nestedScrollingEnabled="true"
         android:background="#FFFFFF"
         android:padding="12dp"
         android:layout_marginBottom="12dp">
@@ -473,3 +479,4 @@
         android:backgroundTint="#E2E8F0" />
 
 </LinearLayout>
+</androidx.core.widget.NestedScrollView>

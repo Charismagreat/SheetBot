@@ -163,11 +163,21 @@ export async function resolveUserTaskSpreadsheet(userEmail: string): Promise<str
 const MIN_AI_TASK_CONFIDENCE = 0.75;
 
 /**
- * 할 일로 등록·노출되어서는 안 되는 노이즈/스팸/시스템알림/기계적 더미 제목 판별 (전역 단일 기준)
+ * 할 일로 등록·노출되어서는 안 되는 노이즈/스팸/시스템알림/기계적 더미 판별 (전역 단일 기준)
+ * - 제목(rawTitle)뿐만 아니라 본문(description)과 발신자/대표번호까지 통합 검사하여
+ *   UTF-8 깨짐으로 일부 글자가 유실된 통신사·기관 안내 문자도 확실히 차단합니다.
  */
-export function isNoiseTaskTitle(rawTitle: string): boolean {
+export function isNoiseTaskTitle(
+  rawTitle: string,
+  description?: string | null,
+  contactPhone?: string | null,
+  contactName?: string | null
+): boolean {
   const t = String(rawTitle || "").replace(/\uFFFD+/g, "").trim();
   if (t.length < 4) return true;
+
+  const desc = String(description || "").replace(/\uFFFD+/g, "").trim();
+  const combined = desc ? `${t}\n${desc}` : t;
 
   // 1. 무의미한 더미/빈 후속조치 문구
   if (
@@ -194,17 +204,34 @@ export function isNoiseTaskTitle(rawTitle: string): boolean {
     return true;
   }
 
-  // 3. 택배/결제수단 등록/보험 갱신/대량 공지/뉴스 스크랩 등 시스템 알림·비할일 패턴
+  // 3. 택배/결제수단 등록/보험 갱신/통신사 수신동의 안내/대량 공지/광고(본문 포함 통합 검사)
   if (
-    /딩동♬|집배송\s*안내|롯데택배로\s*수거|결제수단이?\s*(?:등록|변경|해지)되었습니다|모바일\s*갱신안내|역량강화교육\s*안내|무료수신거부|수신거부\s*080|\(광고\)|\[광고\]|연탄맥 설정 환경 문제로 인한 개발 지연 해결 방안/i.test(
-      t
+    /딩동♬|집배송\s*안내|롯데택배로\s*수거|결제수단이?\s*(?:등록|변경|해지)되었습니다|모바일\s*갱신안내|역량강화교육\s*안내|무료\s*수신거부|수신거부\s*\(?080|\(광고\)|\[광고\]|연탄맥 설정 환경 문제로 인한 개발 지연 해결 방안/i.test(
+      combined
     )
   ) {
     return true;
   }
 
-  // 4. 신문/뉴스 스크랩 패턴
-  if (/\(\d{1,2}월\s*\d{1,2}일\s*[가-힣]{2,8}(?:신문|경제|일보)\)/.test(t)) {
+  // 4. 통신사/기업 법정 수신동의 안내 및 회신 불가 자동발송 안내 (UTF-8 글자 유실 변형 포함)
+  if (
+    /수신\s*동의\s*(?:상태|내역|날짜|철회)|혜택정보|정보통신망|정보신망|광고성\s*정보|광성\s*정보|답하셔도\s*받을\s*수\s*없습니다|회신하셔도\s*받을\s*수\s*없습니다|고객센터로\s*문의해\s*주세요/i.test(
+      combined
+    )
+  ) {
+    return true;
+  }
+
+  // 5. 미등록 연락처 + 기업 대표번호(15xx/16xx/18xx) + [Web발신] 일괄 안내 문자
+  const digits = String(contactPhone || "").replace(/[^0-9]/g, "");
+  const cName = String(contactName || "").trim();
+  const isUnsaved = !cName || cName === "미등록 연락처" || cName === "미저장 번호";
+  if (isUnsaved && /^(15|16|18)\d{6}$/.test(digits) && /\[Web발신\]/i.test(combined)) {
+    return true;
+  }
+
+  // 6. 신문/뉴스 스크랩 패턴
+  if (/\(\d{1,2}월\s*\d{1,2}일\s*[가-힣]{2,8}(?:신문|경제|일보)\)/.test(combined)) {
     return true;
   }
 
@@ -223,7 +250,7 @@ export async function createTaskItem(input: TaskItemInput): Promise<{ success: b
     const status = "PENDING";
     const taskId = Date.now();
     const finalTitle = (input.taskTitle || input.title || "").trim();
-    if (!finalTitle || isNoiseTaskTitle(finalTitle)) {
+    if (!finalTitle || isNoiseTaskTitle(finalTitle, input.description, input.contactPhone, input.contactName)) {
       console.log(`[TaskHubHelper] 🛡️ Noise task blocked before insert: "${finalTitle}"`);
       return { success: false };
     }
@@ -645,9 +672,9 @@ export function isActionableBusinessMessage(rawMessage: string): boolean {
   const text = rawMessage.replace(/^\[Web발신\]\s*/i, "").trim();
   if (text.length < 6) return false;
 
-  // 1. 스팸/광고성 메시지 및 뉴스레터/마케팅 이메일 제외
+  // 1. 스팸/광고성 메시지 및 뉴스레터/마케팅/수신동의 안내 이메일·문자 제외
   if (
-    /\(광고\)|\[광고\]|무료수신거부|수신거부\s*080|수신거부\s*클릭|unsubscribe|뉴스레터|newsletter|마케팅\s*수신\s*동의/i.test(
+    /\(광고\)|\[광고\]|무료\s*수신거부|수신거부\s*\(?080|수신거부\s*클릭|unsubscribe|뉴스레터|newsletter|마케팅\s*수신\s*동의|수신\s*동의\s*(?:상태|내역|날짜|철회)|혜택정보|정보통신망|정보신망|광고성\s*정보|광성\s*정보|답하셔도\s*받을\s*수\s*없습니다/i.test(
       text
     )
   ) {
@@ -1295,7 +1322,7 @@ export async function fetchAndSyncTasksFromFileToSheet(
       const fTitle = String(ft.title || "").replace(/\uFFFD+/g, "").trim();
       const norm = normalizeTaskTitleKey(fTitle);
       if (!fTitle || !norm || sbNormSet.has(norm)) continue;
-      if (isNoiseTaskTitle(fTitle)) continue;
+      if (isNoiseTaskTitle(fTitle, ft.description, ft.contact_phone, ft.contact_name)) continue;
       sbNormSet.add(norm);
 
       rowsToInsert.push({
