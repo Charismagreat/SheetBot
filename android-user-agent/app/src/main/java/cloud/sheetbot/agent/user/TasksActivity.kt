@@ -1510,36 +1510,58 @@ class TasksActivity : AppCompatActivity() {
     }
 
     private fun loadAiBriefingBanner() {
-        if (userEmail.isBlank()) return
+        val activePendingList = allTasks.filter { it.status == "PENDING" }
+        if (userEmail.isBlank() || activePendingList.isEmpty()) {
+            binding.cardAiTop3Briefing.visibility = View.GONE
+            return
+        }
         lifecycleScope.launch {
             try {
                 val res = withContext(Dispatchers.IO) { ApiClient.fetchTaskBriefing(userEmail) }
-                val activePendingNow = allTasks.count { it.status == "PENDING" }
-                if (res.success && activePendingNow > 0 && res.briefingText.isNotBlank()) {
-                    val displayTopCount = res.top3Titles.size.coerceIn(1, activePendingNow)
-                    val displayStale = res.staleCount.coerceAtMost(activePendingNow)
-                    binding.cardAiTop3Briefing.visibility = View.VISIBLE
-                    binding.tvAiBriefingTitle.text = if (displayStale > 0) {
-                        "🎯 AI 선정 오늘의 핵심 Top $displayTopCount (장기 ${displayStale}건)"
-                    } else {
-                        "🎯 AI 선정 오늘의 핵심 Top $displayTopCount"
-                    }
-                    binding.tvAiBriefingBody.text = res.briefingText
-                    binding.cardAiTop3Briefing.setOnClickListener {
-                        val isVisible = binding.tvAiBriefingBody.visibility == View.VISIBLE
-                        binding.tvAiBriefingBody.visibility = if (isVisible) View.GONE else View.VISIBLE
-                        binding.tvAiBriefingToggle.text = if (isVisible) "펼치기 ▼" else "접기 ▲"
-                    }
-                } else {
+                val latestPending = allTasks.filter { it.status == "PENDING" }
+                if (latestPending.isEmpty()) {
                     binding.cardAiTop3Briefing.visibility = View.GONE
+                    return@launch
                 }
-            } catch (_: Exception) {}
+
+                val pendingKeySet = latestPending.map { normalizeTitleKeyForLocal(it.title) }.toSet()
+                val validServerTop3 = res.top3Titles.filter { pendingKeySet.contains(normalizeTitleKeyForLocal(it)) }
+                val serverMatchesLocal = res.success && res.pendingCount == latestPending.size && validServerTop3.isNotEmpty()
+
+                val topItems = if (validServerTop3.isNotEmpty()) {
+                    validServerTop3.take(3)
+                } else {
+                    sortTasksList(latestPending).take(3).map { it.title }
+                }
+                val displayTopCount = topItems.size.coerceIn(1, 3)
+
+                binding.cardAiTop3Briefing.visibility = View.VISIBLE
+                binding.tvAiBriefingTitle.text = "🎯 AI 선정 오늘의 핵심 Top $displayTopCount (미완료 ${latestPending.size}건)"
+                binding.tvAiBriefingBody.text = if (serverMatchesLocal && res.briefingText.isNotBlank()) {
+                    res.briefingText
+                } else {
+                    "현재 진행 중인 할 일 ${latestPending.size}건 중 우선 처리할 핵심 ${displayTopCount}건입니다.\n" +
+                        topItems.mapIndexed { idx, t -> "${idx + 1}. $t" }.joinToString("\n")
+                }
+                binding.cardAiTop3Briefing.setOnClickListener {
+                    val isVisible = binding.tvAiBriefingBody.visibility == View.VISIBLE
+                    binding.tvAiBriefingBody.visibility = if (isVisible) View.GONE else View.VISIBLE
+                    binding.tvAiBriefingToggle.text = if (isVisible) "펼치기 ▼" else "접기 ▲"
+                }
+            } catch (_: Exception) {
+                binding.cardAiTop3Briefing.visibility = View.GONE
+            }
         }
     }
 
     private fun applyFilter() {
         updateTaskCountsUi()
         updateFilterUi()
+
+        val pendingCountNow = allTasks.count { it.status == "PENDING" }
+        if (pendingCountNow == 0) {
+            binding.cardAiTop3Briefing.visibility = View.GONE
+        }
 
         val filtered = when (currentFilter) {
             "PENDING" -> allTasks.filter { it.status == "PENDING" }

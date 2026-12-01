@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
             temperature: 0.3,
             maxOutputTokens: 280,
           }),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
         ]);
 
         if (aiRes && (aiRes.text || aiRes.content)) {
