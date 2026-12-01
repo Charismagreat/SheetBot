@@ -692,6 +692,16 @@ class BankNotificationListener : NotificationListenerService() {
             val rawSender = rawTitle.trim()
             val message = rawText.trim()
 
+            // 통신사/삼성 메시지 앱의 빈 MMS 더미 알림('제목:[제목없음]' 등) 단독 수신 시 MmsObserver가 첨부파일과 함께 처리하므로 중복 적재 차단
+            val compactNotifyMsg = message
+                .replace(Regex("^제목\\s*[:：]\\s*"), "")
+                .replace(Regex("[\\[\\]()\\s]"), "")
+                .lowercase()
+            if (compactNotifyMsg == "제목없음" || compactNotifyMsg == "nosubject" || compactNotifyMsg == "untitled") {
+                Log.d(TAG, "MMS 더미 제목 알림('$message') 감지 - MmsObserver 첨부파일 동기화에 위임하고 단독 전송 생략")
+                return
+            }
+
             // 💬 메시지 알림 세션도 캐싱하여 바로 열기/답장 지원
             KakaoReplySessionCache.captureFromNotification(sbn, rawSender, rawSender)
 

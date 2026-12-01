@@ -124,10 +124,20 @@ class MmsObserver(
             return
         }
 
+        // 통신사 기본 더미 제목('[제목없음]' 등) 제거 및 이중 대괄호('[[...]]') 방지
+        val cleanedSubject = subject.trim().removeSurrounding("[", "]").trim()
+        val compactSubject = cleanedSubject
+            .replace(Regex("[\\[\\]()\\s]"), "")
+            .lowercase()
+        val isDummySubject = compactSubject.isBlank() ||
+            compactSubject == "제목없음" ||
+            compactSubject == "nosubject" ||
+            compactSubject == "untitled"
+
         // 첨부파일이 하나도 없는 순수 텍스트 LMS/MMS는 이미 알림/SMS 경로로 처리됐는지 중복 검사
         val fullMessage = buildString {
-            if (subject.isNotBlank() && !bodyText.contains(subject)) {
-                append("[").append(subject).append("] ")
+            if (!isDummySubject && !bodyText.contains(cleanedSubject)) {
+                append("[").append(cleanedSubject).append("] ")
             }
             append(bodyText.trim())
         }.trim()
