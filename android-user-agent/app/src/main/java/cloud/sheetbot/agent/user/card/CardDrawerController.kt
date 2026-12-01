@@ -206,6 +206,8 @@ class CardDrawerController(
 
         // 각 카드의 헤더 및 본체 롱클릭 시 "시트봇 보관함으로 보관" 다이얼로그 지원
         builtInCards.forEach { cardInfo ->
+            // 🛍️ '시트봇 스토어' 카드는 홈 화면 필수 고정 카드이므로 롱클릭 보관 대상에서 제외
+            if (cardInfo.key == "cardStore") return@forEach
             val cardView = findCardView(cardInfo)
             val headerView = cardInfo.headerResId?.let { activity.findViewById<View>(it) }
 
@@ -325,6 +327,8 @@ class CardDrawerController(
      * 🌟 [다이얼로그 UI 개선] 카드를 보관함으로 넣을 것인지 확인하는 프리미엄 다이얼로그 (롱클릭 트리거)
      */
     private fun showHideConfirmDialog(cardInfo: CardInfo) {
+        // 🛍️ '시트봇 스토어' 카드는 홈 화면 필수 고정 카드이므로 보관 확인 팝업 차단
+        if (cardInfo.key == "cardStore") return
         val dialogView = LayoutInflater.from(activity).inflate(R.layout.dialog_card_archive_confirm, null)
         val tvConfirmCardTitle = dialogView.findViewById<TextView>(R.id.tvConfirmCardTitle)
         val btnConfirmDialogCloseTop = dialogView.findViewById<TextView>(R.id.btnConfirmDialogCloseTop)
