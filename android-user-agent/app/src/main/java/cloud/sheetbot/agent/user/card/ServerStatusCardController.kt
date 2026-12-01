@@ -301,34 +301,53 @@ class ServerStatusCardController(
     }
 
     /**
-     * 📋 스마트 통합 할 일 허브 실시간 미완료 과업 뱃지 갱신 (시트봇 + 파일투시트 통합)
+     * 📋 스마트 통합 할 일 허브 실시간 미완료 과업 뱃지 갱신 (시트봇 + 파일투시트 통합, TasksActivity와 100% 동일 기준)
      */
     fun refreshTasksBadge(userEmail: String) {
         scope.launch(Dispatchers.IO) {
             val ftsPhone = prefs.ftsPhoneNumber
             val ftsProjectId = prefs.ftsProjectId
+            val hasFts = prefs.isFtsPaired || !ftsPhone.isNullOrBlank() || !ftsProjectId.isNullOrBlank()
+
             val sbResult = if (userEmail.isNotBlank() || !ftsPhone.isNullOrBlank()) {
-                ApiClient.fetchTasks(userEmail, "PENDING", phoneNumber = ftsPhone, projectId = ftsProjectId)
+                ApiClient.fetchTasks(
+                    userEmail = userEmail,
+                    status = "PENDING",
+                    phoneNumber = ftsPhone,
+                    projectId = ftsProjectId,
+                    skipFts = hasFts
+                )
             } else {
                 null
             }
-            val ftsResult = if (prefs.isFtsPaired || !ftsPhone.isNullOrBlank() || !ftsProjectId.isNullOrBlank()) {
+            val ftsResult = if (hasFts) {
                 FileToSheetClient.fetchFtsTasks(prefs, "PENDING")
             } else {
                 null
             }
 
             val anySuccess = (sbResult?.success == true) || (ftsResult?.success == true)
-            val mergedTitles = mutableSetOf<String>()
-            sbResult?.tasks?.filter { it.status == "PENDING" }?.forEach {
-                if (it.title.isNotBlank()) mergedTitles.add(it.title.trim())
-            }
-            ftsResult?.tasks?.filter { it.status == "PENDING" }?.forEach {
-                if (it.title.isNotBlank()) mergedTitles.add(it.title.trim())
+            val cachePrefs = activity.getSharedPreferences("sheetbot_tasks_cache", android.content.Context.MODE_PRIVATE)
+            val dismissedKeys = cachePrefs.getStringSet("dismissed_task_keys", emptySet()) ?: emptySet()
+            val localDoneKeys = cachePrefs.getStringSet("done_task_keys", emptySet()) ?: emptySet()
+
+            fun normalizeKey(title: String): String =
+                title.replace("\uFFFD", "")
+                    .replace(Regex("^\\[[^\\]]+\\]\\s*"), "")
+                    .replace(Regex("[^가-힣a-zA-Z0-9]"), "")
+                    .lowercase()
+
+            val mergedKeys = mutableSetOf<String>()
+            val allCandidates = (sbResult?.tasks ?: emptyList()) + (ftsResult?.tasks ?: emptyList())
+            for (t in allCandidates) {
+                if (t.status != "PENDING" || t.title.isBlank()) continue
+                val key = normalizeKey(t.title)
+                if (key.isEmpty()) continue
+                if (dismissedKeys.contains(key) || localDoneKeys.contains(key)) continue
+                mergedKeys.add(key)
             }
 
-            val fallbackCount = maxOf(sbResult?.pendingCount ?: 0, ftsResult?.pendingCount ?: 0)
-            val count = if (mergedTitles.isNotEmpty()) mergedTitles.size else fallbackCount
+            val count = mergedKeys.size
 
             withContext(Dispatchers.Main) {
                 if (!activity.isFinishing && !activity.isDestroyed && anySuccess) {
