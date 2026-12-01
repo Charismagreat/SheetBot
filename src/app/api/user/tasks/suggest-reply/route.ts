@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserEmail } from "@/lib/auth";
 import { callAiCaller } from "@/lib/egdesk-helpers";
+import { unwrapAiJsonObject } from "@/lib/task-ai-intelligence";
 
 /**
  * POST /api/user/tasks/suggest-reply
@@ -85,27 +86,33 @@ export async function POST(req: NextRequest) {
       maxOutputTokens: 400,
     });
 
-    let rawText = String(aiRes.text || aiRes.content || "").trim();
-    if (rawText.startsWith("```json")) {
-      rawText = rawText.replace(/^```json\s*/i, "").replace(/\s*```$/, "");
-    } else if (rawText.startsWith("```")) {
-      rawText = rawText.replace(/^```\s*/, "").replace(/\s*```$/, "");
-    }
+    const rawText = String(aiRes.text || aiRes.content || "").trim();
+    const isJsonArtifact = (s: string) =>
+      !s ||
+      s.length < 8 ||
+      /(?:^|["'\s])suggestions["']?\s*:|^\s*[\{\[\}\]]|\":\s*\[|^\s*```/i.test(s);
 
     let suggestions: string[] = [];
-    try {
-      const parsed = JSON.parse(rawText);
-      if (Array.isArray(parsed)) {
-        suggestions = parsed.map((s) => String(s || "").trim()).filter(Boolean);
-      } else if (parsed && Array.isArray(parsed.suggestions)) {
-        suggestions = parsed.suggestions.map((s: any) => String(s || "").trim()).filter(Boolean);
-      }
-    } catch {
-      // JSON 파싱 실패 시 줄 단위 추출 폴백
-      suggestions = rawText
+    const parsed = unwrapAiJsonObject(rawText);
+    if (Array.isArray(parsed)) {
+      suggestions = parsed
+        .map((s) => String(s || "").trim())
+        .filter((s) => !isJsonArtifact(s));
+    } else if (parsed && Array.isArray(parsed.suggestions)) {
+      suggestions = parsed.suggestions
+        .map((s: any) => String(s || "").trim())
+        .filter((s: string) => !isJsonArtifact(s));
+    }
+
+    if (suggestions.length === 0) {
+      // JSON 파싱 실패 시 안전 줄 단위 추출 (JSON 키/괄호 파편 완전 제외)
+      const cleanedRaw = rawText
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "");
+      suggestions = cleanedRaw
         .split(/\r?\n/)
-        .map((l) => l.replace(/^[0-9\-\•\*\.\s"']+|[",']+$/g, "").trim())
-        .filter((l) => l.length >= 10 && !l.startsWith("{") && !l.startsWith("]"));
+        .map((l) => l.replace(/^[0-9\-\•\*\.\s"']+|[",'\]]+$/g, "").trim())
+        .filter((l) => !isJsonArtifact(l));
     }
 
     if (suggestions.length === 0) {

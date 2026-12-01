@@ -4481,7 +4481,9 @@ object ApiClient {
                             val list = mutableListOf<String>()
                             for (i in 0 until arr.length()) {
                                 val s = arr.optString(i, "").trim()
-                                if (s.isNotBlank()) list.add(s)
+                                if (s.length >= 8 && !s.contains("suggestions\"") && !s.startsWith("{") && !s.startsWith("[")) {
+                                    list.add(s)
+                                }
                             }
                             if (list.isNotEmpty()) return@withContext list
                         }
@@ -4506,7 +4508,9 @@ object ApiClient {
                             val list = mutableListOf<String>()
                             for (i in 0 until arr.length()) {
                                 val s = arr.optString(i, "").trim()
-                                if (s.isNotBlank()) list.add(s)
+                                if (s.length >= 8 && !s.contains("suggestions\"") && !s.startsWith("{") && !s.startsWith("[")) {
+                                    list.add(s)
+                                }
                             }
                             if (list.isNotEmpty()) return@withContext list
                         }

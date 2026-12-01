@@ -457,8 +457,13 @@ class TasksActivity : AppCompatActivity() {
             }
         }
 
-        val cleanBadge = task.badgeText?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) }
-        if (cleanBadge != null && !tvSourceBadge.text.toString().contains(cleanBadge)) {
+        val rawBadge = task.badgeText?.trim().orEmpty()
+        val hasBrokenChars = rawBadge.contains("\uFFFD")
+        val cleanBadge = rawBadge.replace("\uFFFD", "").trim().takeIf { it.isNotEmpty() && !it.equals("null", true) }
+        val srcTextNorm = tvSourceBadge.text.toString().replace("\\s+".toRegex(), "")
+        val badgeNorm = cleanBadge?.replace("\\s+".toRegex(), "").orEmpty()
+        val isRedundantBadge = hasBrokenChars || badgeNorm.isEmpty() || srcTextNorm.contains(badgeNorm)
+        if (cleanBadge != null && !isRedundantBadge) {
             tvStateBadge.text = cleanBadge
             tvStateBadge.visibility = View.VISIBLE
         } else {
@@ -1499,12 +1504,15 @@ class TasksActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val res = withContext(Dispatchers.IO) { ApiClient.fetchTaskBriefing(userEmail) }
-                if (res.success && res.pendingCount > 0 && res.briefingText.isNotBlank()) {
+                val activePendingNow = allTasks.count { it.status == "PENDING" }
+                if (res.success && activePendingNow > 0 && res.briefingText.isNotBlank()) {
+                    val displayTopCount = res.top3Titles.size.coerceIn(1, activePendingNow)
+                    val displayStale = res.staleCount.coerceAtMost(activePendingNow)
                     binding.cardAiTop3Briefing.visibility = View.VISIBLE
-                    binding.tvAiBriefingTitle.text = if (res.staleCount > 0) {
-                        "🎯 AI 선정 오늘의 핵심 Top ${res.top3Titles.size.coerceAtLeast(1)} (장기 ${res.staleCount}건)"
+                    binding.tvAiBriefingTitle.text = if (displayStale > 0) {
+                        "🎯 AI 선정 오늘의 핵심 Top $displayTopCount (장기 ${displayStale}건)"
                     } else {
-                        "🎯 AI 선정 오늘의 핵심 Top ${res.top3Titles.size.coerceAtLeast(1)}"
+                        "🎯 AI 선정 오늘의 핵심 Top $displayTopCount"
                     }
                     binding.tvAiBriefingBody.text = res.briefingText
                     binding.cardAiTop3Briefing.setOnClickListener {
