@@ -57,8 +57,9 @@ const AdminPricingCostTab = dynamic(() => import("./components/AdminPricingCostT
 const AdminPromptsTab = dynamic(() => import("./components/AdminPromptsTab"), { loading: TabLoadingFallback });
 const AdminFeatureRequestsTab = dynamic(() => import("./components/AdminFeatureRequestsTab"), { loading: TabLoadingFallback });
 const AdminCardsCmsTab = dynamic(() => import("./components/AdminCardsCmsTab"), { loading: TabLoadingFallback });
+const AdminTunnelLogsTab = dynamic(() => import("./components/AdminTunnelLogsTab"), { loading: TabLoadingFallback });
 
-type TabType = "users" | "feature_requests" | "cards_cms" | "inquiries" | "reviews" | "faqs" | "tax_invoices" | "pricing_cost" | "footer" | "sms" | "email" | "smart_rules" | "dispatch_logs" | "prompts";
+type TabType = "users" | "feature_requests" | "cards_cms" | "inquiries" | "reviews" | "faqs" | "tax_invoices" | "pricing_cost" | "footer" | "sms" | "email" | "smart_rules" | "dispatch_logs" | "prompts" | "tunnel_logs";
 
 export default function AdminDashboardPage() {
   const { data: session, status } = useSession();
@@ -209,6 +210,7 @@ export default function AdminDashboardPage() {
       "smart_rules",
       "dispatch_logs",
       "prompts",
+      "tunnel_logs",
     ];
 
     const syncTabFromUrl = () => {
@@ -366,6 +368,7 @@ export default function AdminDashboardPage() {
           break;
         case "pricing_cost":
         case "prompts":
+        case "tunnel_logs":
           break;
         default:
           break;
@@ -1414,6 +1417,17 @@ export default function AdminDashboardPage() {
             <span>추천 프롬프트 관리</span>
           </button>
 
+          <button
+            onClick={() => setActiveTab("tunnel_logs")}
+            className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 cursor-pointer transition-all ${
+              activeTab === "tunnel_logs"
+                ? "bg-rose-600 text-white shadow-sm ring-2 ring-rose-300/60"
+                : "bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 border border-slate-200"
+            }`}
+          >
+            <span>🔌 터널 진단</span>
+          </button>
+
           {/* 관리자 전용: 무통장 입금 자동확인기 바로가기 */}
           <Link
             href="/dashboard/deposit-agent"
@@ -1558,6 +1572,11 @@ export default function AdminDashboardPage() {
             {/* 9. 추천 프롬프트 갤러리 관리 탭 */}
             {activeTab === "prompts" && (
               <AdminPromptsTab />
+            )}
+
+            {/* 10. 터널 끊김 정밀 진단 탭 */}
+            {activeTab === "tunnel_logs" && (
+              <AdminTunnelLogsTab />
             )}
           </>
         )}

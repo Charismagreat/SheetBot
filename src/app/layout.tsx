@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import SessionWrapper from "@/components/SessionWrapper";
 import GlobalWidgetGate from "@/components/GlobalWidgetGate";
+import TunnelDiagnosticsMonitor from "@/components/TunnelDiagnosticsMonitor";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sheetbot.cloud"),
@@ -47,6 +48,7 @@ export default function RootLayout({
     <html lang="ko" suppressHydrationWarning>
       <body className="bg-slate-50 text-slate-900 min-h-screen flex flex-col" suppressHydrationWarning>
         <SessionWrapper>
+          <TunnelDiagnosticsMonitor />
           <div className="flex-1 flex flex-col">
             {children}
           </div>
