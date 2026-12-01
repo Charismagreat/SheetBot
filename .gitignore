@@ -54,5 +54,4 @@ public/uploads/*
 !public/uploads/quote-images/
 
 # Android APKs — publish via GitHub Releases; /downloads/*.apk redirects there
-# Android APKs
-!public/downloads/*.apk
+public/downloads/*.apk
