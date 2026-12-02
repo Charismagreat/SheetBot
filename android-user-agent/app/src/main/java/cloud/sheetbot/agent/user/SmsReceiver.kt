@@ -29,10 +29,10 @@ class SmsReceiver : BroadcastReceiver() {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
 
         val prefs = PreferencesManager(context)
-        val userEmail = prefs.userEmail
+        val userEmail = prefs.userEmail ?: ""
 
-        if (!prefs.isPaired || userEmail.isNullOrBlank()) {
-            Log.w(TAG, "시트봇 계정에 연동되지 않아 SMS 수신 동기화를 건너뜁니다.")
+        if (!prefs.isPaired && !prefs.isFtsPaired) {
+            Log.w(TAG, "시트봇/파일투시트 계정에 연동되지 않아 SMS 수신 동기화를 건너뜁니다.")
             return
         }
 
@@ -81,12 +81,14 @@ class SmsReceiver : BroadcastReceiver() {
                             message = fullBody,
                             sheetTitle = prefs.smsDriveSheetTitle
                         )
-                    } else {
+                    } else if (userEmail.isNotBlank()) {
                         ApiClient.sendInboundSms(
                             userEmail = userEmail,
                             sender = sender,
                             message = fullBody
                         )
+                    } else {
+                        ApiClient.SmsSyncResult(success = false)
                     }
 
                     val isSynced = syncResult.success

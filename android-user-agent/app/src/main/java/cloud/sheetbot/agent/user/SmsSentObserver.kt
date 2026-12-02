@@ -33,8 +33,8 @@ class SmsSentObserver(
     override fun onChange(selfChange: Boolean, uri: Uri?) {
         super.onChange(selfChange, uri)
 
-        if (!prefs.isPaired || !prefs.isSmsSheetSyncEnabled) return
-        val userEmail = prefs.userEmail ?: return
+        if ((!prefs.isPaired && !prefs.isFtsPaired) || !prefs.isSmsSheetSyncEnabled) return
+        val userEmail = prefs.userEmail ?: ""
 
         scope.launch {
             try {

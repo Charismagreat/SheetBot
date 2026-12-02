@@ -717,6 +717,10 @@ object ApiClient {
             }
         }
 
+        if (userEmail.isBlank()) {
+            return@withContext SmsSyncResult(success = ftsSuccess)
+        }
+
         val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
         val json = JSONObject().apply {
             put("userEmail", userEmail)
@@ -2753,6 +2757,10 @@ object ApiClient {
             if (!prefs.isDestinationGoogleSheet || !prefs.hasGoogleAccount) {
                 return@withContext SmsSyncResult(success = ftsSuccess)
             }
+        }
+
+        if (userEmail.isBlank()) {
+            return@withContext SmsSyncResult(success = ftsSuccess)
         }
 
         val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
