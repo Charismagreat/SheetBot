@@ -26,6 +26,7 @@ class KeepAliveService : Service() {
     private var heartbeatJob: Job? = null
     private var receiptQueueJob: Job? = null
     private var smsDispatchJob: Job? = null
+    private var cpuWakeLock: PowerManager.WakeLock? = null
     private lateinit var prefs: PreferencesManager
 
     companion object {
@@ -55,14 +56,16 @@ class KeepAliveService : Service() {
         prefs = PreferencesManager(this)
         createNotificationChannels()
         startForeground(NOTIFICATION_ID, buildNotification("🟢 실시간 입금 감지 & SMS 중계 중 (${prefs.userEmail ?: "미연동"})"))
+        acquireCpuWakeLock()
         startHeartbeatLoop()
         startReceiptQueueLoop()
         startSmsDispatchLoop()
-        Log.i(TAG, "KeepAliveService created and foregrounded with 1-min Heartbeat Watchdog & 5s SMS Relay.")
+        Log.i(TAG, "KeepAliveService created and foregrounded with PARTIAL_WAKE_LOCK, 1-min Heartbeat Watchdog & SMS Relay.")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val email = prefs.userEmail
+        acquireCpuWakeLock()
         Log.d(TAG, "KeepAliveService onStartCommand (User: $email)")
         return START_STICKY
     }
@@ -72,7 +75,38 @@ class KeepAliveService : Service() {
         heartbeatJob?.cancel()
         receiptQueueJob?.cancel()
         smsDispatchJob?.cancel()
+        releaseCpuWakeLock()
         Log.w(TAG, "KeepAliveService destroyed.")
+    }
+
+    /**
+     * 화면이 꺼진 상태에서도 Doze(깊은 절전)로 인한 SMS 장폴링 지연을 방지하기 위해 CPU WakeLock 유지
+     */
+    private fun acquireCpuWakeLock() {
+        try {
+            if (cpuWakeLock?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            cpuWakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "SheetBot:KeepAliveCpuWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            Log.i(TAG, "PARTIAL_WAKE_LOCK 획득 완료 (화면 꺼짐 시 SMS 중계 절전 방지)")
+        } catch (e: Exception) {
+            Log.w(TAG, "PARTIAL_WAKE_LOCK 획득 실패: ${e.message}")
+        }
+    }
+
+    private fun releaseCpuWakeLock() {
+        try {
+            cpuWakeLock?.let { if (it.isHeld) it.release() }
+        } catch (e: Exception) {
+            Log.w(TAG, "PARTIAL_WAKE_LOCK 해제 중 오류: ${e.message}")
+        } finally {
+            cpuWakeLock = null
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
