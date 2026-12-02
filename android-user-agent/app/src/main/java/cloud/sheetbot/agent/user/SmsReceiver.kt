@@ -88,7 +88,7 @@ class SmsReceiver : BroadcastReceiver() {
                             message = fullBody
                         )
                     } else {
-                        ApiClient.SmsSyncResult(success = false)
+                        SmsSyncResult(success = false)
                     }
 
                     val isSynced = syncResult.success
