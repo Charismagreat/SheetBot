@@ -387,6 +387,10 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean("is_wallet_details_hidden", false)
         set(value) = prefs.edit().putBoolean("is_wallet_details_hidden", value).apply()
 
+    var isFtsWalletDetailsHidden: Boolean
+        get() = prefs.getBoolean("is_fts_wallet_details_hidden", false)
+        set(value) = prefs.edit().putBoolean("is_fts_wallet_details_hidden", value).apply()
+
     var isCopilotDetailsHidden: Boolean
         get() = prefs.getBoolean("is_copilot_details_hidden", false)
         set(value) = prefs.edit().putBoolean("is_copilot_details_hidden", value).apply()
@@ -439,7 +443,7 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean("is_website_monitor_details_hidden", false)
         set(value) = prefs.edit().putBoolean("is_website_monitor_details_hidden", value).apply()
 
-    // 토큰 잔액 및 회원 등급 로컬 캐시 (네트워크 지연 시 0원 노출 방지)
+    // 시트봇 토큰 잔액 및 회원 등급 로컬 캐시 (네트워크 지연 시 0원 노출 방지)
     var lastBalanceTokens: Long
         get() = prefs.getLong("last_balance_tokens", -1L)
         set(value) = prefs.edit().putLong("last_balance_tokens", value).apply()
@@ -447,6 +451,23 @@ class PreferencesManager(context: Context) {
     var lastTier: String
         get() = prefs.getString("last_tier", "FREE") ?: "FREE"
         set(value) = prefs.edit().putString("last_tier", value).apply()
+
+    // 파투(FileToSheet) 토큰 잔액 및 플랜 로컬 캐시
+    var lastFtsBalanceTokens: Long
+        get() = prefs.getLong("last_fts_balance_tokens", -1L)
+        set(value) = prefs.edit().putLong("last_fts_balance_tokens", value).apply()
+
+    var lastFtsPurchasedTokens: Long
+        get() = prefs.getLong("last_fts_purchased_tokens", 0L)
+        set(value) = prefs.edit().putLong("last_fts_purchased_tokens", value).apply()
+
+    var lastFtsUsedTokens: Long
+        get() = prefs.getLong("last_fts_used_tokens", 0L)
+        set(value) = prefs.edit().putLong("last_fts_used_tokens", value).apply()
+
+    var lastFtsPlanTier: String
+        get() = prefs.getString("last_fts_plan_tier", "FREE") ?: "FREE"
+        set(value) = prefs.edit().putString("last_fts_plan_tier", value).apply()
 
     // AI 토큰 안내 상세 접기/펼치기 상태
     var isTokenNoticeDismissed: Boolean
@@ -1426,6 +1447,7 @@ class PreferencesManager(context: Context) {
             "cardStatus",
             "cardTtsToggle",
             "cardWallet",
+            "cardFtsWallet",
             "cardTasksHub",
             "cardCopilot",
             "cardLocalLogs",

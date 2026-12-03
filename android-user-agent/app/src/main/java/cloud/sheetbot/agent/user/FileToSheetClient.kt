@@ -101,6 +101,17 @@ data class FtsUploadResult(
     val error: String? = null
 )
 
+data class FtsWalletBalanceResult(
+    val success: Boolean,
+    val phoneNumber: String = "",
+    val nickname: String = "",
+    val plan: String = "free",
+    val balanceTokens: Long = 0L,
+    val totalPurchasedTokens: Long = 0L,
+    val totalUsedTokens: Long = 0L,
+    val error: String? = null
+)
+
 object FileToSheetClient {
     private const val TAG = "FileToSheetClient"
     const val FTS_OFFICIAL_DOMAIN = "https://file2sheet.cloud"
@@ -3485,5 +3496,62 @@ object FileToSheetClient {
             } catch (_: Exception) {}
         }
         ApiClient.PreOutboundCoachDto(success = false)
+    }
+
+    /**
+     * ⚡ 파투(FileToSheet) 휴대폰 계정 기준 토큰 지갑 잔액·플랜 실시간 조회
+     * GET /api/auth/phone/me?phone={cleanPhone}
+     */
+    suspend fun fetchWalletBalance(phoneNumber: String): FtsWalletBalanceResult = withContext(Dispatchers.IO) {
+        val cleanPhone = phoneNumber.replace("[^0-9]".toRegex(), "")
+        if (cleanPhone.isBlank()) {
+            return@withContext FtsWalletBalanceResult(success = false, error = "파투 휴대폰 번호가 연동되어 있지 않습니다.")
+        }
+
+        val bases = listOf(FTS_OFFICIAL_DOMAIN, FTS_TUNNEL_BASE)
+        var lastError = "파투 토큰 잔액 조회 실패"
+
+        for (base in bases) {
+            val url = "${base.trimEnd('/')}/api/auth/phone/me?phone=$cleanPhone"
+            try {
+                val startMs = System.currentTimeMillis()
+                val req = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Cache-Control", "no-cache")
+                    .header("x-user-phone", cleanPhone)
+                    .build()
+                val res = client.newCall(req).execute()
+                val bodyStr = res.body?.string() ?: ""
+                val obj = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+
+                if (res.isSuccessful && obj.optBoolean("success", false)) {
+                    val latency = System.currentTimeMillis() - startMs
+                    recordFtsSuccess(latency, base)
+                    val user = obj.optJSONObject("user") ?: JSONObject()
+                    val plan = user.optString("plan", "free").ifBlank { "free" }
+                    val balance = user.optLong("balanceTokens", 0L)
+                    val purchased = user.optLong("totalPurchasedTokens", 0L)
+                    val used = user.optLong("totalUsedTokens", 0L)
+                    val nickname = user.optString("nickname", "")
+                    Log.i(TAG, "⚡ [파투 토큰 조회 성공] $cleanPhone: ${balance}T (plan=$plan, purchased=$purchased, used=$used)")
+                    return@withContext FtsWalletBalanceResult(
+                        success = true,
+                        phoneNumber = cleanPhone,
+                        nickname = nickname,
+                        plan = plan,
+                        balanceTokens = balance,
+                        totalPurchasedTokens = purchased,
+                        totalUsedTokens = used
+                    )
+                } else {
+                    val errMsg = obj.optString("error", "HTTP ${res.code}")
+                    lastError = "[$base] $errMsg"
+                }
+            } catch (e: Exception) {
+                lastError = "[$base] ${e.localizedMessage ?: "네트워크 연결 불가"}"
+            }
+        }
+        FtsWalletBalanceResult(success = false, phoneNumber = cleanPhone, error = lastError)
     }
 }

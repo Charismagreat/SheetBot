@@ -46,6 +46,7 @@ class CardSetupCoordinator(
     lateinit var serverStatusCardController: ServerStatusCardController
     lateinit var accountPairingController: AccountPairingController
     lateinit var tokenWalletCardController: TokenWalletCardController
+    lateinit var ftsTokenWalletCardController: FtsTokenWalletCardController
     lateinit var paymentReceiptCardController: PaymentReceiptCardController
     lateinit var callRecordCardController: CallRecordCardController
     lateinit var meetingRecordingCardController: MeetingRecordingCardController
@@ -78,6 +79,7 @@ class CardSetupCoordinator(
     // 🔍 초기화 여부 안전 확인 게터 프로퍼티
     val isAccountPairingInitialized get() = ::accountPairingController.isInitialized
     val isTokenWalletInitialized get() = ::tokenWalletCardController.isInitialized
+    val isFtsTokenWalletInitialized get() = ::ftsTokenWalletCardController.isInitialized
     val isPaymentReceiptInitialized get() = ::paymentReceiptCardController.isInitialized
     val isCallRecordInitialized get() = ::callRecordCardController.isInitialized
     val isMeetingRecordingInitialized get() = ::meetingRecordingCardController.isInitialized
@@ -118,8 +120,11 @@ class CardSetupCoordinator(
         // 0. Google 원클릭 로그인 및 계정 연동 초기화
         try { setupAccountPairing() } catch (e: Throwable) { android.util.Log.e("CardSetupCoordinator", "setupAccountPairing 실패 방어", e) }
 
-        // 0-1. AI 토큰 지갑 및 추천인 리워드 카드 초기화
+        // 0-1. 시트봇 AI 토큰 지갑 및 추천인 리워드 카드 초기화
         try { setupTokenWalletCard() } catch (e: Throwable) { android.util.Log.e("CardSetupCoordinator", "setupTokenWalletCard 실패 방어", e) }
+
+        // 0-2. 파투(FileToSheet) 전용 토큰 지갑 카드 초기화
+        try { setupFtsTokenWalletCard() } catch (e: Throwable) { android.util.Log.e("CardSetupCoordinator", "setupFtsTokenWalletCard 실패 방어", e) }
 
         // 6. 매장 결제 & 영수증 문자 전송 스위치
         try { setupPaymentReceiptCard() } catch (e: Throwable) { android.util.Log.e("CardSetupCoordinator", "setupPaymentReceiptCard 실패 방어", e) }
@@ -347,6 +352,17 @@ class CardSetupCoordinator(
             updateCardCollapseState = { layout, button, isHidden -> updateCardCollapseState(layout, button, isHidden) }
         )
         tokenWalletCardController.setup()
+    }
+
+    private fun setupFtsTokenWalletCard() {
+        ftsTokenWalletCardController = FtsTokenWalletCardController(
+            activity = activity,
+            binding = binding,
+            prefs = prefs,
+            scope = scope,
+            updateCardCollapseState = { layout, button, isHidden -> updateCardCollapseState(layout, button, isHidden) }
+        )
+        ftsTokenWalletCardController.setup()
     }
 
     private fun setupPaymentReceiptCard() {

@@ -59,8 +59,11 @@ class TokenWalletCardController(
         // 토큰 지갑 새로고침 및 즉시 충전 버튼 (v1.9.0)
         binding.btnRefreshWallet.setOnClickListener {
             val email = prefs.userEmail
-            if (!email.isNullOrBlank()) {
+            if (!email.isNullOrBlank() && prefs.hasGoogleAccount) {
                 loadWalletBalance(email, isManualRefresh = true)
+            } else {
+                updateUnlinkedState()
+                Toast.makeText(activity, "먼저 시트봇 구글 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
             }
         }
         binding.btnRechargeToken.setOnClickListener {
@@ -94,7 +97,18 @@ class TokenWalletCardController(
         refreshCollapseState()
     }
 
+    fun updateUnlinkedState() {
+        binding.tvSheetBotWalletAccountInfo.text = "⚠️ 시트봇(sheetbot.cloud) 구글 계정 미연동 — 구글 로그인 후 확인 가능"
+        binding.tvWalletBalance.text = "0"
+        binding.tvWalletTier.text = "미연동"
+    }
+
     fun loadWalletBalance(userEmail: String, isManualRefresh: Boolean = false) {
+        if (userEmail.isBlank() || userEmail.endsWith("@filetosheet.cloud")) {
+            updateUnlinkedState()
+            return
+        }
+        binding.tvSheetBotWalletAccountInfo.text = "🟢 SheetBot(sheetbot.cloud) · $userEmail 전용"
         // 로컬 캐시 잔액이 있으면 네트워크 지연 없이 0초 만에 즉시 표시 (0원 노출 방지)
         if (prefs.lastBalanceTokens >= 0L) {
             binding.tvWalletBalance.text = NumberFormat.getNumberInstance().format(prefs.lastBalanceTokens)
@@ -113,11 +127,11 @@ class TokenWalletCardController(
                 binding.tvWalletBalance.text = formattedBalance
                 binding.tvWalletTier.text = result.tier
                 if (isManualRefresh) {
-                    Toast.makeText(activity, "토큰 잔액이 갱신되었습니다.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, "시트봇 토큰 잔액이 갱신되었습니다.", Toast.LENGTH_SHORT).show()
                 }
             } else {
                 if (isManualRefresh) {
-                    Toast.makeText(activity, "잔액 조회 실패: ${result.error}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, "시트봇 잔액 조회 실패: ${result.error}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -129,8 +143,8 @@ class TokenWalletCardController(
 
     fun showRechargeDialog() {
         val email = prefs.userEmail
-        if (email.isNullOrBlank()) {
-            Toast.makeText(activity, "먼저 시트봇 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
+        if (email.isNullOrBlank() || !prefs.hasGoogleAccount) {
+            Toast.makeText(activity, "먼저 시트봇 구글 계정을 연동해 주세요. (파투 토큰은 '파투 토큰 지갑' 카드를 이용해 주세요)", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -255,8 +269,8 @@ class TokenWalletCardController(
      */
     fun showReferralInviteDialog() {
         val email = prefs.userEmail
-        if (email.isNullOrBlank()) {
-            Toast.makeText(activity, "먼저 시트봇 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
+        if (email.isNullOrBlank() || !prefs.hasGoogleAccount) {
+            Toast.makeText(activity, "먼저 시트봇 구글 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -327,8 +341,8 @@ class TokenWalletCardController(
      */
     fun showReferralClaimDialog() {
         val email = prefs.userEmail
-        if (email.isNullOrBlank()) {
-            Toast.makeText(activity, "먼저 시트봇 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
+        if (email.isNullOrBlank() || !prefs.hasGoogleAccount) {
+            Toast.makeText(activity, "먼저 시트봇 구글 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
 

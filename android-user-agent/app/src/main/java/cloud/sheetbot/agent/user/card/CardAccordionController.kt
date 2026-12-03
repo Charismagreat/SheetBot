@@ -16,6 +16,7 @@ class CardAccordionController(
     private val binding: ActivityMainBinding,
     private val prefs: AppPreferences,
     private val getTokenWallet: () -> TokenWalletCardController,
+    private val getFtsTokenWallet: () -> FtsTokenWalletCardController,
     private val getAiCopilot: () -> AiCopilotCardController,
     private val getPaymentReceipt: () -> PaymentReceiptCardController,
     private val getCallRecord: () -> CallRecordCardController,
@@ -39,6 +40,7 @@ class CardAccordionController(
 
     fun refreshAllCardsCollapseState() {
         try { getTokenWallet().refreshCollapseState() } catch (_: Throwable) {}
+        try { getFtsTokenWallet().refreshCollapseState() } catch (_: Throwable) {}
         try { getAiCopilot().refreshCollapseState() } catch (_: Throwable) {}
         try { getPaymentReceipt().refreshCollapseState() } catch (_: Throwable) {}
         try { getCallRecord().refreshCollapseState() } catch (_: Throwable) {}
@@ -83,9 +85,13 @@ class CardAccordionController(
     fun setupCardCollapseExpandListeners() {
         refreshAllCardsCollapseState()
 
-        // 1. 토큰 지갑 카드
+        // 1. 시트봇 토큰 지갑 카드
         binding.layoutWalletHeader.setOnClickListener { try { getTokenWallet().toggleCollapse() } catch (_: Throwable) {} }
         binding.btnToggleWalletDetails.setOnClickListener { try { getTokenWallet().toggleCollapse() } catch (_: Throwable) {} }
+
+        // 1-2. 파투(FileToSheet) 전용 토큰 지갑 카드
+        binding.layoutFtsWalletHeader.setOnClickListener { try { getFtsTokenWallet().toggleCollapse() } catch (_: Throwable) {} }
+        binding.btnToggleFtsWalletDetails.setOnClickListener { try { getFtsTokenWallet().toggleCollapse() } catch (_: Throwable) {} }
 
         // 2. AI 비서 카드
         binding.layoutCopilotHeader.setOnClickListener { try { getAiCopilot().toggleCollapse() } catch (_: Throwable) {} }

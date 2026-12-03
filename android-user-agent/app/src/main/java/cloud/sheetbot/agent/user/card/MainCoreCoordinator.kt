@@ -101,6 +101,7 @@ class MainCoreCoordinator(
             binding = binding,
             prefs = prefs,
             getTokenWallet = { getCardCoordinator()!!.tokenWalletCardController },
+            getFtsTokenWallet = { getCardCoordinator()!!.ftsTokenWalletCardController },
             getAiCopilot = { getCardCoordinator()!!.aiCopilotCardController },
             getPaymentReceipt = { getCardCoordinator()!!.paymentReceiptCardController },
             getCallRecord = { getCardCoordinator()!!.callRecordCardController },
@@ -285,14 +286,12 @@ class MainCoreCoordinator(
                 card.fileUploadCardController.refreshFtsUi()
             }
 
-            val isFts = prefs.isDestinationFileToSheet && prefs.isFtsPaired
             val hasGoogle = prefs.hasGoogleAccount
             val hasFts = prefs.isFtsPaired
+            val ftsPhone = prefs.ftsPhoneNumber
             if (isPaired) {
                 // 계정 삭제(기기 연동 해제) 버튼은 홈 화면 오터치 방지를 위해 보관함 시트 최하단으로 이동
                 binding.layoutUnlinkZone.visibility = View.GONE
-                val isWalletHidden = prefs.hiddenCardKeys.contains("cardWallet")
-                binding.layoutWalletCard.visibility = if (isWalletHidden || isFts) View.GONE else View.VISIBLE
 
                 // 🌟 휴대폰 번호(FileToSheet)만 연동되어 있고 Google 계정이 아직 미연동된 경우,
                 // 사용자가 언제든 Google 로그인 버튼을 보고 추가로 연결할 수 있도록 Google 연동 컨트롤만 노출 유지
@@ -306,20 +305,40 @@ class MainCoreCoordinator(
                     binding.layoutLegacyPairingControls.visibility = View.VISIBLE
                 }
 
-                if (!email.isNullOrBlank() && hasGoogle) {
-                    if (card.isTokenWalletInitialized) {
+                // 💰 시트봇 토큰 지갑 갱신 (구글 계정 기준)
+                if (card.isTokenWalletInitialized) {
+                    if (!email.isNullOrBlank() && hasGoogle) {
                         card.tokenWalletCardController.loadWalletBalance(email)
+                    } else {
+                        card.tokenWalletCardController.updateUnlinkedState()
                     }
+                }
+
+                // ⚡ 파투(FileToSheet) 토큰 지갑 갱신 (휴대폰 번호 기준)
+                if (card.isFtsTokenWalletInitialized) {
+                    if (!ftsPhone.isNullOrBlank()) {
+                        card.ftsTokenWalletCardController.loadWalletBalance(ftsPhone)
+                    } else {
+                        card.ftsTokenWalletCardController.updateUnlinkedState()
+                    }
+                }
+
+                if (!email.isNullOrBlank() && hasGoogle) {
                     if (card.isCallRecordInitialized) {
                         card.callRecordCardController.refreshVoiceProfileStatus(email)
                     }
                 }
             } else {
                 binding.layoutUnlinkZone.visibility = View.GONE
-                binding.layoutWalletCard.visibility = View.GONE
                 binding.layoutUnpairedControls.visibility = View.VISIBLE
                 binding.btnPhoneSignIn.visibility = View.VISIBLE
                 binding.layoutLegacyPairingControls.visibility = View.VISIBLE
+                if (card.isTokenWalletInitialized) {
+                    card.tokenWalletCardController.updateUnlinkedState()
+                }
+                if (card.isFtsTokenWalletInitialized) {
+                    card.ftsTokenWalletCardController.updateUnlinkedState()
+                }
             }
         }
 
