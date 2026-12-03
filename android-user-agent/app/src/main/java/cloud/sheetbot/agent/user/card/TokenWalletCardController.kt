@@ -69,6 +69,9 @@ class TokenWalletCardController(
         binding.btnRechargeToken.setOnClickListener {
             showRechargeDialog()
         }
+        binding.btnSheetBotWalletHistory.setOnClickListener {
+            showWalletHistoryDialog()
+        }
 
         // 친구 초대 및 추천인 코드 등록 버튼 (v2.0.0)
         binding.btnInviteFriend.setOnClickListener {
@@ -389,6 +392,49 @@ class TokenWalletCardController(
         }
 
         dialog.show()
+    }
+
+    /**
+     * 📋 시트봇 토큰 충전·입금 대기 내역 조회 다이얼로그
+     */
+    fun showWalletHistoryDialog() {
+        val email = prefs.userEmail
+        if (email.isNullOrBlank() || !prefs.hasGoogleAccount) {
+            Toast.makeText(activity, "먼저 시트봇 구글 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        Toast.makeText(activity, "시트봇 충전 내역을 조회하는 중...", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val res = ApiClient.fetchWalletHistory(email)
+            if (!res.success) {
+                Toast.makeText(activity, "충전 내역 조회 실패: ${res.error}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val nf = NumberFormat.getNumberInstance()
+            val message = if (res.items.isEmpty()) {
+                "아직 시트봇 토큰 충전 내역이 없습니다."
+            } else {
+                res.items.joinToString("\n\n") { item ->
+                    val badge = when (item.status.uppercase()) {
+                        "COMPLETED" -> "✅ 충전완료"
+                        "PENDING" -> "⏳ 입금대기"
+                        "CANCELLED" -> "❌ 취소"
+                        else -> "• ${item.status}"
+                    }
+                    val dateStr = item.createdAt.replace("T", " ").take(16)
+                    val tokenStr = if (item.tokens > 0) "+${nf.format(item.tokens)}T" else ""
+                    val amountStr = "${nf.format(item.amountKrw)}원"
+                    "$badge | ${item.title}\n   $amountStr $tokenStr · $dateStr"
+                }
+            }
+
+            AlertDialog.Builder(activity)
+                .setTitle("💰 시트봇 토큰 충전 내역 (${res.items.size}건)")
+                .setMessage(message)
+                .setPositiveButton("닫기", null)
+                .show()
+        }
     }
 
 

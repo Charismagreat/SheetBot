@@ -460,6 +460,17 @@
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
+                    <Button
+                        android:id="@+id/btnSheetBotWalletHistory"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="6dp"
+                        android:backgroundTint="#EEF2FF"
+                        android:text="📋 시트봇 토큰 충전 내역 보기"
+                        android:textColor="#3730A3"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -620,15 +631,34 @@
                         android:textSize="11.5sp"
                         android:layout_marginBottom="10dp" />
 
-                    <Button
-                        android:id="@+id/btnOpenFtsWalletWeb"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:backgroundTint="#2563EB"
-                        android:text="⚡ 파투 사이트에서 토큰 충전 / 내역 보기 ↗"
-                        android:textColor="#FFFFFF"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnOpenFtsWalletWeb"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#2563EB"
+                            android:text="💳 파투 충전 ↗"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold"
+                            android:layout_marginEnd="6dp" />
+
+                        <Button
+                            android:id="@+id/btnFtsWalletHistory"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#EFF6FF"
+                            android:text="📋 충전 내역 보기"
+                            android:textColor="#1D4ED8"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 

@@ -112,6 +112,23 @@ data class FtsWalletBalanceResult(
     val error: String? = null
 )
 
+data class FtsWalletHistoryItem(
+    val id: String,
+    val title: String,
+    val amountKrw: Long,
+    val tokens: Long,
+    val status: String,
+    val paymentMethod: String,
+    val benefitsDesc: String,
+    val createdAt: String
+)
+
+data class FtsWalletHistoryResult(
+    val success: Boolean,
+    val items: List<FtsWalletHistoryItem> = emptyList(),
+    val error: String? = null
+)
+
 object FileToSheetClient {
     private const val TAG = "FileToSheetClient"
     const val FTS_OFFICIAL_DOMAIN = "https://file2sheet.cloud"
@@ -3553,5 +3570,60 @@ object FileToSheetClient {
             }
         }
         FtsWalletBalanceResult(success = false, phoneNumber = cleanPhone, error = lastError)
+    }
+
+    /**
+     * ⚡ 파투(FileToSheet) 충전·입금 신청 통합 내역 조회
+     * GET /api/wallet/direct-deposit?phone={cleanPhone}
+     */
+    suspend fun fetchWalletHistory(phoneNumber: String): FtsWalletHistoryResult = withContext(Dispatchers.IO) {
+        val cleanPhone = phoneNumber.replace("[^0-9]".toRegex(), "")
+        if (cleanPhone.isBlank()) {
+            return@withContext FtsWalletHistoryResult(success = false, error = "파투 휴대폰 번호가 연동되어 있지 않습니다.")
+        }
+
+        val bases = listOf(FTS_OFFICIAL_DOMAIN, FTS_TUNNEL_BASE)
+        var lastError = "파투 충전 내역 조회 실패"
+
+        for (base in bases) {
+            val url = "${base.trimEnd('/')}/api/wallet/direct-deposit?phone=$cleanPhone"
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Cache-Control", "no-cache")
+                    .header("x-user-phone", cleanPhone)
+                    .build()
+                val res = client.newCall(req).execute()
+                val bodyStr = res.body?.string() ?: ""
+                val obj = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+
+                if (res.isSuccessful && obj.optBoolean("success", false)) {
+                    val arr = obj.optJSONArray("history") ?: JSONArray()
+                    val items = mutableListOf<FtsWalletHistoryItem>()
+                    for (i in 0 until arr.length()) {
+                        val row = arr.optJSONObject(i) ?: continue
+                        items.add(
+                            FtsWalletHistoryItem(
+                                id = row.optString("id", ""),
+                                title = row.optString("title", "파투 충전"),
+                                amountKrw = row.optLong("amountKrw", 0L),
+                                tokens = row.optLong("tokens", 0L),
+                                status = row.optString("status", "COMPLETED"),
+                                paymentMethod = row.optString("paymentMethod", ""),
+                                benefitsDesc = row.optString("benefitsDesc", ""),
+                                createdAt = row.optString("createdAt", "")
+                            )
+                        )
+                    }
+                    return@withContext FtsWalletHistoryResult(success = true, items = items)
+                } else {
+                    lastError = "[$base] ${obj.optString("error", "HTTP ${res.code}")}"
+                }
+            } catch (e: Exception) {
+                lastError = "[$base] ${e.localizedMessage ?: "네트워크 연결 불가"}"
+            }
+        }
+        FtsWalletHistoryResult(success = false, error = lastError)
     }
 }

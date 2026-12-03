@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import cloud.sheetbot.agent.user.AppPreferences
 import cloud.sheetbot.agent.user.FileToSheetClient
@@ -39,12 +40,65 @@ class FtsTokenWalletCardController(
         }
 
         binding.btnOpenFtsWalletWeb.setOnClickListener {
-            val targetUrl = FileToSheetClient.FTS_OFFICIAL_DOMAIN
+            val targetUrl = "${FileToSheetClient.FTS_OFFICIAL_DOMAIN}/?openPricing=1"
             try {
                 activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
             } catch (_: Exception) {
                 Toast.makeText(activity, "웹 브라우저를 열 수 없습니다.", Toast.LENGTH_SHORT).show()
             }
+        }
+
+        binding.btnFtsWalletHistory.setOnClickListener {
+            showWalletHistoryDialog()
+        }
+    }
+
+    /**
+     * 📋 파투(FileToSheet) 충전·입금 대기 통합 내역 조회 다이얼로그
+     */
+    fun showWalletHistoryDialog() {
+        val phone = prefs.ftsPhoneNumber
+        if (phone.isNullOrBlank()) {
+            Toast.makeText(activity, "먼저 파투(FileToSheet) 휴대폰 계정을 연동해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        Toast.makeText(activity, "파투 충전 내역을 조회하는 중...", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val res = FileToSheetClient.fetchWalletHistory(phone)
+            if (!res.success) {
+                Toast.makeText(activity, "파투 충전 내역 조회 실패: ${res.error}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val nf = NumberFormat.getNumberInstance()
+            val message = if (res.items.isEmpty()) {
+                "아직 파투 토큰 충전 내역이 없습니다."
+            } else {
+                res.items.joinToString("\n\n") { item ->
+                    val badge = when (item.status.uppercase()) {
+                        "COMPLETED" -> "✅ 충전완료"
+                        "PENDING" -> "⏳ 입금대기"
+                        "CANCELLED" -> "❌ 취소"
+                        else -> "• ${item.status}"
+                    }
+                    val dateStr = item.createdAt.replace("T", " ").take(16)
+                    val tokenStr = if (item.tokens > 0) "+${nf.format(item.tokens)}T" else item.benefitsDesc
+                    val amountStr = if (item.amountKrw > 0) "${nf.format(item.amountKrw)}원" else "무료/바우처"
+                    "$badge | ${item.title}\n   $amountStr · $tokenStr\n   $dateStr"
+                }
+            }
+
+            AlertDialog.Builder(activity)
+                .setTitle("⚡ 파투 토큰 충전 내역 (${res.items.size}건)")
+                .setMessage(message)
+                .setPositiveButton("닫기", null)
+                .setNeutralButton("웹에서 자세히 ↗") { _, _ ->
+                    try {
+                        val url = "${FileToSheetClient.FTS_OFFICIAL_DOMAIN}/?openBilling=1"
+                        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: Exception) {}
+                }
+                .show()
         }
     }
 

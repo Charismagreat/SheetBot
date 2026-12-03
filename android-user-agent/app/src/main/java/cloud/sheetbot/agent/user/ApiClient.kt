@@ -3473,6 +3473,71 @@ object ApiClient {
         WalletBalanceResult(success = false, error = lastError)
     }
 
+    data class WalletHistoryItem(
+        val id: String,
+        val title: String,
+        val amountKrw: Long,
+        val tokens: Long,
+        val status: String,
+        val paymentMethod: String,
+        val createdAt: String
+    )
+
+    data class WalletHistoryResult(
+        val success: Boolean,
+        val items: List<WalletHistoryItem> = emptyList(),
+        val error: String? = null
+    )
+
+    /**
+     * 💰 시트봇 토큰 충전·입금 대기 내역 조회
+     * GET /api/wallet/balance?userEmail={email}&includeHistory=1
+     */
+    suspend fun fetchWalletHistory(userEmail: String): WalletHistoryResult = withContext(Dispatchers.IO) {
+        val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
+        var lastError = "충전 내역 조회 실패"
+
+        for (host in hosts) {
+            val endpoint = "$host/api/wallet/balance?userEmail=${java.net.URLEncoder.encode(userEmail, "UTF-8")}&includeHistory=1"
+            try {
+                val request = Request.Builder()
+                    .url(endpoint)
+                    .get()
+                    .header("Cache-Control", "no-cache")
+                    .build()
+
+                val response = client.newCall(request).execute()
+                val resStr = response.body?.string() ?: ""
+                val resJson = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
+
+                if (response.isSuccessful && resJson.optBoolean("success", false)) {
+                    val arr = resJson.optJSONArray("history") ?: org.json.JSONArray()
+                    val items = mutableListOf<WalletHistoryItem>()
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        items.add(
+                            WalletHistoryItem(
+                                id = obj.optString("id", ""),
+                                title = obj.optString("title", "토큰 충전"),
+                                amountKrw = obj.optLong("amountKrw", 0L),
+                                tokens = obj.optLong("tokens", 0L),
+                                status = obj.optString("status", "COMPLETED"),
+                                paymentMethod = obj.optString("paymentMethod", ""),
+                                createdAt = obj.optString("createdAt", "")
+                            )
+                        )
+                    }
+                    return@withContext WalletHistoryResult(success = true, items = items)
+                } else {
+                    lastError = "[$host] ${resJson.optString("error", "HTTP ${response.code}")}"
+                }
+            } catch (e: Exception) {
+                lastError = "[$host] ${e.localizedMessage ?: "네트워크 연결 불가"}"
+            }
+        }
+        WalletHistoryResult(success = false, error = lastError)
+    }
+
     /**
      * 인앱 토큰 다이렉트 충전 세션 발급 요청 (v1.9.0)
      * POST /api/wallet/direct-deposit
