@@ -122,6 +122,9 @@ export async function GET(req: NextRequest) {
     const jobState = pendingVoiceJobs.get(userEmail);
     const isRecentlyProcessing =
       jobState?.status === "PROCESSING" && Date.now() - jobState.startedAt < 120_000;
+    const isRecentlyFailed =
+      jobState?.status === "FAILED" &&
+      Date.now() - (jobState.completedAt || jobState.startedAt) < 120_000;
 
     const res = await listEnrolledSpeakers().catch(() => null);
     const speakers = res?.speakers || [];
@@ -140,10 +143,20 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const resolvedStatus =
+      isRecentlyProcessing && !myProfile
+        ? "PROCESSING"
+        : isRecentlyFailed && !myProfile
+        ? "FAILED"
+        : !!myProfile
+        ? "COMPLETED"
+        : "IDLE";
+
     return NextResponse.json({
       success: true,
       isEnrolled: !!myProfile,
-      status: isRecentlyProcessing && !myProfile ? "PROCESSING" : !!myProfile ? "COMPLETED" : "IDLE",
+      status: resolvedStatus,
+      error: resolvedStatus === "FAILED" ? jobState?.error || "성문 분석 중 오류가 발생했습니다." : null,
       speaker: myProfile || null,
       totalSpeakersCount: res?.count || 0,
       jobState: jobState || null,

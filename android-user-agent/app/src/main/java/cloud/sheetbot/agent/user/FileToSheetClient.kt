@@ -417,7 +417,7 @@ object FileToSheetClient {
             "call_ended_card", "cardcallended" -> "call_ended_card"
             "payment_sms", "deposit", "payment_push", "cardpaymentreceipt" -> "payment_sms"
             "receipt_sms" -> "receipt_sms"
-            "call_recording", "recording", "cardcallrecording", "cardincallsummary" -> "call_recording"
+            "call_recording", "recording", "cardcallrecording" -> "call_recording"
             "meeting", "meeting_recording", "cardmeetingrecording" -> "meeting_recording"
             "sms", "sms_sync", "cardsmssync" -> "sms_sync"
             "sheet_sms_checkbox", "cardsheetsmscheckbox" -> "sheet_sms_checkbox"

@@ -1,8 +1,18 @@
+import { EGDESK_CONFIG } from '../../egdesk.config';
+
 /**
  * 이지데스크 서버 API 기본 URL 반환
+ * - 서버 사이드(Next.js API Route)에서는 터널 Mode 1(MCP 라우트 차단)을 우회하지 않고
+ *   로컬 EGDesk 내부 주소(EGDESK_MCP_INTERNAL_URL / http://127.0.0.1:8080)를 최우선 사용
  */
 export function getEgdeskApiUrl(): string {
-  return process.env.NEXT_PUBLIC_EGDESK_API_URL || 'http://localhost:8080';
+  const internal = process.env.EGDESK_MCP_INTERNAL_URL?.trim();
+  if (internal) return internal.replace(/\/$/, '');
+  const configLocal = EGDESK_CONFIG?.apiUrl?.trim();
+  if (configLocal && (configLocal.includes('localhost') || configLocal.includes('127.0.0.1'))) {
+    return configLocal.replace(/\/$/, '');
+  }
+  return 'http://127.0.0.1:8080';
 }
 
 /**
@@ -14,9 +24,13 @@ export async function callVoiceTranscriptTool(
   args: Record<string, any> = {}
 ): Promise<any> {
   const apiUrl = getEgdeskApiUrl();
+  const apiKey =
+    process.env.NEXT_PUBLIC_EGDESK_API_KEY?.trim() ||
+    EGDESK_CONFIG?.apiKey ||
+    'a67ddc0f-7e2b-4997-9a0b-9667a74c89d0';
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-Api-Key': 'a67ddc0f-7e2b-4997-9a0b-9667a74c89d0',
+    'X-Api-Key': apiKey,
   };
 
   const response = await fetch(`${apiUrl}/voice-transcript/tools/call`, {

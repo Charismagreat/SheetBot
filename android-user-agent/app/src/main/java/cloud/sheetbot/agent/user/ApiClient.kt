@@ -4672,11 +4672,14 @@ object ApiClient {
                     val status = resJson.optString("status", if (isEnrolled) "COMPLETED" else "IDLE")
                     val speakerObj = resJson.optJSONObject("speaker")
                     val speakerName = speakerObj?.optString("name", "본인") ?: if (isEnrolled) "본인" else null
+                    val jobErr = resJson.optString("error", "").takeIf { it.isNotBlank() && it != "null" }
+                        ?: resJson.optJSONObject("jobState")?.optString("error", "")?.takeIf { it.isNotBlank() && it != "null" }
                     return@withContext VoiceProfileResult(
                         success = true,
                         isEnrolled = isEnrolled,
                         status = status,
-                        speakerName = speakerName
+                        speakerName = speakerName,
+                        error = jobErr
                     )
                 } else {
                     lastError = resJson.optString("error", "HTTP ${response.code}")

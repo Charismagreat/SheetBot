@@ -18,14 +18,12 @@ import cloud.sheetbot.agent.user.databinding.ActivityMainBinding
  * - 수신 전화 시 고객 정보 플로팅 팝업 자동 표시 스위치
  * - '다른 앱 위에 표시' 오버레이 권한 확인 및 시스템 설정창 호출
  * - 010-1234-5678 가상 고객 실시간 플로팅 팝업 테스트 미리보기
- * - 통화 녹음 및 고객 메모 대장 원터치 오픈
- * - 카드 접기/펼치기 상태 보존
+ * - 카드 접기/펼치기 상태 보존 (순수 실시간 통합 조회 전용)
  */
 class InCallSummaryCardController(
     private val activity: MainActivity,
     private val binding: ActivityMainBinding,
-    private val prefs: PreferencesManager,
-    private val onOpenSheetChooser: (sheetType: String, defaultTitle: String) -> Unit
+    private val prefs: PreferencesManager
 ) {
     /**
      * 카드 초기화 및 모든 UI 이벤트 바인딩
@@ -59,10 +57,6 @@ class InCallSummaryCardController(
                 Toast.makeText(activity, "🔍 파투 최근 통화 실데이터 기반으로 인콜 브리핑 미리보기를 실행합니다.", Toast.LENGTH_SHORT).show()
                 InCallOverlayManager.show(activity, "010-1234-5678", previewMode = true)
             }
-        }
-
-        binding.btnOpenInCallSummarySheet.setOnClickListener {
-            onOpenSheetChooser("RECORDING", "[SheetBot] 통화 녹음 및 고객 메모 대장")
         }
 
         updateOverlayPermissionStatus()

@@ -386,15 +386,18 @@ class CallRecordCardController(
     
 
     /**
-     * 🎙️ 비동기 성문 분석 완료 대기 폴링 (6초 간격 최대 7회)
+     * 🎙️ 비동기 성문 분석 완료 대기 폴링 (5초 간격 최대 12회 = 60초)
+     * - COMPLETED / FAILED / IDLE / 타임아웃 모든 종료 상태를 UI에 명확히 반영하여 무한 대기 방지
      */
     private fun startVoiceProfilePolling(email: String) {
         voicePollingJob?.cancel()
         voicePollingJob = scope.launch(Dispatchers.IO) {
-            for (attempt in 1..7) {
-                kotlinx.coroutines.delay(6000L)
+            var finished = false
+            for (attempt in 1..12) {
+                kotlinx.coroutines.delay(5000L)
                 val check = ApiClient.fetchVoiceProfile(email)
                 if (check.success && check.isEnrolled) {
+                    finished = true
                     withContext(Dispatchers.Main) {
                         if (!activity.isFinishing && !activity.isDestroyed) {
                             binding.tvVoiceProfileStatus.text = "🟢 등록됨 (${check.speakerName ?: "본인"})"
@@ -405,6 +408,31 @@ class CallRecordCardController(
                         }
                     }
                     break
+                } else if (check.success && (check.status == "FAILED" || check.status == "IDLE")) {
+                    finished = true
+                    val errDetail = check.error?.takeIf { it.isNotBlank() } ?: "성문 분석을 완료하지 못했습니다. 다시 녹음해 주세요."
+                    withContext(Dispatchers.Main) {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            binding.tvVoiceProfileStatus.text = if (check.status == "FAILED") "🔴 분석 실패 (재시도 필요)" else "미등록 (녹음 권장)"
+                            binding.tvVoiceProfileStatus.setTextColor(Color.parseColor(if (check.status == "FAILED") "#DC2626" else "#F59E0B"))
+                            binding.btnRecordVoiceProfile.text = "🎙️ 내 목소리 5초 녹음 등록"
+                            binding.btnDeleteVoiceProfile.visibility = View.GONE
+                            if (check.status == "FAILED") {
+                                Toast.makeText(activity, "⚠️ 성문 분석 실패: $errDetail", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                    break
+                }
+            }
+            if (!finished) {
+                withContext(Dispatchers.Main) {
+                    if (!activity.isFinishing && !activity.isDestroyed) {
+                        binding.tvVoiceProfileStatus.text = "미등록 (응답 지연 · 다시 시도)"
+                        binding.tvVoiceProfileStatus.setTextColor(Color.parseColor("#F59E0B"))
+                        binding.btnRecordVoiceProfile.text = "🎙️ 내 목소리 5초 녹음 등록"
+                        Toast.makeText(activity, "⏳ 성문 분석 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

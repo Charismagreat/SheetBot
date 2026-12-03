@@ -641,8 +641,7 @@ class CardSetupCoordinator(
         inCallSummaryCardController = InCallSummaryCardController(
             activity = activity,
             binding = binding,
-            prefs = prefs,
-            onOpenSheetChooser = { sheetType, defaultTitle -> showOpenSheetChooserDialog(sheetType, defaultTitle) }
+            prefs = prefs
         )
         inCallSummaryCardController.setup()
     }
