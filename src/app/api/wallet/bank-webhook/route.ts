@@ -385,20 +385,93 @@ export async function POST(request: Request) {
         });
       }
 
-      // 2. 실제 은행/페이 문자 매장 매출 대장 시트 자동 기록
+      // 1-B. ⚡ [파투(FileToSheet) 무통장 자동 충전 릴레이] 시트봇 미매칭 입금 건을 파투 웹훅으로 실시간 포워딩
+      let ftsMatchResult: {
+        matched?: boolean;
+        status?: string;
+        phoneNumber?: string;
+        creditedTokens?: number;
+        upgradedToPro?: boolean;
+        requestId?: string;
+        message?: string;
+      } | null = null;
+
+      if (cleanAmount > 0 && !detectedTransactionType.includes("출금")) {
+        try {
+          const ftsBaseUrl =
+            process.env.FILETOSHEET_DEPOSIT_WEBHOOK_URL ||
+            (process.env.NODE_ENV === "development"
+              ? "http://localhost:4005/api/wallet/direct-deposit/webhook"
+              : "https://file2sheet.cloud/api/wallet/direct-deposit/webhook");
+          const ftsWebhookSecret =
+            process.env.FTS_DEPOSIT_WEBHOOK_SECRET ||
+            process.env.SMS_CALLBACK_SECRET ||
+            "WJRjqfe560grevGDtrAzAOTSLoOT4LvcCdmrGgs6VMo";
+
+          const ftsRes = await fetch(ftsBaseUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-webhook-secret": ftsWebhookSecret,
+            },
+            body: JSON.stringify({
+              rawText: rawSms,
+              amountKrw: cleanAmount,
+              depositorName: cleanDepositor,
+              bankName: bankName || "",
+              source: "sheetbot-bank-webhook",
+            }),
+            signal: AbortSignal.timeout(5000),
+          });
+          if (ftsRes.ok) {
+            const parsedFts = await ftsRes.json().catch(() => null);
+            if (parsedFts && parsedFts.matched && parsedFts.status === "APPROVED") {
+              ftsMatchResult = parsedFts;
+              console.log(
+                `[Bank-Webhook] ⚡ 파투(FileToSheet) 자동 충전 매칭 성공! ${parsedFts.phoneNumber} (+${parsedFts.creditedTokens}T)`
+              );
+            }
+          }
+        } catch (ftsErr: any) {
+          console.warn("[Bank-Webhook] 파투 웹훅 포워딩 경고(무시):", ftsErr?.message || ftsErr);
+        }
+      }
+
+      // 2. 실제 은행/페이 문자 📊 결제 알림 대장 시트 자동 기록 (파투 자동충전 건 포함 통합 기록)
       const targetUserEmail = body?.userEmail || "";
+      const ftsMemoPrefix = ftsMatchResult?.matched
+        ? `[파투 자동충전 완료] ${ftsMatchResult.upgradedToPro ? "PRO 승급 + " : ""}${Number(
+            ftsMatchResult.creditedTokens || 0
+          ).toLocaleString()}T (${ftsMatchResult.phoneNumber || ""}) | `
+        : "";
       if (targetUserEmail && targetUserEmail.includes("@")) {
         await recordPaymentToGoogleSheet({
           userEmail: targetUserEmail,
           paymentTime: getKoreanTimeString(),
-          transactionType: detectedTransactionType,
+          transactionType: ftsMatchResult?.matched ? "파투(충전)" : detectedTransactionType,
           channelOrBank: bankName || "금융/결제사",
           accountOrCardNumber: detectedAccountOrCard,
           customerName: cleanDepositor || "미확인",
           amount: cleanAmount,
-          memoOrRawText: rawSms.slice(0, 200),
+          memoOrRawText: `${ftsMemoPrefix}${rawSms}`.slice(0, 200),
           deviceId: body?.deviceModel || "SheetBot Agent",
         }).catch((err) => console.warn("[Bank-Webhook] Sheet sync error (unmatched):", err));
+      }
+
+      // 파투 자동 충전이 완료된 건은 파투가 완료 문자를 직접 발송하므로 시트봇 영수증 자동 문자 중복 발송 방지
+      if (ftsMatchResult?.matched) {
+        return NextResponse.json({
+          success: true,
+          matched: true,
+          ftsMatched: true,
+          requestId: ftsMatchResult.requestId,
+          depositorName: cleanDepositor,
+          amountKrw: cleanAmount,
+          message: `⚡ [파투 자동충전 완료] ${cleanAmount.toLocaleString()}원 입금이 확인되어 파투 지갑에 ${Number(
+            ftsMatchResult.creditedTokens || 0
+          ).toLocaleString()}T가 자동 적립되었습니다.`,
+          ttsText: `파투 ${cleanAmount.toLocaleString()}원 입금이 확인되어 자동 충전이 완료되었습니다.`,
+        });
       }
 
       // 3. 🎯 [SheetBot] 스마트 간편 주문 및 품목 대장 매칭 (고객명과 금액 일치 시 영수증 문자 자동 발송)
