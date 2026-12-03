@@ -67,6 +67,14 @@ object FileUploadManager {
             }
         }
 
+        // 🛡️ 휴대폰 번호 인증 사용자에게 카드 전용 토큰이 아직 확보되지 않았을 때
+        // 대표 토큰(보통 영수증대장)으로 폴백하여 타 카드 데이터가 영수증대장에 오적재되는 것을 차단
+        val specificToken = prefs.getSpecificFtsTokenFor(canonicalId)
+        if (!phone.isNullOrBlank() && specificToken.isNullOrBlank()) {
+            Log.w(TAG, "⚠️ [FTS 전용 토큰 미확보] cardId=$canonicalId -> 대표 토큰 폴백 오적재 차단")
+            return Pair("", prefs.getFtsSheetNameFor(canonicalId) ?: "파일투시트")
+        }
+
         val endpoint = prefs.getFtsEndpointFor(canonicalId)
         val sheetName = prefs.getFtsSheetNameFor(canonicalId) ?: "파일투시트"
         return Pair(endpoint, sheetName)
@@ -131,21 +139,8 @@ object FileUploadManager {
                 }
 
                 Log.i(TAG, "⚡ [파일투시트 직결 전송 시작] ${meta.fileName} -> $endpoint ($sheetName)")
-                var attempt = FileToSheetClient.uploadFile(
-                    endpoint = endpoint,
-                    file = tempFile,
-                    mimeType = meta.mimeType,
-                    memo = memo,
-                    ocrType = effectiveOcrType,
-                    deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
-                    customFileName = meta.fileName
-                )
-                if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
-                    val refreshed = resolveOrEnsureFtsSheet(prefs, effectiveOcrType, forceRefresh = true)
-                    endpoint = refreshed.first
-                    sheetName = refreshed.second
-                    ftsTargetSheetName = sheetName
-                    attempt = FileToSheetClient.uploadFile(
+                var attempt = if (endpoint.isNotBlank()) {
+                    FileToSheetClient.uploadFile(
                         endpoint = endpoint,
                         file = tempFile,
                         mimeType = meta.mimeType,
@@ -154,6 +149,27 @@ object FileUploadManager {
                         deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
                         customFileName = meta.fileName
                     )
+                } else {
+                    FtsUploadResult(success = false, error = "파일투시트 전용 시트 토큰을 확보하지 못했습니다.")
+                }
+                if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
+                    val refreshed = resolveOrEnsureFtsSheet(prefs, effectiveOcrType, forceRefresh = true)
+                    endpoint = refreshed.first
+                    sheetName = refreshed.second
+                    ftsTargetSheetName = sheetName
+                    attempt = if (endpoint.isNotBlank()) {
+                        FileToSheetClient.uploadFile(
+                            endpoint = endpoint,
+                            file = tempFile,
+                            mimeType = meta.mimeType,
+                            memo = memo,
+                            ocrType = effectiveOcrType,
+                            deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
+                            customFileName = meta.fileName
+                        )
+                    } else {
+                        FtsUploadResult(success = false, error = "파일투시트 전용 시트 연결에 실패했습니다. 네트워크 상태를 확인해 주세요.")
+                    }
                 }
                 ftsResult = attempt
             }
@@ -506,20 +522,8 @@ object FileUploadManager {
             }
             var (endpoint, sheetName) = resolveOrEnsureFtsSheet(prefs, "business_card")
             val ftsResult = try {
-                var attempt = FileToSheetClient.uploadFile(
-                    endpoint = endpoint,
-                    file = tempFile,
-                    mimeType = meta.mimeType,
-                    memo = "스마트폰 카메라 명함 촬영 건",
-                    ocrType = "BUSINESS_CARD",
-                    deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
-                    customFileName = meta.fileName
-                )
-                if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
-                    val refreshed = resolveOrEnsureFtsSheet(prefs, "business_card", forceRefresh = true)
-                    endpoint = refreshed.first
-                    sheetName = refreshed.second
-                    attempt = FileToSheetClient.uploadFile(
+                var attempt = if (endpoint.isNotBlank()) {
+                    FileToSheetClient.uploadFile(
                         endpoint = endpoint,
                         file = tempFile,
                         mimeType = meta.mimeType,
@@ -528,6 +532,26 @@ object FileUploadManager {
                         deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
                         customFileName = meta.fileName
                     )
+                } else {
+                    FtsUploadResult(success = false, error = "파일투시트 명함 전용 시트 토큰을 확보하지 못했습니다.")
+                }
+                if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
+                    val refreshed = resolveOrEnsureFtsSheet(prefs, "business_card", forceRefresh = true)
+                    endpoint = refreshed.first
+                    sheetName = refreshed.second
+                    attempt = if (endpoint.isNotBlank()) {
+                        FileToSheetClient.uploadFile(
+                            endpoint = endpoint,
+                            file = tempFile,
+                            mimeType = meta.mimeType,
+                            memo = "스마트폰 카메라 명함 촬영 건",
+                            ocrType = "BUSINESS_CARD",
+                            deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
+                            customFileName = meta.fileName
+                        )
+                    } else {
+                        FtsUploadResult(success = false, error = "파일투시트 명함 전용 시트 연결에 실패했습니다.")
+                    }
                 }
                 attempt
             } finally {

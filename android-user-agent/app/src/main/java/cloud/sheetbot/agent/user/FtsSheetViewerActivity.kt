@@ -175,7 +175,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
         loadWorkspaceData(
             targetProjectId = currentProjectId.takeIf { it.isNotBlank() },
-            targetSheetName = currentSheetName.takeIf { it.isNotBlank() }
+            targetSheetName = currentSheetName.takeIf { it.isNotBlank() },
+            allowAutoEnsure = true
         )
     }
 
@@ -391,7 +392,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     private fun loadWorkspaceData(
         targetProjectId: String?,
         targetSheetName: String?,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        allowAutoEnsure: Boolean = false
     ) {
         loadJob?.cancel()
         val displayProj = currentProjectName.ifBlank { "파일투시트" }
@@ -410,12 +412,59 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 // 탭 전환 시 로딩 오버레이가 최소 1프레임 이상 명확히 인지되도록 보장
                 delay(40L)
 
-                val wsRes = FileToSheetClient.fetchAllWorkspaceProjects(
+                val requestedSheet = targetSheetName?.trim().orEmpty()
+                var wsRes = FileToSheetClient.fetchAllWorkspaceProjects(
                     phoneNumber = currentPhoneNumber,
                     targetProjectId = targetProjectId,
                     targetSheetName = targetSheetName,
                     forceRefresh = forceRefresh
                 )
+
+                // 🛡️ 카드 대장 최초 진입 시(allowAutoEnsure=true) 요청한 특정 대장(예: 부재중전화대장, 모바일명함발송대장 등)이
+                // 캐시나 프로젝트에 아직 없어 0번째 시트로 폴백된 경우, ensure-sheet로 해당 시트를 즉시 생성·보장한 뒤 강제 재조회
+                // (사용자가 일반 프로젝트/시트 탭을 수동 전환한 경우에는 자동 생성하지 않도록 allowAutoEnsure로 엄격 격리)
+                if (allowAutoEnsure &&
+                    requestedSheet.isNotBlank() &&
+                    (!wsRes.success || wsRes.activeSheetName.trim() != requestedSheet) &&
+                    currentPhoneNumber.length >= 10
+                ) {
+                    val cardId = resolveCardIdBySheetName(requestedSheet)
+                    val specByType = currentSheetType.takeIf { it.isNotBlank() }
+                        ?.let { FileToSheetClient.resolveSheetSpec(it, prefs) }
+                    val spec = if (specByType != null && specByType.sheetName == requestedSheet) {
+                        specByType
+                    } else {
+                        FileToSheetClient.resolveSheetSpec(cardId, prefs)
+                    }
+                    val ensureRes = FileToSheetClient.ensureSheet(
+                        phoneNumber = currentPhoneNumber,
+                        cardId = spec?.cardId ?: cardId,
+                        sheetName = requestedSheet,
+                        headers = spec?.headers,
+                        projectId = targetProjectId?.takeIf { it.isNotBlank() } ?: currentProjectId.takeIf { it.isNotBlank() }
+                    )
+                    if (ensureRes.success) {
+                        val ensuredSheetName = ensureRes.sheetName?.takeIf { it.isNotBlank() } ?: requestedSheet
+                        val ensuredProjectId = ensureRes.projectId?.takeIf { it.isNotBlank() } ?: targetProjectId
+                        if (!ensureRes.token.isNullOrBlank()) {
+                            currentToken = ensureRes.token
+                            prefs.saveFtsSheetBinding(
+                                cardIdOrType = spec?.cardId ?: cardId,
+                                token = ensureRes.token,
+                                sheetName = ensuredSheetName,
+                                webhookUrl = ensureRes.webhookUrl,
+                                projectId = ensuredProjectId
+                            )
+                        }
+                        FileToSheetClient.invalidateWorkspaceCache()
+                        wsRes = FileToSheetClient.fetchAllWorkspaceProjects(
+                            phoneNumber = currentPhoneNumber,
+                            targetProjectId = ensuredProjectId,
+                            targetSheetName = ensuredSheetName,
+                            forceRefresh = true
+                        )
+                    }
+                }
 
                 if (wsRes.success && wsRes.projects.isNotEmpty()) {
                     CardInlineLoadingHelper.hide(layoutViewerInlineLoading)
@@ -460,19 +509,29 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     private suspend fun fallbackSingleSheetLoad(sheetName: String) {
         val cleanName = sheetName.ifBlank { "통화녹음대장" }
         val cardId = resolveCardIdBySheetName(cleanName)
-        var tokenToUse = currentToken.ifBlank { prefs.getFtsTokenFor(cardId).orEmpty() }
+        // 대표 토큰(영수증대장 등) 폴백 오염 방지를 위해 카드 전용 토큰만 조회
+        var tokenToUse = currentToken.ifBlank { prefs.getSpecificFtsTokenFor(cardId).orEmpty() }
 
         if (tokenToUse.isBlank() && currentPhoneNumber.length >= 10) {
+            val spec = FileToSheetClient.resolveSheetSpec(currentSheetType.ifBlank { cardId }, prefs)
             val ensureRes = FileToSheetClient.ensureSheet(
                 phoneNumber = currentPhoneNumber,
-                cardId = cardId,
+                cardId = spec?.cardId ?: cardId,
                 sheetName = cleanName,
-                headers = FileToSheetClient.CARD_SHEET_SPECS[cardId]?.headers,
+                headers = spec?.headers ?: FileToSheetClient.CARD_SHEET_SPECS[cardId]?.headers,
                 projectId = currentProjectId.takeIf { it.isNotBlank() }
             )
             if (ensureRes.success && !ensureRes.token.isNullOrBlank()) {
                 tokenToUse = ensureRes.token
                 currentToken = ensureRes.token
+                FileToSheetClient.invalidateWorkspaceCache()
+                prefs.saveFtsSheetBinding(
+                    cardIdOrType = spec?.cardId ?: cardId,
+                    token = ensureRes.token,
+                    sheetName = ensureRes.sheetName ?: cleanName,
+                    webhookUrl = ensureRes.webhookUrl,
+                    projectId = ensureRes.projectId
+                )
             }
         }
 
@@ -615,19 +674,32 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
     private fun resolveCardIdBySheetName(sheetName: String): String {
         val clean = sheetName.trim()
+        // 1순위: 정확한 시트명 일치 우선
         for ((cardId, spec) in FileToSheetClient.CARD_SHEET_SPECS) {
-            if (spec.sheetName == clean || clean.contains(spec.sheetName)) return cardId
+            if (spec.sheetName == clean) return cardId
         }
+        // 2순위: 부분 문자열 일치
+        for ((cardId, spec) in FileToSheetClient.CARD_SHEET_SPECS) {
+            if (clean.contains(spec.sheetName)) return cardId
+        }
+        // 3순위: 세부 키워드 매칭 (영수증문자발송이 일반 영수증보다 먼저 매칭되도록 순서 보장)
         if (clean.contains("통화녹음")) return "call_recording"
+        if (clean.contains("회의록")) return "meeting_recording"
         if (clean.contains("부재중")) return "missed_call"
+        if (clean.contains("체크박스문자")) return "sheet_sms_checkbox"
         if (clean.contains("문자송수신")) return "sms_sync"
         if (clean.contains("카카오톡")) return "kakao_sync"
         if (clean.contains("이메일")) return "email_sync"
         if (clean.contains("명함발송")) return "call_ended_card"
         if (clean.contains("명함")) return "business_card"
+        if (clean.contains("영수증문자")) return "receipt_sms"
         if (clean.contains("영수증")) return "receipt_scanner"
         if (clean.contains("결제입금")) return "payment_sms"
-        return "business_card"
+        // 4순위: Intent로 전달된 currentSheetType이 있으면 정규화하여 사용
+        if (currentSheetType.isNotBlank()) {
+            return FileToSheetClient.resolveCanonicalCardId(currentSheetType)
+        }
+        return "file_upload"
     }
 
     private fun applyFilters() {

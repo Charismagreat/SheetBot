@@ -271,12 +271,12 @@ object FileToSheetClient {
         "receipt_scanner" to FtsCardSheetSpec(
             cardId = "receipt_scanner",
             sheetName = "영수증대장",
-            headers = listOf("일련번호", "거래일자", "상호", "품목", "공급가액", "부가가치세", "합계금액", "결제수단")
+            headers = listOf("일련번호", "거래일자", "상호", "품목", "공급가액", "부가가치세", "합계금액", "결제수단", "증빙서등록일시")
         ),
         "business_card" to FtsCardSheetSpec(
             cardId = "business_card",
             sheetName = "명함관리",
-            headers = listOf("일련번호", "등록일시", "성함", "직함", "회사명", "휴대폰", "이메일", "유선전화", "회사주소", "상세정보")
+            headers = listOf("일련번호", "등록일시", "성명", "직함", "회사명", "휴대폰", "이메일", "유선전화", "회사주소", "상세정보")
         ),
         "payment_sms" to FtsCardSheetSpec(
             cardId = "payment_sms",
@@ -301,7 +301,7 @@ object FileToSheetClient {
         "kakao_sync" to FtsCardSheetSpec(
             cardId = "kakao_sync",
             sheetName = "카카오톡대화대장",
-            headers = listOf("일련번호", "수신일시", "채팅방/발신자", "메시지내용", "기기명", "동기화일시")
+            headers = listOf("일련번호", "수신일시", "채팅방/발신자", "메시지내용", "기기명", "동기화일시", "상태", "메시지ID", "파일링크")
         ),
         "email_sync" to FtsCardSheetSpec(
             cardId = "email_sync",
@@ -417,7 +417,7 @@ object FileToSheetClient {
             "call_ended_card", "cardcallended" -> "call_ended_card"
             "payment_sms", "deposit", "payment_push", "cardpaymentreceipt" -> "payment_sms"
             "receipt_sms" -> "receipt_sms"
-            "call_recording", "recording", "cardcallrecording" -> "call_recording"
+            "call_recording", "recording", "cardcallrecording", "cardincallsummary" -> "call_recording"
             "meeting", "meeting_recording", "cardmeetingrecording" -> "meeting_recording"
             "sms", "sms_sync", "cardsmssync" -> "sms_sync"
             "sheet_sms_checkbox", "cardsheetsmscheckbox" -> "sheet_sms_checkbox"
@@ -438,7 +438,7 @@ object FileToSheetClient {
             "saas_otp_relay", "cardsaasotprelay", "saas_otp" -> "saas_otp_relay"
             "tasks_hub", "cardtaskshub", "tasks", "task" -> "tasks_hub"
             "ai_model", "cardaimodel", "aimodel" -> "ai_model"
-            "ai_copilot", "ai_copilot_log", "cardaicopilot", "copilot" -> "ai_copilot_log"
+            "ai_copilot", "ai_copilot_log", "cardaicopilot", "cardcopilot", "copilot" -> "ai_copilot_log"
             else -> raw.lowercase()
         }
     }
@@ -1184,6 +1184,9 @@ object FileToSheetClient {
                     val gSheetId = if (!resJson.isNull("googleSheetId")) resJson.optString("googleSheetId", "").takeIf { it.isNotBlank() } else null
                     val gSheetUrl = if (!resJson.isNull("googleSheetUrl")) resJson.optString("googleSheetUrl", "").takeIf { it.isNotBlank() } else null
                     val gSheetTab = if (!resJson.isNull("googleSheetTab")) resJson.optString("googleSheetTab", "").takeIf { it.isNotBlank() } else null
+
+                    // 시트 생성/보장 성공 시 워크스페이스 캐시를 즉시 무효화하여 최신 시트 목록 반영 보장
+                    invalidateWorkspaceCache()
 
                     return@withContext FtsEnsureSheetResult(
                         success = true,

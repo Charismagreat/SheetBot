@@ -45,7 +45,7 @@ class SheetActionController(
         // ⚡ 파일투시트(FileToSheet) 목적지 모드이고 휴대폰 번호가 연동된 경우 ensure-sheet API로 시트 자동 프로비저닝
         if (prefs.isDestinationFileToSheet && !prefs.ftsPhoneNumber.isNullOrBlank()) {
             val phone = prefs.ftsPhoneNumber!!
-            val spec = FileToSheetClient.resolveSheetSpec(sheetType)
+            val spec = FileToSheetClient.resolveSheetSpec(sheetType, prefs)
             if (spec != null) {
                 scope.launch {
                     try {
@@ -57,6 +57,7 @@ class SheetActionController(
                             projectId = prefs.ftsProjectId
                         )
                         if (ftsRes.success && !ftsRes.token.isNullOrBlank()) {
+                            FileToSheetClient.invalidateWorkspaceCache()
                             prefs.saveFtsSheetBinding(
                                 cardIdOrType = spec.cardId,
                                 token = ftsRes.token,
@@ -220,7 +221,7 @@ class SheetActionController(
         val isFtsLoggedIn = prefs.isFtsPaired || !prefs.ftsPhoneNumber.isNullOrBlank()
         val isGoogleLoggedIn = prefs.hasGoogleAccount
 
-        val spec = FileToSheetClient.resolveSheetSpec(sheetType)
+        val spec = FileToSheetClient.resolveSheetSpec(sheetType, prefs)
         val cleanDefaultName = defaultTitle.replace("[SheetBot]", "").trim().ifBlank { "기본시트" }
         val ftsSheetDisplayName = spec?.sheetName ?: cleanDefaultName
 
@@ -438,6 +439,18 @@ class SheetActionController(
                             projectId = prefs.ftsProjectId
                         )
                     } else null
+
+                    if (ftsRes != null && ftsRes.success && !ftsRes.token.isNullOrBlank()) {
+                        // 신규 생성 또는 갱신된 시트가 워크스페이스 캐시에 즉시 반영되도록 무효화 및 바인딩 저장
+                        FileToSheetClient.invalidateWorkspaceCache()
+                        prefs.saveFtsSheetBinding(
+                            cardIdOrType = targetCardId,
+                            token = ftsRes.token,
+                            sheetName = ftsRes.sheetName ?: ftsSheetDisplayName,
+                            webhookUrl = ftsRes.webhookUrl,
+                            projectId = ftsRes.projectId
+                        )
+                    }
 
                     withContext(Dispatchers.Main) {
                         if (!dialog.isShowing || ftsRes == null || !ftsRes.success) return@withContext
@@ -689,15 +702,16 @@ class SheetActionController(
         defaultTitle: String,
         targetMode: FtsOpenMode = FtsOpenMode.FTS_WEB
     ) {
-        val spec = FileToSheetClient.resolveSheetSpec(sheetType)
+        val spec = FileToSheetClient.resolveSheetSpec(sheetType, prefs)
         val cleanDefaultName = defaultTitle.replace("[SheetBot]", "").trim().ifBlank { "기본시트" }
         val targetCardId = spec?.cardId ?: FileToSheetClient.resolveCanonicalCardId(sheetType)
         val targetSheetName = spec?.sheetName ?: cleanDefaultName
         val targetHeaders = spec?.headers
 
-        // 📱 기본 파일투시트 대장 열기(FTS_WEB)는 외부 브라우저로 이동하지 않고 앱 내 모바일 스마트 뷰어로 0초 즉시 오픈
+        // 📱 기본 파일투시트 대장 열기(FTS_WEB)는 외부 브라우저로 이동하지 않고 앱 내 모바일 스마트 뷰어로 즉시 오픈
+        // (대표 토큰 폴백으로 타 시트 토큰이 전달되는 것을 방지하기 위해 카드 전용 토큰만 전달)
         if (targetMode == FtsOpenMode.FTS_WEB) {
-            val cachedToken = prefs.getFtsTokenFor(targetCardId).orEmpty()
+            val cachedToken = prefs.getSpecificFtsTokenFor(targetCardId).orEmpty()
             addLogItem("📱 FTS 모바일 대장", "[$targetSheetName] 인앱 뷰어 열기", true)
             val viewerIntent = Intent(activity, FtsSheetViewerActivity::class.java).apply {
                 putExtra(FtsSheetViewerActivity.EXTRA_SHEET_TYPE, sheetType)
@@ -736,6 +750,7 @@ class SheetActionController(
                     }
 
                     if (ftsRes.success && !ftsRes.token.isNullOrBlank()) {
+                        FileToSheetClient.invalidateWorkspaceCache()
                         val finalSheetName = ftsRes.sheetName ?: targetSheetName
                         prefs.saveFtsSheetBinding(
                             cardIdOrType = targetCardId,
