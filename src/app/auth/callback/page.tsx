@@ -14,27 +14,19 @@
  */
 
 import { useEffect, useState } from 'react';
-import { exchangeVisitorAuthCode, getVisitorGoogleStatus, resolveVisitorAppPath } from '@/egdesk-visitor-google';
-import { apiFetch } from '@/egdesk-helpers';
-
-const processedCallbackCodes = new Set<string>();
+import { exchangeVisitorAuthCode, resolveVisitorAppPath } from '../../../../egdesk-visitor-google';
 
 export default function VisitorAuthCallbackPage() {
-  const [message, setMessage] = useState('Google 계정을 연동하는 중입니다…');
+  const [message, setMessage] = useState('Finishing sign-in…');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const code = (params.get('code') || '').trim();
-    const next = params.get('next') || '/dashboard';
+    const code = params.get('code');
+    const next = params.get('next') || '/';
     if (!code) {
       setMessage('Missing login code. Close this page and try Sign in with Google again.');
       return;
     }
-    if (processedCallbackCodes.has(code)) {
-      return;
-    }
-    processedCallbackCodes.add(code);
-
     let finished = false;
     const timer = window.setTimeout(() => {
       if (finished) return;
@@ -42,32 +34,14 @@ export default function VisitorAuthCallbackPage() {
       setMessage('Sign-in timed out. Close this page and try Sign in with Google again.');
     }, 20000);
     void exchangeVisitorAuthCode(code)
-      .then(async (exRes) => {
-        try {
-          const sid = exRes?.sessionId || window.localStorage.getItem('egdesk_visitor_session') || '';
-          const status = await getVisitorGoogleStatus().catch(() => null);
-          if (status?.connected && status?.email && sid) {
-            await apiFetch('/api/auth/google/session', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: status.email,
-                name: status.name || status.email.split('@')[0],
-                visitorSessionId: sid,
-              }),
-            }).catch(() => {});
-            window.sessionStorage.setItem('sheetbot_session_synced', sid);
-            window.localStorage.setItem('sheetbot_synced_visitor_sid', sid);
-          }
-        } catch {}
+      .then(() => {
         if (finished) return;
         finished = true;
         window.clearTimeout(timer);
-        const dest = resolveVisitorAppPath(next.startsWith('/') ? next : '/dashboard');
+        const dest = resolveVisitorAppPath(next.startsWith('/') ? next : '/');
         window.location.replace(dest);
       })
       .catch((err: unknown) => {
-        processedCallbackCodes.delete(code);
         if (finished) return;
         finished = true;
         window.clearTimeout(timer);
