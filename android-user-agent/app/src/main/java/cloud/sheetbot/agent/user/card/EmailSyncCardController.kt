@@ -1,6 +1,5 @@
 package cloud.sheetbot.agent.user.card
 
-import android.content.Intent
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -12,7 +11,6 @@ import cloud.sheetbot.agent.user.BankNotificationListener
 import cloud.sheetbot.agent.user.MainActivity
 import cloud.sheetbot.agent.user.PreferencesManager
 import cloud.sheetbot.agent.user.R
-import cloud.sheetbot.agent.user.TasksActivity
 import cloud.sheetbot.agent.user.databinding.ActivityMainBinding
 
 /**
@@ -37,7 +35,6 @@ class EmailSyncCardController(
     private var btnManageTargets: Button? = null
     private var etTargetFilter: EditText? = null
     private var btnOpenSheet: Button? = null
-    private var btnOpenTasksHub: Button? = null
 
     fun setup() {
         headerView = activity.findViewById(R.id.layoutEmailSyncHeader)
@@ -48,7 +45,6 @@ class EmailSyncCardController(
         btnManageTargets = activity.findViewById(R.id.btnManageEmailTargets)
         etTargetFilter = activity.findViewById(R.id.etEmailTargetFilter)
         btnOpenSheet = activity.findViewById(R.id.btnOpenEmailSheet)
-        btnOpenTasksHub = activity.findViewById(R.id.btnOpenEmailTasksHub)
 
         switchSync?.isChecked = prefs.isEmailSheetSyncEnabled
         switchBlockSpam?.isChecked = prefs.isEmailSpamFilterEnabled
@@ -107,10 +103,6 @@ class EmailSyncCardController(
 
         btnOpenSheet?.setOnClickListener {
             onOpenSheetChooser("EMAIL", prefs.emailDriveSheetTitle)
-        }
-
-        btnOpenTasksHub?.setOnClickListener {
-            activity.startActivity(Intent(activity, TasksActivity::class.java))
         }
     }
 

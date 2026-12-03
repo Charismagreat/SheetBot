@@ -147,40 +147,16 @@
             android:textSize="11.5sp"
             android:layout_marginBottom="8dp" />
 
-        <LinearLayout
+        <Button
+            style="@style/SheetBotLedgerButton"
+            android:id="@+id/btnOpenEmailSheet"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="2dp">
-
-            <Button
-                style="@style/SheetBotLedgerButton"
-                android:id="@+id/btnOpenEmailSheet"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:singleLine="true"
-                android:includeFontPadding="false"
-                android:text="📊 이메일 대장 ↗"
-                android:layout_marginEnd="4dp" />
-
-            <Button
-                android:id="@+id/btnOpenEmailTasksHub"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:singleLine="true"
-                android:includeFontPadding="false"
-                android:backgroundTint="#2563EB"
-                android:text="✅ 할 일 허브 열기"
-                android:textColor="#FFFFFF"
-                android:textSize="11.5sp"
-                android:textStyle="bold"
-                android:layout_marginStart="4dp" />
-        </LinearLayout>
+            android:layout_height="40dp"
+            android:layout_marginTop="2dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:singleLine="true"
+            android:includeFontPadding="false"
+            android:text="📊 이메일 대장 ↗" />
     </LinearLayout>
 </LinearLayout>
