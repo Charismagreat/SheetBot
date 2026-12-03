@@ -3623,7 +3623,7 @@ object ApiClient {
                     Log.i(TAG, "🎉 [추천 보너스 수령 성공] $inviteeEmail -> ${resJson.optString("message")}")
                     return@withContext ReferralClaimResult(
                         success = true,
-                        message = resJson.optString("message", "10,000 토큰이 지급되었습니다!"),
+                        message = resJson.optString("message", "100,000 토큰이 지급되었습니다!"),
                         rewardTokens = resJson.optInt("rewardTokens", 10000),
                         inviterEmail = resJson.optString("inviterEmail", "")
                     )

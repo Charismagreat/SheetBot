@@ -160,7 +160,7 @@ async function handleScriptSuggestion(req: NextRequest) {
 
     // 토큰 차감 및 감사 로그 기록 (대본 추천: 1토큰 - 비회원 게스트는 차감 무시)
     if (userEmail && !userEmail.startsWith("guest_")) {
-      await deductTokens(userEmail, 1, "AI 전속 모델 쇼츠 대본 추천").catch(() => {});
+      await deductTokens(userEmail, 300, "AI 전속 모델 쇼츠 대본 추천").catch(() => {});
       await recordAiUsageLog({
         userEmail,
         feature: "AI_MODEL_SCRIPT",

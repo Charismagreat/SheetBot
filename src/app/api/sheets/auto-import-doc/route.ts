@@ -412,7 +412,7 @@ async function runAsyncFolderSyncWithWebhook(params: {
           }
 
           // 토큰 차감 및 감사 로그
-          await deductTokens(userEmail, 15, `발주서 AI 자동 분석 및 반영 (${file.name})`);
+          await deductTokens(userEmail, 1500, `발주서 AI 자동 분석 및 반영 (${file.name})`);
           await recordAiUsageLog({
             userEmail,
             action: "PURCHASE_ORDER_SYNC",
@@ -610,7 +610,7 @@ async function runAsyncFolderSyncWithWebhook(params: {
         }
 
         // 토큰 차감 및 감사 로그
-        await deductTokens(userEmail, 15, `AI 문서 자동 분석 및 웹훅 반영 (${file.name})`);
+        await deductTokens(userEmail, 1500, `AI 문서 자동 분석 및 웹훅 반영 (${file.name})`);
         await recordAiUsageLog({
           userEmail,
           action: "TWO_WAY_WEBHOOK_DOC_SYNC",

@@ -21,6 +21,11 @@ export async function setupDatabase(_force = false): Promise<void> {
   dbInitPromise = (async () => {
     try {
       await seedDefaultPromptTemplates();
+      // 시트봇 토큰 1T = 0.01원 표준화 1회성 멱등 마이그레이션 (이미 완료 시 즉시 스킵)
+      const { migrateSheetBotWalletsScale10xIfNeeded } = await import('./token-wallet');
+      await migrateSheetBotWalletsScale10xIfNeeded().catch((e: unknown) => {
+        console.warn('[Setup-DB] Token scale 10x migration warning:', e instanceof Error ? e.message : String(e));
+      });
       isDbInitialized = true;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);

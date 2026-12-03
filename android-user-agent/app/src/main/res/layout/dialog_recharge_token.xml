@@ -71,7 +71,7 @@
                 android:backgroundTint="#F1F5F9"
                 android:gravity="start|center_vertical"
                 android:padding="12dp"
-                android:text="🌱 스타터 (5만 토큰) — 5,000원\n   약 25회 생성 가능"
+                android:text="🌱 스타터 (50만 토큰) — 5,000원\n   약 250회 AI 처리 가능 (1T = 0.01원 표준)"
                 android:textColor="#1E293B"
                 android:textSize="12.5sp"
                 android:layout_marginBottom="6dp" />
@@ -84,7 +84,7 @@
                 android:backgroundTint="#4338CA"
                 android:gravity="start|center_vertical"
                 android:padding="12dp"
-                android:text="🔥 스탠다드 (15만 토큰) — 12,000원 [추천]\n   +25% 보너스 토큰 혜택 (가장 인기)"
+                android:text="🔥 스탠다드 (150만 토큰) — 12,000원 [추천]\n   +25% 보너스 토큰 혜택 (가장 인기)"
                 android:textColor="#FFFFFF"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
@@ -98,7 +98,7 @@
                 android:backgroundTint="#F1F5F9"
                 android:gravity="start|center_vertical"
                 android:padding="12dp"
-                android:text="👑 프로 자동화 (45만 토큰) — 30,000원\n   +50% 대용량 보너스 (최대 혜택)"
+                android:text="👑 프로 자동화 (450만 토큰) — 30,000원\n   +50% 대용량 보너스 (최대 혜택)"
                 android:textColor="#1E293B"
                 android:textSize="12.5sp" />
         </LinearLayout>

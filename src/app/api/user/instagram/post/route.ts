@@ -445,7 +445,7 @@ ${refSummaryForAi}
     }
 
     // 토큰 정산 (10토큰 차감)
-    void deductTokens(userEmail, 10, "INSTAGRAM_POST", instagramId).catch(() => {});
+    void deductTokens(userEmail, 1500, "INSTAGRAM_POST", instagramId).catch(() => {});
     void recordAiUsageLog({
       userEmail,
       taskType: "INSTAGRAM_POST",

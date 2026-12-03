@@ -169,7 +169,7 @@ export default function DashboardPage() {
                 localStorage.removeItem("pending_ref");
                 showAlert({
                   type: "success",
-                  text: `🎉 초대 보너스 10,000 토큰이 지갑에 성공적으로 충전되었습니다! (추천인: ${pendingRef})`,
+                  text: `🎉 초대 보너스 100,000 토큰이 지갑에 성공적으로 충전되었습니다! (추천인: ${pendingRef})`,
                 });
                 void fetchData(true);
               } else if (claimData.error === "ALREADY_CLAIMED" || claimData.error === "SELF_REFERRAL_FORBIDDEN") {

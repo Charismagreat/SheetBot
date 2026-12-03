@@ -562,7 +562,7 @@ export async function POST(req: NextRequest) {
     })();
 
     // 5. 토큰 차감 (영상 생성 5토큰) 및 감사 로그
-    await deductTokens(userEmail, 5, "AI 전속 모델 쇼츠 영상 생성 (Veo 3)").catch(() => {});
+    await deductTokens(userEmail, 15000, "AI 전속 모델 쇼츠 영상 생성 (Veo 3)").catch(() => {});
     await recordAiUsageLog({
       userEmail,
       feature: "AI_MODEL_SHORTS_VEO",

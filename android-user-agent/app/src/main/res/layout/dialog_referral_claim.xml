@@ -29,7 +29,7 @@
             android:background="@drawable/bg_badge_version"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
-            android:text="+10,000T 즉시 충전"
+            android:text="+100,000T 즉시 충전"
             android:textColor="#10B981"
             android:textSize="10.5sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="친구 또는 동료로부터 전달받은 추천인 코드(또는 이메일)를 등록하시면 10,000 보너스 토큰이 즉시 충전됩니다."
+        android:text="친구 또는 동료로부터 전달받은 추천인 코드(또는 이메일)를 등록하시면 100,000 보너스 토큰이 즉시 충전됩니다."
         android:textColor="#475569"
         android:textSize="12sp"
         android:lineSpacingExtra="2dp"
@@ -63,7 +63,7 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:backgroundTint="#10B981"
-        android:text="🎉 10,000 토큰 즉시 수령하기"
+        android:text="🎉 100,000 토큰 즉시 수령하기"
         android:textColor="#FFFFFF"
         android:textSize="14sp"
         android:textStyle="bold"

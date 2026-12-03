@@ -316,7 +316,7 @@ class TokenWalletCardController(
         btnShare.setOnClickListener {
             val textToSend = if (sharePayload.isNotBlank()) sharePayload else {
                 "🚀 Google 스프레드시트 1초 AI 자동화 [SheetBot]\n" +
-                "초대 링크로 앱을 설치하시면 가입 즉시 10,000 보너스 토큰이 선물됩니다 🎁\n\n" +
+                "초대 링크로 앱을 설치하시면 가입 즉시 100,000 보너스 토큰이 선물됩니다 🎁\n\n" +
                 "• 추천인 코드: $myCodeText\n" +
                 "• 다운로드: https://sheetbot.cloud/downloads/SheetBotAgent.apk"
             }
@@ -368,12 +368,12 @@ class TokenWalletCardController(
             scope.launch {
                 val res = ApiClient.claimReferralReward(email, code)
                 btnSubmit.isEnabled = true
-                btnSubmit.text = "🎉 10,000 토큰 즉시 수령하기"
+                btnSubmit.text = "🎉 100,000 토큰 즉시 수령하기"
 
                 if (res.success) {
                     dialog.dismiss()
                     AlertDialog.Builder(activity)
-                        .setTitle("🎉 10,000 토큰 지급 완료!")
+                        .setTitle("🎉 100,000 토큰 지급 완료!")
                         .setMessage(res.message)
                         .setPositiveButton("확인", null)
                         .show()

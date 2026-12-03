@@ -8,9 +8,9 @@ export const TOKEN_RECHARGE_GAS_UI = `// =======================================
 // ==============================================================================
 
 var TOKEN_PACKAGES_CONFIG = {
-  pkg_starter: { id: "pkg_starter", name: "Starter", tokens: 50000, price: 5000 },
-  pkg_standard: { id: "pkg_standard", name: "Standard", tokens: 150000, price: 12000 },
-  pkg_pro: { id: "pkg_pro", name: "Pro", tokens: 450000, price: 30000 }
+  pkg_starter: { id: "pkg_starter", name: "Starter", tokens: 500000, price: 5000 },
+  pkg_standard: { id: "pkg_standard", name: "Standard", tokens: 1500000, price: 12000 },
+  pkg_pro: { id: "pkg_pro", name: "Pro", tokens: 4500000, price: 30000 }
 };
 
 var DEPOSIT_BANK_CONFIG = {

@@ -45,7 +45,7 @@ const DEFAULT_PACKAGES = [
   {
     id: "pkg_starter",
     name: "스타터",
-    tokens: 50000,
+    tokens: 500000,
     priceKrw: 5000,
     priceStr: "5,000",
     badge: "입문용",
@@ -53,7 +53,7 @@ const DEFAULT_PACKAGES = [
   {
     id: "pkg_standard",
     name: "스탠다드",
-    tokens: 150000,
+    tokens: 1500000,
     priceKrw: 12000,
     priceStr: "12,000",
     badge: "🔥 가장 인기",
@@ -62,7 +62,7 @@ const DEFAULT_PACKAGES = [
   {
     id: "pkg_pro",
     name: "프로",
-    tokens: 450000,
+    tokens: 4500000,
     priceKrw: 30000,
     priceStr: "30,000",
     badge: "최대 혜택",
@@ -191,7 +191,7 @@ export default function DirectDepositModal({
           pollTimerRef.current = null;
         }
         setIsCompleted(true);
-        setFinalTokens(data.finalBalance || userBalance + 150000);
+        setFinalTokens(data.finalBalance || userBalance + 1500000);
         return true;
       } else if (isTerminal) {
         if (pollTimerRef.current) {

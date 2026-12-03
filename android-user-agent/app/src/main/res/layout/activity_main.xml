@@ -472,7 +472,7 @@
                             android:layout_height="42dp"
                             android:layout_weight="1"
                             android:backgroundTint="#059669"
-                            android:text="🎁 친구 초대 (+1만T)"
+                            android:text="🎁 친구 초대 (+10만T)"
                             android:textColor="#FFFFFF"
                             android:textSize="12sp"
                             android:textStyle="bold"
@@ -484,7 +484,7 @@
                             android:layout_height="42dp"
                             android:layout_weight="1"
                             android:backgroundTint="#E2E8F0"
-                            android:text="🏷️ 코드 등록 (+1만T)"
+                            android:text="🏷️ 코드 등록 (+10만T)"
                             android:textColor="#0F172A"
                             android:textSize="12sp" />
                     </LinearLayout>

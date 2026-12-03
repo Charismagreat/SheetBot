@@ -420,7 +420,7 @@ async function processInvoiceFolderBackground(params: {
         }
 
         // 토큰 차감 및 감사 로그
-        await deductTokens(userEmail, 20, `상업송장(INVOICE) 상세 AI 분석 및 시트 등록 (${file.name})`);
+        await deductTokens(userEmail, 2000, `상업송장(INVOICE) 상세 AI 분석 및 시트 등록 (${file.name})`);
         await recordAiUsageLog({
           userEmail,
           action: "INVOICE_TAB_DOC_SYNC",

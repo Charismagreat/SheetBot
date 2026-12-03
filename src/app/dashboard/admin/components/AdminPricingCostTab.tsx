@@ -48,6 +48,7 @@ export default function AdminPricingCostTab() {
 
   const [config, setConfig] = useState<PricingCostConfig | null>(null);
   const [simulations, setSimulations] = useState<PackageSimulation[]>([]);
+  const [benchmarkPkgId, setBenchmarkPkgId] = useState<"pkg_starter" | "pkg_standard" | "pkg_pro">("pkg_pro");
 
   // 1. 원가 및 마진율 설정 불러오기
   const fetchPricingCost = async () => {
@@ -139,19 +140,23 @@ export default function AdminPricingCostTab() {
     });
   };
 
-  // 목표 마진율 및 환율 기반 모델별 권장 차감 가중치(Multiplier) 산출
+  // 목표 마진율 및 환율 기반 모델별 권장 차감 가중치(Multiplier) 산출 (선택된 기준 패키지 기준)
   const getRecommendedMultiplier = (model: ModelPricingDetail) => {
     if (!config) return 1.0;
-    const starterPrice = 5000;
-    const starterTokens = 50000;
+    const benchmarkMap = {
+      pkg_starter: { price: 5000, tokens: 500000 },
+      pkg_standard: { price: 12000, tokens: 1500000 },
+      pkg_pro: { price: 30000, tokens: 4500000 },
+    };
+    const { price: pkgPrice, tokens: pkgTokens } = benchmarkMap[benchmarkPkgId];
     const vatRate = config.vatRate ?? 10;
     const pgFeeRate = config.pgFeeRate ?? 3.3;
-    const targetMargin = config.targetMarginRate || 50;
+    const targetMargin = config.targetMarginRate || 55;
     const exchangeRate = config.exchangeRate || 1400;
 
     // 순매출(공급가액) 및 PG 수수료
-    const netSales = starterPrice / (1 + vatRate / 100);
-    const pgFee = starterPrice * (pgFeeRate / 100);
+    const netSales = pkgPrice / (1 + vatRate / 100);
+    const pgFee = pkgPrice * (pgFeeRate / 100);
 
     // 목표 마진율을 지키기 위한 1토큰당 허용 최대 API 원가 (KRW)
     // 순매출 - PG수수료 - API원가 = 순매출 * (targetMargin / 100)
@@ -163,7 +168,7 @@ export default function AdminPricingCostTab() {
       return 10.0;
     }
 
-    const allowedCostPerToken = allowedApiBudget / starterTokens;
+    const allowedCostPerToken = allowedApiBudget / pkgTokens;
 
     // 해당 모델의 실제 1토큰당 원가 (입력 2/3, 출력 1/3 블렌디드)
     const blendedUsdPerToken =
@@ -211,9 +216,9 @@ export default function AdminPricingCostTab() {
     if (!config) return [];
 
     const basePackages = [
-      { id: "pkg_starter", name: "Starter (스타터)", priceKrw: 5000, totalTokens: 50000 },
-      { id: "pkg_standard", name: "Standard (스탠다드)", priceKrw: 12000, totalTokens: 150000 },
-      { id: "pkg_pro", name: "Pro Automation", priceKrw: 30000, totalTokens: 450000 },
+      { id: "pkg_starter", name: "Starter (스타터)", priceKrw: 5000, totalTokens: 500000 },
+      { id: "pkg_standard", name: "Standard (스탠다드)", priceKrw: 12000, totalTokens: 1500000 },
+      { id: "pkg_pro", name: "Pro Automation", priceKrw: 30000, totalTokens: 4500000 },
     ];
 
     const vatRate = config.vatRate ?? 10;
@@ -471,9 +476,27 @@ export default function AdminPricingCostTab() {
               />
               <span className="text-base font-black text-emerald-700">%</span>
             </div>
-            <p className="text-[10px] text-slate-400 leading-tight">
-              실질 순매출(공급가) 대비 목표 마진
-            </p>
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[10px] text-slate-400 leading-tight break-keep">
+                1T=0.01원 권장: 55~65%
+              </p>
+              <div className="flex items-center gap-1 shrink-0">
+                {[55, 65].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setConfig({ ...config, targetMarginRate: preset })}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                      config.targetMarginRate === preset
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* 회원 모델 선택 허용 */}
@@ -519,18 +542,40 @@ export default function AdminPricingCostTab() {
               </div>
             </div>
             
-            {/* 목표 운영 마진율 기준 가중치 일괄 자동 최적화 버튼 */}
-            <div className="flex items-center gap-2">
+            {/* 기준 패키지 선택 + 목표 운영 마진율 기준 가중치 일괄 자동 최적화 버튼 */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 text-[11px] font-bold">
+                {(
+                  [
+                    { id: "pkg_starter", label: "Starter 기준" },
+                    { id: "pkg_standard", label: "Standard 기준" },
+                    { id: "pkg_pro", label: "Pro 기준 (보수적)" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setBenchmarkPkgId(item.id)}
+                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                      benchmarkPkgId === item.id
+                        ? "bg-white text-indigo-700 shadow-2xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={handleApplyAllRecommendedMultipliers}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-black text-xs flex items-center gap-2 shadow-md shadow-indigo-500/10 active:scale-95 transition-all cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-black text-xs flex items-center gap-2 shadow-md shadow-indigo-500/10 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                 title={`현재 목표 운영 마진율(${config.targetMarginRate}%)을 달성할 수 있도록 모든 모델의 차감 배율을 일괄 역산하여 입력합니다.`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                 <span>⚡ 목표 마진({config.targetMarginRate}%) 기준 가중치 일괄 자동 최적화</span>
               </button>
-              <span className="text-xs font-bold text-slate-400">총 {config.models.length}개</span>
+              <span className="text-xs font-bold text-slate-400 whitespace-nowrap">총 {config.models.length}개</span>
             </div>
           </div>
 
@@ -538,18 +583,18 @@ export default function AdminPricingCostTab() {
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="bg-slate-50/80 text-slate-500 font-bold border-y border-slate-100 uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4">모델명 (Model ID)</th>
-                  <th className="py-3 px-3">분류</th>
-                  <th className="py-3 px-3">입력 원가 ($/1M)</th>
-                  <th className="py-3 px-3">출력 원가 ($/1M)</th>
-                  <th className="py-3 px-3">100만 토큰 원화 원가</th>
-                  <th className="py-3 px-4 text-indigo-700 bg-indigo-50/60 font-black">
+                  <th className="py-3 px-4 whitespace-nowrap min-w-[200px]">모델명 (Model ID)</th>
+                  <th className="py-3 px-3 whitespace-nowrap">분류</th>
+                  <th className="py-3 px-3 whitespace-nowrap">입력 원가 ($/1M)</th>
+                  <th className="py-3 px-3 whitespace-nowrap">출력 원가 ($/1M)</th>
+                  <th className="py-3 px-3 whitespace-nowrap">100만 토큰 원화 원가</th>
+                  <th className="py-3 px-4 text-indigo-700 bg-indigo-50/60 font-black whitespace-nowrap">
                     현재 차감 배율 (Multiplier)
                   </th>
-                  <th className="py-3 px-3 text-emerald-700 bg-emerald-50/60 font-black">
+                  <th className="py-3 px-3 text-emerald-700 bg-emerald-50/60 font-black whitespace-nowrap">
                     목표 마진({config.targetMarginRate}%) 권장치
                   </th>
-                  <th className="py-3 px-4">설명</th>
+                  <th className="py-3 px-4 whitespace-nowrap min-w-[220px]">설명</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -560,21 +605,21 @@ export default function AdminPricingCostTab() {
                   return (
                     <tr key={model.id} className="hover:bg-slate-50/50 transition-colors">
                       {/* 모델명 */}
-                      <td className="py-3 px-4 font-bold text-slate-900">
-                        <div className="flex items-center gap-2">
+                      <td className="py-3 px-4 font-bold text-slate-900 break-keep">
+                        <div className="flex items-center gap-2 flex-wrap">
                           {model.isOfficialLatest && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-black">
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-black shrink-0">
                               LATEST
                             </span>
                           )}
-                          <span>{model.name}</span>
+                          <span className="break-keep">{model.name}</span>
                         </div>
                         <span className="font-mono text-[10px] text-slate-400 block mt-0.5">{model.id}</span>
                       </td>
 
                       {/* 카테고리 */}
-                      <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
                           model.category === "pro"
                             ? "bg-purple-100 text-purple-700"
                             : model.category === "flash_lite"
@@ -586,7 +631,7 @@ export default function AdminPricingCostTab() {
                       </td>
 
                       {/* 입력 원가 ($/1M) */}
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <span className="text-slate-400 font-mono">$</span>
                           <input
@@ -601,7 +646,7 @@ export default function AdminPricingCostTab() {
                       </td>
 
                       {/* 출력 원가 ($/1M) */}
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <span className="text-slate-400 font-mono">$</span>
                           <input
@@ -616,13 +661,13 @@ export default function AdminPricingCostTab() {
                       </td>
 
                       {/* 100만 토큰 원화 원가 (자동 산출) */}
-                      <td className="py-3 px-3 font-bold text-slate-700 font-mono">
+                      <td className="py-3 px-3 font-bold text-slate-700 font-mono whitespace-nowrap">
                         ₩ {model.estimatedKrwPerMillion?.toLocaleString()}
                       </td>
 
                       {/* 현재 차감 가중치 Multiplier */}
-                      <td className="py-3 px-4 bg-indigo-50/30">
-                        <div className="flex items-center gap-1.5">
+                      <td className="py-3 px-4 bg-indigo-50/30 whitespace-nowrap">
+                        <div className="relative inline-flex items-center">
                           <input
                             type="number"
                             step="0.01"
@@ -630,11 +675,11 @@ export default function AdminPricingCostTab() {
                             max="20"
                             value={model.tokenMultiplier}
                             onChange={(e) => handleModelChange(idx, "tokenMultiplier", parseFloat(e.target.value) || 1.0)}
-                            className="w-20 px-2 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-black text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                            className="w-20 pl-2.5 pr-6 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-black text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
                           />
-                          <span className="text-xs font-extrabold text-indigo-600">x</span>
+                          <span className="absolute right-2 text-xs font-extrabold text-indigo-500 pointer-events-none">x</span>
                         </div>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">
+                        <span className="text-[10px] text-slate-400 block mt-0.5 whitespace-nowrap">
                           {model.tokenMultiplier < 1
                             ? `${Math.round((1 - model.tokenMultiplier) * 100)}% 할인 차감`
                             : model.tokenMultiplier === 1
@@ -644,7 +689,7 @@ export default function AdminPricingCostTab() {
                       </td>
 
                       {/* 목표 마진율 기준 권장치 열 */}
-                      <td className="py-3 px-3 bg-emerald-50/30">
+                      <td className="py-3 px-3 bg-emerald-50/30 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span className={`px-2 py-0.5 rounded-md text-[11px] font-black font-mono ${
                             isSufficient
@@ -664,13 +709,13 @@ export default function AdminPricingCostTab() {
                             </button>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-[10px] text-slate-500 block mt-0.5 whitespace-nowrap">
                           {isSufficient ? "마진 방어 충족" : "⚠️ 마진 방어 부족"}
                         </span>
                       </td>
 
                       {/* 설명 */}
-                      <td className="py-3 px-4 text-[11px] text-slate-500 max-w-xs">
+                      <td className="py-3 px-4 text-[11px] text-slate-500 max-w-xs break-keep leading-relaxed">
                         {model.description}
                       </td>
                     </tr>
@@ -817,8 +862,8 @@ export default function AdminPricingCostTab() {
           </div>
         </div>
 
-        {/* 저장 버튼 바 */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs">
+        {/* 저장 버튼 바 (우측 하단 AI 플로팅 버튼 겹침 방지 여백 포함) */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 mb-20 rounded-3xl bg-white border border-slate-200/80 shadow-xs">
           <div className="text-xs text-slate-500">
             변경한 모델별 원가 및 토큰 차감 가중치는 저장 즉시 전체 신규 생성 및 OCR 분석에 실시간 적용됩니다.
           </div>

@@ -136,27 +136,27 @@ export interface PaymentPackage {
   isPopular?: boolean;
 }
 
-// 기본 웰컴 무료 토큰: 20,000 토큰 (약 10회 스크립트 생성 분량)
-export const INITIAL_WELCOME_TOKENS = 20000;
+// 기본 웰컴 무료 토큰: 200,000 토큰 (1T = 0.01원 표준, 2,000원 상당)
+export const INITIAL_WELCOME_TOKENS = 200000;
 
-// 토큰 결제 패키지 라인업
+// 토큰 결제 패키지 라인업 (1T = 0.01원 표준 — 파투 FileToSheet 토큰과 1:1 동일 가치)
 export const TOKEN_PACKAGES: PaymentPackage[] = [
   {
     id: "pkg_starter",
     name: "Starter (체험형)",
     priceKrw: 5000,
-    tokens: 50000,
+    tokens: 500000,
     bonusTokens: 0,
-    totalTokens: 50000,
-    tag: "약 25회 생성 가능",
+    totalTokens: 500000,
+    tag: "약 250회 AI 처리 가능",
   },
   {
     id: "pkg_standard",
     name: "Standard (인기 추천)",
     priceKrw: 12000,
-    tokens: 120000,
-    bonusTokens: 30000,
-    totalTokens: 150000,
+    tokens: 1200000,
+    bonusTokens: 300000,
+    totalTokens: 1500000,
     tag: "+25% 보너스 토큰",
     isPopular: true,
   },
@@ -164,9 +164,9 @@ export const TOKEN_PACKAGES: PaymentPackage[] = [
     id: "pkg_pro",
     name: "Pro Automation",
     priceKrw: 30000,
-    tokens: 300000,
-    bonusTokens: 150000,
-    totalTokens: 450000,
+    tokens: 3000000,
+    bonusTokens: 1500000,
+    totalTokens: 4500000,
     tag: "+50% 대용량 보너스",
   },
 ];
@@ -551,9 +551,9 @@ export async function creditTokens(
 }
 
 /**
- * 친구/동료 초대 양방향 보너스 토큰 규격 (각각 1만 토큰)
+ * 친구/동료 초대 양방향 보너스 토큰 규격 (각각 10만 토큰 = 1,000원 상당)
  */
-export const REFERRAL_REWARD_TOKENS = 10000;
+export const REFERRAL_REWARD_TOKENS = 100000;
 
 /**
  * 회원의 고유 추천 코드 생성 (이메일 앞자리 기반 + 4자리 고유 해시)
@@ -723,7 +723,7 @@ export async function processReferralReward(options: {
 
     return {
       success: true,
-      message: `🎉 친구 초대 보너스 10,000 토큰이 즉시 충전되었습니다! (초대한 분: ${inviterEmail})`,
+      message: `🎉 친구 초대 보너스 100,000 토큰이 즉시 충전되었습니다! (초대한 분: ${inviterEmail})`,
       rewardTokens: REFERRAL_REWARD_TOKENS,
       inviterEmail,
     };
@@ -776,4 +776,132 @@ export async function getReferralStats(userEmail: string): Promise<{
     };
   }
 }
+
+export const TOKEN_SCALE_10X_MIGRATION_KEY = "token_scale_10x_migrated_v1";
+
+export interface WalletScaleMigrationResult {
+  alreadyMigrated: boolean;
+  dryRun: boolean;
+  migratedCount: number;
+  skippedCount: number;
+  details: Array<{
+    id: string;
+    userEmail: string;
+    beforeBalance: number;
+    afterBalance: number;
+  }>;
+  migratedAt?: string;
+}
+
+/**
+ * 🔄 시트봇 토큰 단가 표준화(1T = 0.01원, 파투 1:1 등가) 1회성 멱등 마이그레이션
+ *
+ * - sheetbot_settings에 key = 'token_scale_10x_migrated_v1' 기록으로 중복 실행을 원천 차단합니다.
+ * - 모든 활성 sheetbot_user_wallets의 balance_tokens, total_purchased_tokens, total_used_tokens를 ×10배 스케일업하여
+ *   기존 회원의 원화 환산 가치를 100% 무손실 보존합니다.
+ */
+export async function migrateSheetBotWalletsScale10xIfNeeded(options?: {
+  dryRun?: boolean;
+}): Promise<WalletScaleMigrationResult> {
+  const dryRun = Boolean(options?.dryRun);
+
+  const flagRes = await queryTable("sheetbot_settings", {
+    filters: { key: TOKEN_SCALE_10X_MIGRATION_KEY },
+    limit: 1,
+  }).catch(() => ({ rows: [] }));
+  const existingFlag = (flagRes.rows || []).find((r: any) => !r.deleted_at);
+  if (existingFlag) {
+    return {
+      alreadyMigrated: true,
+      dryRun,
+      migratedCount: 0,
+      skippedCount: 0,
+      details: [],
+      migratedAt: String(existingFlag.updated_at || existingFlag.created_at || ""),
+    };
+  }
+
+  const walletsRes = await queryTable("sheetbot_user_wallets", {
+    limit: 5000,
+  }).catch(() => ({ rows: [] }));
+  const activeWallets = (walletsRes.rows || []).filter((r: any) => !r.deleted_at);
+
+  const now = new Date().toISOString();
+  const details: WalletScaleMigrationResult["details"] = [];
+  let migratedCount = 0;
+  let skippedCount = 0;
+
+  for (const w of activeWallets) {
+    const id = String(w.id || "");
+    const userEmail = String(w.user_email || "").toLowerCase().trim();
+    if (!id) {
+      skippedCount++;
+      continue;
+    }
+
+    const beforeBalance = Number(w.balance_tokens || 0);
+    const beforePurchased = Number(w.total_purchased_tokens || 0);
+    const beforeUsed = Number(w.total_used_tokens || 0);
+
+    const afterBalance = Math.round(beforeBalance * 10);
+    const afterPurchased = Math.round(beforePurchased * 10);
+    const afterUsed = Math.round(beforeUsed * 10);
+
+    if (!dryRun) {
+      await updateRows(
+        "sheetbot_user_wallets",
+        {
+          balance_tokens: afterBalance,
+          total_purchased_tokens: afterPurchased,
+          total_used_tokens: afterUsed,
+          updated_at: now,
+          updated_by: "system_token_scale_10x_v1",
+        },
+        { filters: { id } }
+      );
+      if (userEmail) {
+        invalidateServerCache(`user_wallet_${userEmail}`);
+      }
+    }
+
+    details.push({
+      id,
+      userEmail,
+      beforeBalance,
+      afterBalance,
+    });
+    migratedCount++;
+  }
+
+  if (!dryRun) {
+    const summaryValue = JSON.stringify({
+      version: "v1",
+      factor: 10,
+      standardUnitKrw: 0.01,
+      migratedCount,
+      skippedCount,
+      migratedAt: now,
+    });
+    await insertRows("sheetbot_settings", [
+      {
+        id: `setting_${TOKEN_SCALE_10X_MIGRATION_KEY}`,
+        key: TOKEN_SCALE_10X_MIGRATION_KEY,
+        value: summaryValue,
+        created_at: now,
+        updated_at: now,
+      },
+    ]);
+    console.log(`[TokenScale10x] 멱등 마이그레이션 완료: ${migratedCount}건 스케일업 (1T = 0.01원 표준)`);
+  }
+
+  return {
+    alreadyMigrated: false,
+    dryRun,
+    migratedCount,
+    skippedCount,
+    details,
+    migratedAt: now,
+  };
+}
+
 

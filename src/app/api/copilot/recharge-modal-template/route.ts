@@ -207,7 +207,7 @@ export async function GET() {
 
   <script>
     var curRequestId = ""; var curDepositCode = ""; var curDepositorName = ""; var curPhone = ""; var curAmount = 12000; var curSelectedPkg = "pkg_standard"; var pollTimer = null;
-    var PKG_META = { pkg_starter: { price: 5000, priceStr: "5,000", tokens: 50000 }, pkg_standard: { price: 12000, priceStr: "12,000", tokens: 150000 }, pkg_pro: { price: 30000, priceStr: "30,000", tokens: 450000 } };
+    var PKG_META = { pkg_starter: { price: 5000, priceStr: "5,000", tokens: 500000 }, pkg_standard: { price: 12000, priceStr: "12,000", tokens: 1500000 }, pkg_pro: { price: 30000, priceStr: "30,000", tokens: 4500000 } };
     function init() {
       if (window.google && window.google.script && window.google.script.run) {
         google.script.run.withSuccessHandler(function(res){

@@ -58,10 +58,10 @@ function doPost(e) {
     var codeUpper = String(depositCode || "AUTO").toUpperCase().trim();
     var nowStr = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
 
-    var tokensToAdd = 50000;
-    if (amountKrw >= 28000) tokensToAdd = 450000;
-    else if (amountKrw >= 11000) tokensToAdd = 150000;
-    else if (amountKrw >= 4500) tokensToAdd = 50000;
+    var tokensToAdd = 500000;
+    if (amountKrw >= 28000) tokensToAdd = 4500000;
+    else if (amountKrw >= 11000) tokensToAdd = 1500000;
+    else if (amountKrw >= 4500) tokensToAdd = 500000;
 
     var props = PropertiesService.getScriptProperties();
     var curBal = Number(props.getProperty("SHEETBOT_CACHED_BALANCE")) || 1147439;

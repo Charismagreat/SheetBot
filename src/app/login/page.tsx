@@ -470,7 +470,7 @@ export default function LoginPage() {
                   <span>특별 초대 혜택 적용됨</span>
                 </span>
                 <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full shadow-2xs">
-                  10,000 토큰 선물 🎁
+                  100,000 토큰 선물 🎁
                 </span>
               </div>
               <p className="text-[11px] text-slate-700 leading-relaxed break-keep">

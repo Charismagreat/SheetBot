@@ -192,7 +192,7 @@ export default function LandingPage() {
                   <span className="text-xl">🎁</span>
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  초대 링크로 오신 것을 환영합니다! Google 계정으로 1초 만에 로그인하시면 즉시 <strong>10,000 토큰</strong>이 지갑에 충전되며, 스마트폰 요금제 기반 <strong>0원 무제한 문자 발송 &amp; 실시간 매장 결제 자동 장부</strong>를 무료로 이용하실 수 있습니다.
+                  초대 링크로 오신 것을 환영합니다! Google 계정으로 1초 만에 로그인하시면 즉시 <strong>100,000 토큰</strong>이 지갑에 충전되며, 스마트폰 요금제 기반 <strong>0원 무제한 문자 발송 &amp; 실시간 매장 결제 자동 장부</strong>를 무료로 이용하실 수 있습니다.
                 </p>
               </div>
 
@@ -203,7 +203,7 @@ export default function LandingPage() {
                   className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 active:scale-95 transition-all text-center"
                 >
                   <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span>Google 1초 로그인 &amp; 10,000 토큰 받기</span>
+                  <span>Google 1초 로그인 &amp; 100,000 토큰 받기</span>
                 </Link>
 
                 <a
@@ -219,7 +219,7 @@ export default function LandingPage() {
               <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-emerald-500/20 text-[11px] font-bold text-slate-600">
                 <span className="flex items-center gap-1 text-emerald-800">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  10,000 토큰 즉시 충전 (유효기간 평생)
+                  100,000 토큰 즉시 충전 (유효기간 평생)
                 </span>
                 <span className="text-slate-300">•</span>
                 <span className="flex items-center gap-1 text-slate-700">

@@ -392,7 +392,7 @@ ${refSummaryForAi || "참고 URL 없음 (주제 및 키워드 기반으로 최�
     }
 
     // 토큰 정산 (15토큰 차감)
-    void deductTokens(userEmail, 15, "NAVER_BLOG", blogId).catch(() => {});
+    void deductTokens(userEmail, 2000, "NAVER_BLOG", blogId).catch(() => {});
     void recordAiUsageLog({
       userEmail,
       taskType: "NAVER_BLOG",

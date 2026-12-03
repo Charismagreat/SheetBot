@@ -443,7 +443,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 토큰 정산 및 감사 로그 (10토큰 차감)
-    void deductTokens(userEmail, 10, "LAW_ADVISORY", advisoryId).catch(() => {});
+    void deductTokens(userEmail, 1500, "LAW_ADVISORY", advisoryId).catch(() => {});
     void recordAiUsageLog({
       userEmail,
       taskType: "LAW_ADVISORY",
