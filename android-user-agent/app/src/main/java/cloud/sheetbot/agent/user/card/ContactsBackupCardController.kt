@@ -71,8 +71,9 @@ class ContactsBackupCardController(
         }
 
         binding.btnSyncContactsNow.setOnClickListener {
-            if (!prefs.isPaired) {
-                Toast.makeText(activity, "먼저 시트봇 워크스페이스와 연동해 주세요.", Toast.LENGTH_SHORT).show()
+            val isLinked = prefs.isPaired || prefs.isFtsPaired || !prefs.ftsPhoneNumber.isNullOrBlank()
+            if (!isLinked) {
+                Toast.makeText(activity, "먼저 파일투시트 또는 시트봇 워크스페이스와 연동해 주세요.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             if (ContextCompat.checkSelfPermission(activity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
@@ -124,13 +125,13 @@ class ContactsBackupCardController(
                     withContext(Dispatchers.Main) {
                         Toast.makeText(activity, "스마트폰에 저장된 연락처가 없습니다.", Toast.LENGTH_SHORT).show()
                         binding.btnSyncContactsNow.isEnabled = true
-                        binding.btnSyncContactsNow.text = "📇 지금 즉시 전체 동기화"
+                        binding.btnSyncContactsNow.text = "📇 연락처 동기화"
                     }
                     return@launch
                 }
 
                 withContext(Dispatchers.Main) {
-                    binding.btnSyncContactsNow.text = "⏳ 구글 시트 전송 중 (${contacts.size}건)..."
+                    binding.btnSyncContactsNow.text = "⏳ 동기화 중 (${contacts.size}건)"
                 }
 
                 val email = prefs.userEmail ?: ""
@@ -144,7 +145,7 @@ class ContactsBackupCardController(
 
                 withContext(Dispatchers.Main) {
                     binding.btnSyncContactsNow.isEnabled = true
-                    binding.btnSyncContactsNow.text = "📇 지금 즉시 전체 동기화"
+                    binding.btnSyncContactsNow.text = "📇 연락처 동기화"
 
                     if (result.success) {
                         prefs.lastContactsSyncTime = System.currentTimeMillis()
@@ -169,7 +170,7 @@ class ContactsBackupCardController(
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     binding.btnSyncContactsNow.isEnabled = true
-                    binding.btnSyncContactsNow.text = "📇 지금 즉시 전체 동기화"
+                    binding.btnSyncContactsNow.text = "📇 연락처 동기화"
                     Toast.makeText(activity, "오류 발생: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }

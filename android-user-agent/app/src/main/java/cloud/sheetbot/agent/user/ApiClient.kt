@@ -3896,6 +3896,56 @@ object ApiClient {
         isFullSync: Boolean = true,
         deviceId: String? = null
     ): ContactSyncResult = withContext(Dispatchers.IO) {
+        val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
+        var ftsSuccess = false
+        var ftsError: String? = null
+
+        // ⚡ 1. 파일투시트(FileToSheet) '연락처대장' 고속 일괄 동기화 (중복 없이 전체 갱신)
+        if (prefs?.isDestinationFileToSheet == true && (prefs.isFtsPaired || !prefs.ftsPhoneNumber.isNullOrBlank())) {
+            val nowStr = nowKstStr()
+            val ftsRows = contacts.map { c ->
+                val phoneCombined = listOf(c.mobile.trim(), c.extraPhone.trim())
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .joinToString(", ")
+                JSONObject().apply {
+                    put("이름", c.name)
+                    put("휴대전화", phoneCombined)
+                    put("이메일", c.email)
+                    put("회사/상호", c.company)
+                    put("직함/부서", c.title)
+                    put("메모", c.note)
+                    put("주소", c.address)
+                    put("갱신일시", c.updatedAt.ifBlank { nowStr })
+                }
+            }
+            val ftsRes = FileToSheetClient.syncCardRowsToFts(
+                cardIdOrType = "contacts_backup",
+                rows = ftsRows,
+                replaceAll = isFullSync,
+                fileName = "스마트폰_연락처_동기화",
+                memo = "총 ${contacts.size}건 연락처 동기화"
+            )
+            ftsSuccess = ftsRes.success
+            ftsError = ftsRes.error
+            if (ftsSuccess) {
+                Log.i(TAG, "✅ [FTS 연락처대장 동기화 성공] 총 ${contacts.size}건")
+            } else {
+                Log.w(TAG, "⚠️ [FTS 연락처대장 동기화 실패] ${ftsRes.error}")
+            }
+
+            // 파투 단독 모드이거나 구글 계정이 미연동된 경우 구글 시트 호출 없이 결과 반환
+            if (!prefs.isDestinationGoogleSheet || !prefs.hasGoogleAccount) {
+                return@withContext ContactSyncResult(
+                    success = ftsSuccess,
+                    totalCount = if (ftsSuccess) contacts.size else 0,
+                    insertedCount = if (ftsSuccess) contacts.size else 0,
+                    message = if (ftsSuccess) "파일투시트 연락처대장 ${contacts.size}건 동기화 완료" else "",
+                    error = if (ftsSuccess) null else (ftsError ?: "파일투시트 연락처 동기화 실패")
+                )
+            }
+        }
+
         val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
         var lastError = "연락처 동기화 실패"
 
@@ -3956,6 +4006,14 @@ object ApiClient {
                 lastError = e.localizedMessage ?: "네트워크 통신 오류"
                 Log.w(TAG, "[$endpoint] 연락처 동기화 통신 예외: ${e.message}")
             }
+        }
+        if (ftsSuccess) {
+            return@withContext ContactSyncResult(
+                success = true,
+                totalCount = contacts.size,
+                insertedCount = contacts.size,
+                message = "파일투시트 연락처대장 ${contacts.size}건 동기화 완료 (구글 시트 연동은 보류됨)"
+            )
         }
         ContactSyncResult(success = false, error = lastError)
     }

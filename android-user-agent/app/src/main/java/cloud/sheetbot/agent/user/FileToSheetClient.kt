@@ -855,6 +855,117 @@ object FileToSheetClient {
     }
 
     /**
+     * ⚡ 카드별 다건 정형 데이터(JSON rows 배열)를 단 1회 요청으로 파일투시트에 고속 일괄 동기화 (연락처 전체 동기화 등)
+     */
+    suspend fun syncCardRowsToFts(
+        cardIdOrType: String,
+        rows: List<JSONObject>,
+        replaceAll: Boolean = false,
+        fileName: String? = null,
+        memo: String? = null
+    ): FtsUploadResult = withContext(Dispatchers.IO) {
+        if (rows.isEmpty()) {
+            return@withContext FtsUploadResult(success = false, error = "동기화할 데이터가 없습니다.")
+        }
+        try {
+            val prefs = PreferencesManager(SheetBotApp.appContext)
+            var (endpoint, _) = FileUploadManager.resolveOrEnsureFtsSheet(prefs, cardIdOrType, forceRefresh = false)
+            if (endpoint.isBlank() || !endpoint.contains("/api/inbox/")) {
+                val refreshed = FileUploadManager.resolveOrEnsureFtsSheet(prefs, cardIdOrType, forceRefresh = true)
+                endpoint = refreshed.first
+            }
+            if (endpoint.isBlank()) {
+                return@withContext FtsUploadResult(success = false, error = "파일투시트 엔드포인트가 설정되지 않았습니다.")
+            }
+
+            var attempt = uploadRowsJson(endpoint, rows, replaceAll, fileName, memo)
+            if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
+                val refreshed = FileUploadManager.resolveOrEnsureFtsSheet(prefs, cardIdOrType, forceRefresh = true)
+                if (refreshed.first.isNotBlank()) {
+                    attempt = uploadRowsJson(refreshed.first, rows, replaceAll, fileName, memo)
+                }
+            }
+            if (attempt.success) {
+                invalidateWorkspaceCache()
+            }
+            attempt
+        } catch (e: Exception) {
+            Log.w(TAG, "syncCardRowsToFts 예외 ($cardIdOrType): ${e.message}")
+            FtsUploadResult(success = false, error = e.localizedMessage ?: "일괄 동기화 실패")
+        }
+    }
+
+    private fun uploadRowsJson(
+        endpoint: String,
+        rows: List<JSONObject>,
+        replaceAll: Boolean,
+        fileName: String?,
+        memo: String?
+    ): FtsUploadResult {
+        val primaryResult = doUploadRowsJson(endpoint, rows, replaceAll, fileName, memo)
+        if (primaryResult.success) return primaryResult
+        if (!endpoint.contains("tunneling-service.onrender.com")) {
+            val fallbackUrl = getTunnelFallbackEndpoint(endpoint)
+            if (fallbackUrl.isNotBlank() && fallbackUrl != endpoint) {
+                Log.w(TAG, "🔄 [FTS 다건 JSON 터널 폴백 시도] $endpoint -> $fallbackUrl")
+                return doUploadRowsJson(fallbackUrl, rows, replaceAll, fileName, memo)
+            }
+        }
+        return primaryResult
+    }
+
+    private fun doUploadRowsJson(
+        endpoint: String,
+        rows: List<JSONObject>,
+        replaceAll: Boolean,
+        fileName: String?,
+        memo: String?
+    ): FtsUploadResult {
+        return try {
+            val rowsArray = JSONArray()
+            rows.forEach { rowsArray.put(it) }
+            val json = JSONObject().apply {
+                if (!fileName.isNullOrBlank()) put("fileName", fileName)
+                if (!memo.isNullOrBlank()) put("memo", memo)
+                put("replaceAll", replaceAll)
+                put("rows", rowsArray)
+            }
+            Log.i(TAG, "🚀 [FTS 다건 JSON 전송] ${rows.size}건 (replaceAll=$replaceAll) -> $endpoint")
+            val body = json.toString().toRequestBody(JSON_MEDIA_TYPE)
+            val request = Request.Builder()
+                .url(endpoint)
+                .post(body)
+                .build()
+            val batchClient = client.newBuilder()
+                .readTimeout(90, TimeUnit.SECONDS)
+                .writeTimeout(90, TimeUnit.SECONDS)
+                .build()
+            batchClient.newCall(request).execute().use { response ->
+                val bodyString = response.body?.string() ?: ""
+                val resJson = try { JSONObject(bodyString) } catch (_: Exception) { JSONObject() }
+                if (response.isSuccessful && resJson.optBoolean("success", false)) {
+                    FtsUploadResult(
+                        success = true,
+                        message = resJson.optString("message", "일괄 동기화 완료"),
+                        targetSheet = resJson.optString("targetSheet", ""),
+                        projectId = resJson.optString("projectId", ""),
+                        token = resJson.optString("token", ""),
+                        rowsCount = resJson.optInt("rowsCount", rows.size)
+                    )
+                } else {
+                    FtsUploadResult(
+                        success = false,
+                        error = resJson.optString("error", "HTTP ${response.code}")
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "🚨 [FTS 다건 JSON 전송 예외] ${e.message}", e)
+            FtsUploadResult(success = false, error = e.localizedMessage ?: "네트워크 연결 실패")
+        }
+    }
+
+    /**
      * ⚡ 카드별 파일(통화녹음, 회의녹음 등)을 온디맨드 시트 보장(ensure-sheet) 후 파일투시트에 즉시 업로드
      */
     suspend fun syncCardFileToFts(

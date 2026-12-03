@@ -3133,7 +3133,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📱 스마트폰 연락처 구글 시트 동기화"
+                    android:text="📱 스마트폰 연락처 대장 동기화"
                     android:textColor="#475569"
                     android:textSize="11sp"
                     android:textStyle="bold"
@@ -3156,13 +3156,19 @@
                     <Button
                         android:id="@+id/btnSyncContactsNow"
                         android:layout_width="0dp"
-                        android:layout_height="42dp"
+                        android:layout_height="40dp"
                         android:layout_weight="1"
                         android:backgroundTint="#0284C7"
-                        android:text="📇 전체 동기화"
+                        android:text="📇 연락처 동기화"
                         android:textColor="#FFFFFF"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:layout_marginEnd="4dp" />
 
                     <Button
@@ -3178,7 +3184,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="💡 폰에 저장된 고객 성함, 연락처, 회사, 이메일, 메모가 [SheetBot] 스마트폰 연락처 대장 시트에 중복 없이 깔끔하게 자동 정리됩니다."
+                    android:text="💡 폰에 저장된 고객 성함, 연락처, 회사, 이메일, 메모가 파일투시트 연락처대장 및 구글 시트에 중복 없이 깔끔하게 자동 정리됩니다."
                     android:textColor="#64748B"
                     android:textSize="10sp"
                     android:lineSpacingExtra="2dp"
