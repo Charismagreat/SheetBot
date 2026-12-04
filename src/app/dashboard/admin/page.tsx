@@ -65,30 +65,13 @@ export default function AdminDashboardPage() {
   const { data: session, status } = useSession();
   const { user, userEmail, isLoggedIn, isAdmin: isContextAdmin, isLoading: isAuthLoading, refreshAdminStatus } = useAuthAdmin();
 
-  // ⚡ SWR 관리자 권한 복원: 상위 Context 및 세션 스토리지에서 즉시 상속 (0초 렌더링)
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(() => {
-    if (isContextAdmin) return true;
-    if (typeof window !== "undefined") {
-      try {
-        const saved = sessionStorage.getItem("sb_is_admin");
-        if (saved === "true") return true;
-      } catch {}
-    }
-    return null;
-  });
+  // ⚡ 관리자 권한 상태 (SSR과 클라이언트 첫 렌더를 일치시켜 Hydration Mismatch 방지, 마운트 직후 useEffect에서 SWR 캐시 즉시 복원)
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>("users");
   const [loading, setLoading] = useState<boolean>(true);
 
-  // 데이터 상태
-  const [users, setUsers] = useState<any[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = sessionStorage.getItem("sb_admin_users");
-        return saved ? JSON.parse(saved) : [];
-      } catch {}
-    }
-    return [];
-  });
+  // 데이터 상태 (마운트 직후 sessionStorage SWR 캐시 복원)
+  const [users, setUsers] = useState<any[]>([]);
   const [inquiries, setInquiries] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [faqs, setFaqs] = useState<any[]>([]);
@@ -145,7 +128,7 @@ export default function AdminDashboardPage() {
   const [logSearchInput, setLogSearchInput] = useState<string>("");
   const [loadingLogs, setLoadingLogs] = useState<boolean>(false);
 
-  // ⚡ 성능 최적화: SWR(Stale-While-Revalidate) - 세션 스토리지에서 이전 통계 즉각 복원 (0초 렌더링)
+  // ⚡ 성능 최적화: SWR(Stale-While-Revalidate) - 마운트 직후 세션 스토리지에서 이전 통계 즉각 복원 (Hydration 안전)
   const [kpiStats, setKpiStats] = useState<{
     totalUsersCount: number;
     proUsersCount: number;
@@ -161,26 +144,30 @@ export default function AdminDashboardPage() {
     tierACount: number;
     voucherMatchedCount: number;
     mfgInquiriesCount: number;
-  } | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = sessionStorage.getItem("sb_admin_kpi");
-        return saved ? JSON.parse(saved) : null;
-      } catch {}
-    }
-    return null;
-  });
-  const [loadedTabs, setLoadedTabs] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    if (typeof window !== "undefined") {
-      try {
-        const hasSaved = !!sessionStorage.getItem("sb_admin_users");
-        if (hasSaved) initial.users = true;
-      } catch {}
-    }
-    return initial;
-  });
+  } | null>(null);
+  const [loadedTabs, setLoadedTabs] = useState<Record<string, boolean>>({});
   const fetchingTabsRef = useRef<Set<string>>(new Set());
+
+  // ⚡ 클라이언트 마운트 직후 sessionStorage SWR 캐시 복원 (SSR/클라이언트 첫 렌더 일치 보장)
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("sb_is_admin") === "true") {
+        setIsAdmin(true);
+      }
+      const savedUsers = sessionStorage.getItem("sb_admin_users");
+      if (savedUsers) {
+        const parsedUsers = JSON.parse(savedUsers);
+        if (Array.isArray(parsedUsers)) {
+          setUsers(parsedUsers);
+          setLoadedTabs((prev) => ({ ...prev, users: true }));
+        }
+      }
+      const savedKpi = sessionStorage.getItem("sb_admin_kpi");
+      if (savedKpi) {
+        setKpiStats(JSON.parse(savedKpi));
+      }
+    } catch {}
+  }, []);
 
   // ⚡ 상위 Context의 관리자 상태 즉시 동기화
   useEffect(() => {

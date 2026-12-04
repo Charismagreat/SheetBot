@@ -141,9 +141,24 @@ class AiCopilotCardController(
             executeAiCommand(cmd)
         }
 
-        // 📊 AI 비서 활동 대장 열기 버튼 리스너
+        // 📊 AI 비서 활동 대장 열기 버튼 리스너 (파투 시트 전용: AI비서활동대장 뷰어 직결)
         binding.root.findViewById<View>(cloud.sheetbot.agent.user.R.id.btnOpenCopilotSheet)?.setOnClickListener {
-            onOpenSheetChooser("AI_COPILOT_LOG", "[SheetBot] AI 비서 활동 및 업무 학습 대장")
+            val ftsPhone = prefs.ftsPhoneNumber?.trim().orEmpty()
+            val ftsProjId = prefs.ftsProjectId?.trim().orEmpty()
+            if (ftsPhone.isNotBlank() || ftsProjId.isNotBlank()) {
+                try {
+                    val intent = Intent(activity, FtsSheetViewerActivity::class.java).apply {
+                        if (ftsProjId.isNotBlank()) putExtra(FtsSheetViewerActivity.EXTRA_PROJECT_ID, ftsProjId)
+                        putExtra(FtsSheetViewerActivity.EXTRA_SHEET_NAME, "AI비서활동대장")
+                        if (ftsPhone.isNotBlank()) putExtra(FtsSheetViewerActivity.EXTRA_PHONE_NUMBER, ftsPhone)
+                    }
+                    activity.startActivity(intent)
+                } catch (e: Exception) {
+                    Toast.makeText(activity, "파투 활동 대장을 열 수 없습니다: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                onOpenSheetChooser("AI_COPILOT_LOG", "[SheetBot] AI 비서 활동 및 업무 학습 대장")
+            }
         }
 
         // 🕒 최근 검색어 & ⭐ 고정 즐겨찾기 히스토리 바 초기화
@@ -478,7 +493,13 @@ class AiCopilotCardController(
 
         scope.launch {
             try {
-                // 1. 서버 AI 비서/통합검색 API와 로컬 파투 다이렉트 전체 프로젝트 스캔을 병렬 구동
+                // 드라이브 파일 찾기/이메일/카톡/문자 발송/할일 쓰기 명령은 로컬 시트 선표시 대상에서 제외
+                val isActionOrDriveCmd = Regex(
+                    "(드라이브|노트북|내\\s*pc|pc\\s*폴더|파일\\s*(찾|보여|보내|전송|열어|요약)|카톡.*(보내|답장|전송)|문자.*(보내|발송)|이메일.*(보내|발송)|메일.*(보내|발송)|추가해|등록해|수정해|변경해|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})",
+                    RegexOption.IGNORE_CASE
+                ).containsMatchIn(command)
+
+                // 1. 서버 AI 비서 API와 로컬 파투 다이렉트 전체 프로젝트 스캔을 병렬 구동
                 val serverDeferred = async {
                     ApiClient.executeAiCommand(
                         userEmail = userEmail,
@@ -493,7 +514,7 @@ class AiCopilotCardController(
                     )
                 }
                 val localSearchDeferred = async {
-                    if (!useFollowUpMode && (ftsPhone.isNotBlank() || ftsProjectId.isNotBlank())) {
+                    if (!useFollowUpMode && !isActionOrDriveCmd && (ftsPhone.isNotBlank() || ftsProjectId.isNotBlank())) {
                         FileToSheetClient.searchAcrossAllWorkspaceProjects(
                             phoneNumber = ftsPhone,
                             projectIdHint = ftsProjectId,
@@ -504,11 +525,32 @@ class AiCopilotCardController(
                     }
                 }
 
-                val res = serverDeferred.await()
+                // ⚡ [Progressive Rendering] 로컬 파투 검색 결과가 먼저 도착하면(0.2~0.5초) 즉시 카드를 선표시하고
+                //    상단 AI 요약만 "요약 중..."으로 안내하여 체감 대기 시간을 획기적으로 단축
                 var localRes = localSearchDeferred.await()
+                if (!useFollowUpMode && !isActionOrDriveCmd && localRes != null && localRes.matchedRows.isNotEmpty()) {
+                    binding.layoutAiCommandResult.visibility = View.VISIBLE
+                    binding.tvAiCommandExplanation.text =
+                        "⚡ 파투에서 관련 내역 ${localRes.totalMatchedCount}건을 먼저 찾았습니다.\n🤖 AI가 핵심 내용을 요약 브리핑하고 있습니다..."
+                    binding.tvAiCommandSpoken.text = "⏳ AI 요약 브리핑 생성 중..."
+                    currentMatchedRows = localRes.matchedRows
+                    currentSearchKeywords = localRes.keywords.ifEmpty { extractFallbackKeywords(command) }
+                    selectedSheetFilterKey = "ALL"
+                    renderMatchedSearchResults()
+                }
 
-                // 서버가 추출한 정밀 키워드가 있고 로컬 검색을 보강할 수 있는 경우 캐시 기반 즉시 재검색 (전체 검색 모드일 때만)
-                if (!useFollowUpMode && res.success && res.queryKeywords.isNotEmpty() && (ftsPhone.isNotBlank() || ftsProjectId.isNotBlank())) {
+                val res = serverDeferred.await()
+
+                // 서버/로컬 모두 매칭 행이 없을 때만 서버 추출 정밀 키워드로 1회 보강 스캔 (불필요한 중복 스캔 제거)
+                if (
+                    !useFollowUpMode &&
+                    !isActionOrDriveCmd &&
+                    res.success &&
+                    res.matchedRows.isEmpty() &&
+                    (localRes == null || localRes.matchedRows.isEmpty()) &&
+                    res.queryKeywords.isNotEmpty() &&
+                    (ftsPhone.isNotBlank() || ftsProjectId.isNotBlank())
+                ) {
                     val refinedLocal = FileToSheetClient.searchAcrossAllWorkspaceProjects(
                         phoneNumber = ftsPhone,
                         projectIdHint = ftsProjectId,
@@ -585,19 +627,9 @@ class AiCopilotCardController(
                         renderMatchedSearchResults()
                     }
 
-                    // 💾 1회성 작업을 구글 시트 상단 메뉴로 영구 저장(승격) 버튼 제어
+                    // [파투 시트 전용화] 구글 시트 상단 메뉴 영구 저장(승격) 버튼 숨김 유지
                     val btnPromote = binding.root.findViewWithTag<Button>("btnPromoteCommand")
-                    if (res.canPromote && !res.spreadsheetId.isNullOrBlank() && userEmail.isNotBlank() && mergedRows.isEmpty()) {
-                        btnPromote?.visibility = View.VISIBLE
-                        btnPromote?.isEnabled = true
-                        val title = res.suggestedFunctionTitle ?: "이 기능"
-                        btnPromote?.text = "💾 [$title] 시트 메뉴로 영구 저장"
-                        btnPromote?.setOnClickListener {
-                            promoteCommand(command, res.spreadsheetId, title, btnPromote)
-                        }
-                    } else {
-                        btnPromote?.visibility = View.GONE
-                    }
+                    btnPromote?.visibility = View.GONE
 
                     addLogItem(
                         if (mergedRows.isNotEmpty()) "파투 AI 검색" else "AI 시트실행",

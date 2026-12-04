@@ -1,15 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUserEmail, getWorkspaceCallOptionsForEmail, HOST_WORKSPACE_OWNER_EMAIL } from "@/lib/auth";
+import { getCurrentUserEmail } from "@/lib/auth";
 import {
-  callSheetsTool,
-  callAppsScriptTool,
   callAiCaller,
-  queryTable,
-  insertRows,
   sendPhoneSms,
-  listDriveFiles,
   callVisitorWorkspaceTool,
 } from "@/lib/egdesk-helpers";
 import { callDriveTool } from "@/lib/sqlite-drive-service";
@@ -26,7 +21,6 @@ import { evaluateKakaoSafetyGate } from "@/app/api/user/messages/kakao/send/rout
 import { getUserPcAgentStatus } from "@/lib/kakao-pc-relay-store";
 import {
   type DriveFileItemDto,
-  extractAvailableFunctions,
   extractCleanString,
   parseDriveToolFiles,
 } from "@/lib/commands/command-helpers";
@@ -41,14 +35,160 @@ import {
 // 기존 외부 import 100% 하위 호환 Re-export
 export type { DriveFileItemDto, FtsSheetBundle, FtsMatchedRowDto };
 
+// ⚡ 초고속 경량 모델 (Thinking 지연 없이 0.8~2초 응답)
+const FAST_COPILOT_MODEL = "gemini-3.5-flash-lite";
+
+/**
+ * AI Caller 2중 언래핑 안전 추출 헬퍼
+ * ({ content: "실제응답" } 래퍼 + 마크다운 코드블록 안전 제거)
+ */
+function unwrapAiCallerText(aiRes: any): string {
+  const candidate = String(aiRes?.text || aiRes?.content || "").trim();
+  if (!candidate) return "";
+  let unwrapped = candidate;
+  try {
+    const outer = JSON.parse(candidate);
+    if (outer && typeof outer === "object" && typeof outer.content === "string") {
+      unwrapped = outer.content.trim();
+    }
+  } catch {
+    // 일반 텍스트 또는 JSON 본문 그대로 사용
+  }
+  return unwrapped
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/, "")
+    .replace(/\s*```$/, "")
+    .trim();
+}
+
+function unwrapAiCallerJson(aiRes: any): any | null {
+  const raw = unwrapAiCallerText(aiRes);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        return JSON.parse(jsonMatch[0]);
+      } catch {}
+    }
+  }
+  return null;
+}
+
+/**
+ * ⚡ 규칙 기반 Fast-Path 의도 판별기 (0ms)
+ * - 단순 파투 시트 조회/검색/집계 요청은 1차 LLM(planningPrompt) 호출을 완전히 생략하여 5~10초 단축
+ * - 드라이브/PC 파일 탐색, 이메일/문자/카톡 발송, 시트 쓰기/할일 등록, 지시어 맥락 참조는 LLM 플래너로 위임
+ */
+function tryBuildFastSheetQueryPlan(command: string): any | null {
+  const cmd = command.trim();
+  if (!cmd) return null;
+
+  // LLM 의도 분석이 꼭 필요한 작업 유형은 Fast-Path 제외
+  const needsPlannerRegex = new RegExp(
+    [
+      "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}", // 이메일 주소 포함
+      "(드라이브|노트북|내\\s*pc|pc\\s*폴더|폴더에서|파일\\s*(찾|보여|보내|전송|열어|요약))", // 드라이브/PC 파일 액션
+      "(카톡|카카오톡).*(보내|답장|전송|회신|톡해)", // 카톡 발송
+      "(문자|메시지).*(보내|발송|전송|회신)", // 문자 발송
+      "(이메일|메일).*(보내|발송|전송)", // 이메일 발송
+      "(추가해|등록해|기록해|저장해|입력해|기입해|수정해|변경해|바꿔|완료\\s*처리|승인\\s*처리|보류\\s*처리|반려\\s*처리|삭제해)", // 시트 쓰기/수정
+      "(방금|아까|그\\s*파일|이\\s*파일|찾아온|저번에\\s*찾은)", // 학습 메모리 문맥 치환 필요
+    ].join("|"),
+    "i"
+  );
+  if (needsPlannerRegex.test(cmd)) {
+    return null;
+  }
+
+  const lower = cmd.toLowerCase();
+
+  // 날짜 힌트 추출
+  let queryDateHint = "";
+  if (lower.includes("오늘")) queryDateHint = "TODAY";
+  else if (lower.includes("어제")) queryDateHint = "YESTERDAY";
+  else if (lower.includes("이번 달") || lower.includes("이번달")) queryDateHint = "THIS_MONTH";
+  else {
+    const ymMatch = cmd.match(/(20\d{2})[-./년\s]+(\d{1,2})/);
+    if (ymMatch) {
+      queryDateHint = `${ymMatch[1]}-${ymMatch[2].padStart(2, "0")}`;
+    }
+  }
+
+  // 결재 상태 힌트 추출
+  let queryApprovalStatus = "";
+  if (/미결재|대기중|결재\s*대기|승인\s*대기/.test(cmd)) queryApprovalStatus = "PENDING";
+  else if (/승인된|승인\s*완료/.test(cmd)) queryApprovalStatus = "APPROVED";
+  else if (/보류/.test(cmd)) queryApprovalStatus = "HELD";
+  else if (/반려/.test(cmd)) queryApprovalStatus = "REJECTED";
+
+  // 대상 시트 힌트 추출
+  const queryTargetSheets: string[] = [];
+  if (/통화|녹음/.test(cmd)) queryTargetSheets.push("통화녹음대장");
+  if (/문자/.test(cmd)) queryTargetSheets.push("문자송수신대장");
+  if (/카톡|카카오/.test(cmd)) queryTargetSheets.push("카카오톡대화대장");
+  if (/이메일|메일/.test(cmd)) queryTargetSheets.push("이메일수신대장");
+  if (/영수증|지출|식대/.test(cmd)) queryTargetSheets.push("영수증대장");
+  if (/명함/.test(cmd)) queryTargetSheets.push("명함관리");
+  if (/연락처|전화번호/.test(cmd)) queryTargetSheets.push("연락처대장");
+  if (/할일|할\s*일/.test(cmd)) queryTargetSheets.push("통합할일대장");
+  if (/입금|결제|계좌|카드/.test(cmd)) queryTargetSheets.push("결제입금내역");
+  if (/견적/.test(cmd)) queryTargetSheets.push("견적서발행대장");
+  if (/주문/.test(cmd)) queryTargetSheets.push("간편주문대장");
+  if (/회의록|회의/.test(cmd)) queryTargetSheets.push("회의록대장");
+  if (/부재중/.test(cmd)) queryTargetSheets.push("부재중전화대장");
+
+  // 핵심 키워드 추출 (일반 서술어/조사/시트일반명/결재·날짜 수식어 제거)
+  const fastStopWords = new Set([
+    "파투", "파일투시트", "시트", "프로젝트", "대장", "장부", "내역", "목록", "리스트",
+    "찾아줘", "보여줘", "알려줘", "검색해줘", "검색", "조회해줘", "조회", "확인해줘", "확인",
+    "전체", "모두", "다", "관련", "최근", "최신", "오늘", "어제", "이번달", "이번", "달",
+    "새로", "등록된", "들어온", "건수", "금액", "합계", "합계금액", "지출내역", "얼마", "몇건", "몇", "중요",
+    "미결재", "대기중", "대기중인", "대기", "승인", "승인된", "승인완료", "보류", "보류된", "반려", "반려된", "결재", "결재대기",
+    "통화녹음", "통화녹음과", "문자에서", "영수증", "지출", "명함관리", "명함관리와", "연락처", "연락처에서", "거래처", "거래처명",
+    "통화", "녹음", "문자", "카톡", "카카오톡", "이메일", "메일", "명함", "할일", "요약", "해줘",
+  ]);
+
+  const cleaned = cmd.replace(
+    /(승인\s*대기\s*중인?|결재\s*대기\s*중인?|미결재|대기\s*중인?|승인\s*완료|찾아서|찾아줘|보여줘|알려줘|검색해줘|조회해줘|확인해줘|요약해줘|정리해줘|알려주세요|보여주세요|찾아주세요|에서|관련된|관련|내역과|내역|목록|시트|파투|파일투시트)/g,
+    " "
+  );
+  const queryKeywords: string[] = [];
+  for (const rawTok of cleaned.split(/[\s,·/()?!]+/)) {
+    const tok = rawTok
+      .trim()
+      .replace(/(은|는|이|가|을|를|의|에|로|으로|랑|하고|과|와|도|만)$/, "");
+    if (tok.length >= 2 && !fastStopWords.has(tok) && !queryKeywords.includes(tok)) {
+      queryKeywords.push(tok);
+    }
+  }
+
+  return {
+    actionType: "SHEET_QUERY",
+    fastPath: true,
+    queryKeywords,
+    queryTargetEntity: queryKeywords[0] || "",
+    queryTargetProjects: [],
+    queryTargetSheets,
+    queryApprovalStatus,
+    queryDateHint,
+    queryMetric: "파투 시트 통합 검색 및 요약",
+    explanation: "",
+    spokenResult: "",
+  };
+}
+
 /**
  * POST /api/user/commands/execute
- * 스마트폰 시트봇 에이전트(음성/텍스트)에서 수신된 자연어 명령을 분석하여:
- * 1) Apps Script 원격 구동 (정밀 Ground Truth 함수 매핑 및 미존재 시 안내 폴백)
- * 2) Apps Script 없이 Google Sheets API를 통한 교차 검색/집계/통계 브리핑 (SHEET_QUERY)
- * 3) 고객 연락처 역탐색 및 스마트폰 문자 발송 (SMS_DISPATCH)
+ * 스마트폰 시트봇 에이전트(음성/텍스트) 자연어 명령 초고속 실행 API
+ * - [파투 시트 전용화] 구글 시트/Apps Script 조회를 배제하고 파투(FileToSheet) 전 프로젝트·시트만 초고속 탐색
+ * - [드라이브 파일 유지] PC/구글 드라이브 파일 탐색 및 이메일/스마트폰 전송(DRIVE_FILE_ACTION)은 그대로 유지
+ * - [Fast-Path + 경량 모델] 단순 조회는 1차 LLM 호출 생략(0ms), 요약은 gemini-3.5-flash-lite 적용
  */
 export async function POST(req: NextRequest) {
+  const startedAtMs = Date.now();
   try {
     await setupDatabase();
 
@@ -135,38 +275,12 @@ ${JSON.stringify(serializedPrevRows, null, 2).slice(0, 12000)}
 }`;
 
         const fuAiRes = await callAiCaller(followUpPrompt, {
-          model: "gemini-3.8-flash",
+          model: FAST_COPILOT_MODEL,
           temperature: 0.1,
+          maxOutputTokens: 700,
         });
 
-        // AI Caller 2중 언래핑 안전 추출
-        let fuRaw = "";
-        const candidateText = (fuAiRes?.text || fuAiRes?.content || "").trim();
-        if (candidateText) {
-          try {
-            const outer = JSON.parse(candidateText);
-            if (outer && typeof outer === "object" && typeof outer.content === "string") {
-              fuRaw = outer.content.trim();
-            } else {
-              fuRaw = candidateText;
-            }
-          } catch {
-            fuRaw = candidateText;
-          }
-        }
-        fuRaw = fuRaw.replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/\s*```$/, "").trim();
-
-        let fuParsed: any = null;
-        try {
-          fuParsed = JSON.parse(fuRaw);
-        } catch {
-          const jsonMatch = fuRaw.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            try {
-              fuParsed = JSON.parse(jsonMatch[0]);
-            } catch {}
-          }
-        }
+        const fuParsed = unwrapAiCallerJson(fuAiRes);
 
         if (fuParsed && fuParsed.needsFullSearch !== true && (fuParsed.explanation || fuParsed.spokenResult)) {
           const idxs: number[] = Array.isArray(fuParsed.matchedIndexes)
@@ -200,40 +314,16 @@ ${JSON.stringify(serializedPrevRows, null, 2).slice(0, 12000)}
       }
     }
 
-    // 1. 유저의 연동된 구글 시트 프로젝트/스케줄 목록, 파투(FileToSheet) 시트 컨텍스트, 그리고 AI 학습 메모리 병렬 조회
-    const [projectsRes, schedulesRes, ftsContext, learningContext] = await Promise.all([
-      queryTable("sheetbot_projects", {
-        filters: { user_email: cleanEmail },
-        limit: 20,
-        orderBy: "id",
-        orderDirection: "DESC",
-      }).catch(() => ({ rows: [] })),
-      queryTable("sheetbot_schedules", {
-        filters: { user_email: cleanEmail },
-        limit: 30,
-        orderBy: "id",
-        orderDirection: "DESC",
-      }).catch(() => ({ rows: [] })),
+    // 1. 파투(FileToSheet) 시트 컨텍스트(30초 TTL 캐시)와 AI 학습 메모리(인메모리 우선)만 초고속 병렬 조회
+    //    (구글 시트 프로젝트/Apps Script DB 조회 완전 배제)
+    const [ftsContext, learningContext] = await Promise.all([
       fetchFtsCopilotContext({
         phoneNumber: cleanPhone || undefined,
         projectId: ftsProjectId || undefined,
         token: ftsToken || undefined,
       }),
-      getUserCopilotLearningContext(cleanEmail, 35),
+      getUserCopilotLearningContext(cleanEmail, 25),
     ]);
-
-    const userProjects = (projectsRes.rows || []).filter((p: any) => !p.deleted_at);
-    const userSchedules = (schedulesRes.rows || []).filter((s: any) => !s.deleted_at);
-
-    // 2. 실제 주입된 Apps Script 함수 목록(Ground Truth) 추출
-    const availableGasFunctions = extractAvailableFunctions(userProjects, userSchedules);
-
-    const projectsSummary = userProjects.map((p: any) => ({
-      id: p.id,
-      name: p.name,
-      spreadsheetId: p.spreadsheet_id,
-      scriptId: p.script_id,
-    }));
 
     const ftsProjectsSummary = ftsContext.projectsSummary || [];
     const ftsSheetsSummary = (ftsContext.sheets || []).map((s) => ({
@@ -244,95 +334,79 @@ ${JSON.stringify(serializedPrevRows, null, 2).slice(0, 12000)}
       rowCount: s.rowCount,
     }));
 
-    // 3. Gemini 3.8 Flash 자연어 Intent 분석 및 실행 계획 수립
-    const planningPrompt = `당신은 파투(FileToSheet) 전 프로젝트·전 시트 자연어 통합 검색 및 구글 스프레드시트/스마트폰 자동화 최고 AI 코파일럿입니다.
-사용자(${cleanEmail})가 스마트폰에서 다음 자연어 질문/명령을 입력했습니다:
+    // 2. 규칙 기반 Fast-Path 의도 판별 (단순 파투 시트 조회는 1차 LLM 호출 0ms 생략)
+    let plan: any = tryBuildFastSheetQueryPlan(command);
+    const usedFastPath = Boolean(plan);
+
+    if (!plan) {
+      // 3. 경량 초고속 모델(gemini-3.5-flash-lite)로 파투 시트 + 드라이브 파일 + 발송 의도 분석
+      const planningPrompt = `당신은 파투(FileToSheet) 전 프로젝트·전 시트 자연어 통합 검색 및 드라이브 파일/스마트폰 자동화 초고속 AI 비서입니다.
+사용자(${cleanEmail})가 스마트폰에서 다음 자연어 명령을 입력했습니다:
 "${command}"
 
-[1-1] 현재 연동된 파투(FileToSheet) 전체 프로젝트 목록 (${ftsProjectsSummary.length}개):
-${JSON.stringify(ftsProjectsSummary, null, 2)}
+[1-1] 파투(FileToSheet) 프로젝트 목록 (${ftsProjectsSummary.length}개):
+${JSON.stringify(ftsProjectsSummary)}
 
-[1-2] 현재 연동된 파투(FileToSheet) 전체 시트 대장 목록 (${ftsSheetsSummary.length}개):
-${JSON.stringify(ftsSheetsSummary, null, 2)}
+[1-2] 파투(FileToSheet) 시트 목록 (${ftsSheetsSummary.length}개):
+${JSON.stringify(ftsSheetsSummary)}
 
-[1-3] 현재 연동된 구글 시트 대장 목록:
-${JSON.stringify(projectsSummary, null, 2)}
-
-[1-4] 사용자 개인 업무 학습 메모리 및 최근 활동 이력 (User Learning Context):
+[1-3] 사용자 개인 업무 학습 메모리:
 ${learningContext.promptContextText}
 
-[2] 구글 시트 대장에 실제 주입되어 실행 가능한 Apps Script 함수 목록 (Ground Truth):
-${JSON.stringify(availableGasFunctions, null, 2)}
-
-위 입력을 분석하여 최적의 작업을 판별하고 다음 순수 JSON으로만 응답하세요:
+위 입력을 분석하여 순수 JSON으로만 응답하세요 (마크다운 코드블록 금지):
 {
-  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "APPS_SCRIPT_RUN" | "DRIVE_FILE_ACTION" | "APPS_SCRIPT_NOT_FOUND" | "GENERAL_ASSIST",
-  "targetName": "고객명, 카카오톡 대화방명 또는 대상자 (있을 경우)",
-  "targetPhone": "전화번호 (있을 경우)",
-  "targetEmail": "수신자 이메일 주소 (이메일 발송 요청인 경우, 예: 'chacho@nate.com')",
-  "messageText": "발송할 문자/카카오톡 답장 내용 또는 전달할 내용",
-  "scriptId": "실행할 Apps Script scriptId (APPS_SCRIPT_RUN인 경우)",
-  "functionName": "실행할 Apps Script 실제 함수명 (availableGasFunctions에 실제로 존재하는 이름만 지정할 것)",
-  "functionParams": [],
-  "driveFileKeyword": "구글 드라이브나 PC 폴더에서 찾을 파일명 또는 검색 키워드 (예: '계약서', '견적서', '보고서', '최종본', '매출내역', '대출금')",
-  "driveFolderKeyword": "지칭한 특정 폴더명 (예: 'demo', '시트봇', '영수증', '다운로드' 등, 전체 드라이브면 '')",
-  "driveOperation": "FETCH(조회/스마트폰 전송/열기) | SUMMARIZE(내용 3줄 요약) | SEND_SMS(문자로 전송) | SEND_EMAIL(이메일로 전송)",
-  "queryKeywords": ["파투 시트 행 데이터에서 검색할 핵심 단어들 (조사/어미 제외, 유의어 포함. 예: ['국민건강보험공단', '건강보험', '분납'], ['032디자인', '이항식'], ['영수증', '식대'])"],
-  "queryTargetEntity": "핵심 검색 대상 인물/기관/상호명 (있을 경우, 예: '국민건강보험공단', '이항식', '홍길동', 없으면 '')",
-  "queryTargetProjects": ["특정 파투 프로젝트명을 지칭한 경우 해당 프로젝트명 배열 (전체 검색이면 [])"],
-  "queryTargetSheets": ["특정 시트 성격이나 시트명을 지칭한 경우 [1-2]의 sheetName 중 매칭되는 시트명 배열 (예: 통화/녹음 질문 시 ['통화녹음대장'], 문자 질문 시 ['문자송수신대장'], 카톡 질문 시 ['카카오톡대화대장'], 이메일 질문 시 ['이메일수신대장'], 전체 시트 통합 검색이면 [])"],
-  "queryApprovalStatus": "결재 상태 조건이 명시된 경우 'PENDING'(대기/미결재) | 'APPROVED'(승인) | 'HELD'(보류) | 'REJECTED'(반려), 없으면 ''",
-  "queryDateHint": "날짜/기간 조건이 있는 경우 'TODAY'(오늘) | 'YESTERDAY'(어제) | 'THIS_MONTH'(이번 달) | 'YYYY-MM' | 'MM/DD', 없으면 ''",
-  "queryMetric": "집계/확인할 항목 요약 (예: '관련 내역 전체 검색 및 요약', '매출/지출 건수 및 합계 금액', '연락처 및 통화 내용')",
-  "writeOperation": "ADD_ROW 또는 UPDATE_ROW (SHEET_WRITE인 경우)",
-  "targetSheetName": "기록/수정할 대상 시트명 (SHEET_WRITE인 경우, 예: '통합할일대장', '영수증대장', '간편주문대장', '명함관리', '견적서발행대장')",
-  "rowValues": {
-    "컬럼명": "기록할 값 (SHEET_WRITE + ADD_ROW인 경우)"
-  },
-  "filterKeyword": "수정할 행을 찾을 검색어 (SHEET_WRITE + UPDATE_ROW인 경우)",
-  "rowUpdates": {
-    "상태": "변경할 상태값 (SHEET_WRITE + UPDATE_ROW인 경우)"
-  },
-  "explanation": "작업 수행 내용 요약",
-  "spokenResult": "스마트폰 TTS 음성으로 사용자에게 브리핑할 1~2문장의 친절한 음성 멘트"
+  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "GENERAL_ASSIST",
+  "targetName": "고객명, 카카오톡 대화방명 또는 대상자",
+  "targetPhone": "전화번호",
+  "targetEmail": "수신자 이메일 주소",
+  "messageText": "발송할 문자/카카오톡 답장 내용",
+  "driveFileKeyword": "드라이브/PC에서 찾을 파일명 키워드",
+  "driveFolderKeyword": "특정 폴더명 (없으면 '')",
+  "driveOperation": "FETCH | SUMMARIZE | SEND_SMS | SEND_EMAIL",
+  "queryKeywords": ["파투 시트 검색 핵심 명사/유의어 (서술어 제외)"],
+  "queryTargetEntity": "핵심 검색 인물/기관/상호명 (없으면 '')",
+  "queryTargetProjects": ["특정 프로젝트명 (전체면 [])"],
+  "queryTargetSheets": ["매칭 시트명 배열 (전체면 [])"],
+  "queryApprovalStatus": "PENDING | APPROVED | HELD | REJECTED | ''",
+  "queryDateHint": "TODAY | YESTERDAY | THIS_MONTH | YYYY-MM | MM/DD | ''",
+  "writeOperation": "ADD_ROW | UPDATE_ROW",
+  "targetSheetName": "기록/수정할 파투 시트명 (예: '통합할일대장', '영수증대장', '명함관리')",
+  "rowValues": {},
+  "filterKeyword": "수정할 행 검색어",
+  "rowUpdates": {},
+  "explanation": "작업 요약",
+  "spokenResult": "TTS용 1~2문장 요약"
 }
 
-* 판별 주의사항:
-- 사용자가 '방금 찾아온 파일', '이 파일', '그 파일', '아까 조회한 거래처', '방금 올린 내역' 등 대명사나 연속 맥락으로 지칭한 경우, 반드시 [1-4] 사용자 개인 업무 학습 메모리의 직전 탐색 파일, 직전 수신처, 최근 실행 이력을 참조하여 구체적인 파일명(driveFileKeyword), 폴더명(driveFolderKeyword), 이메일(targetEmail), 키워드(queryKeywords)로 자동 치환하세요.
-- 특정 파일(또는 '방금 찾아온 파일', '대출금 이미지' 등)을 이메일로 보내달라는 요청("방금 찾아온 대출금관련 이미지 파일을 chacho@nate.com으로 보내줘", "이 파일 gildong@gmail.com으로 메일 보내줘")은 반드시 "actionType": "DRIVE_FILE_ACTION", "driveOperation": "SEND_EMAIL"로 판별하고, "targetEmail"에 추출한 이메일 주소를 반드시 기입하세요.
-- 내 PC 폴더나 구글 드라이브에서 특정 파일(문서, 견적서, 계약서, PDF, 엑셀, 이미지 등)을 찾아달라거나 스마트폰으로 보여달라/보내달라/요약해달라는 요청("내 PC 시트봇 폴더에서 oo파일 찾아서 보여줘", "드라이브에서 2026 계약서 찾아줘", "이 파일 스마트폰으로 보내줘")은 반드시 "actionType": "DRIVE_FILE_ACTION"으로 판별하세요.
-- 파투 내 프로젝트/시트 데이터 검색, 특정 키워드/고객/기관 내역 찾기, 건수/금액 집계, 연락처/통화/문자/카톡/이메일/영수증/할일 조회, 결재 대기건 조회 등 모든 검색·질의는 반드시 "actionType": "SHEET_QUERY"로 판별하세요.
-- queryKeywords에는 '찾아줘', '보여줘', '알려줘', '내역', '관련', '시트', '파투' 같은 일반 서술어를 넣지 말고, 실제 셀 값과 매칭될 명사/키워드만 추출하세요.
-- 새로운 할일 등록("내일 3시 미팅 할일 추가해줘"), 지출/영수증 수기 기록, 또는 기존 항목의 상태 변경은 "actionType": "SHEET_WRITE"로 판별하세요.
-- 누군가에게 카카오톡 발송이나 카톡 답장("홍길동에게 카톡 보내줘", "박 과장님 카톡에 확인했다고 답장해줘", "방금 온 카톡에 알겠다고 답장 보내줘")을 요청한 경우 반드시 "actionType": "KAKAO_DISPATCH"로 판별하고, "targetName"에 상대방/채팅방 이름을, "messageText"에 보낼 답장 초안을 기입하세요.
-- 누군가에게 문자 발송("홍길동에게 문자 보내줘")을 요청한 경우 "actionType": "SMS_DISPATCH"로 판별하세요.`;
+규칙:
+- 대명사('방금 찾아온 파일', '이 파일', '아까 조회한 거래처')는 [1-3] 학습 메모리에서 구체적 파일명/폴더명/이메일/키워드로 자동 치환.
+- 파일/이미지/문서를 이메일로 보내달라는 요청은 반드시 DRIVE_FILE_ACTION + SEND_EMAIL + targetEmail.
+- 사용자가 이메일/메일 발송을 명시하지 않은 단순 파일 조회("찾아서 보여줘")에서는 반드시 driveOperation="FETCH", targetEmail=""로 설정.
+- PC 폴더/구글 드라이브 파일 찾기/보여주기/요약은 반드시 DRIVE_FILE_ACTION.
+- 카톡 보내기/답장은 KAKAO_DISPATCH(특정 상대방 이름이 없으면 targetName=""), 문자 발송은 SMS_DISPATCH, 할일 추가/상태 변경은 SHEET_WRITE.
+- 모든 시트 검색·조회는 SHEET_QUERY (파투 시트 전용).`;
 
-    const aiRes = await callAiCaller(planningPrompt, {
-      model: "gemini-3.8-flash",
-      temperature: 0.1,
-    });
+      const aiRes = await callAiCaller(planningPrompt, {
+        model: FAST_COPILOT_MODEL,
+        temperature: 0.1,
+        maxOutputTokens: 700,
+      });
 
-    let rawText = (aiRes.text || aiRes.content || "").trim();
-    if (rawText.startsWith("```json")) {
-      rawText = rawText.replace(/^```json\s*/, "").replace(/\s*```$/, "");
-    } else if (rawText.startsWith("```")) {
-      rawText = rawText.replace(/^```\s*/, "").replace(/\s*```$/, "");
-    }
-
-    let plan: any = {};
-    try {
-      plan = JSON.parse(rawText);
-    } catch {
-      plan = {
-        actionType: "SHEET_QUERY",
-        queryKeywords: command
-          .replace(/(찾아줘|보여줘|알려줘|검색해줘|검색|조회해줘|조회|내역|관련|에서|파투|시트)/g, " ")
-          .split(/\s+/)
-          .map((w) => w.trim())
-          .filter((w) => w.length >= 2),
-        explanation: rawText,
-        spokenResult: "명령을 분석하여 처리를 완료했습니다.",
-      };
+      const parsedPlan = unwrapAiCallerJson(aiRes);
+      if (parsedPlan && typeof parsedPlan === "object") {
+        plan = parsedPlan;
+      } else {
+        plan = {
+          actionType: "SHEET_QUERY",
+          queryKeywords: command
+            .replace(/(찾아줘|보여줘|알려줘|검색해줘|검색|조회해줘|조회|내역|관련|에서|파투|시트)/g, " ")
+            .split(/\s+/)
+            .map((w) => w.trim())
+            .filter((w) => w.length >= 2),
+          explanation: unwrapAiCallerText(aiRes),
+          spokenResult: "명령을 분석하여 처리를 완료했습니다.",
+        };
+      }
     }
 
     // ★ [확정적 의도 가드] 이메일 주소가 포함되어 있고 파일 전송/보내기 요청인 경우 100% DRIVE_FILE_ACTION + SEND_EMAIL로 강제 보정
@@ -361,26 +435,14 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
     let totalMatchedCount = 0;
     let resolvedQueryKeywords: string[] = [];
 
-    // 4. 의도별 실제 작업 실행
-    if (plan.actionType === "APPS_SCRIPT_NOT_FOUND" || plan.actionType === "GENERAL_ASSIST") {
-      // 파투 시트 데이터가 존재할 경우 SHEET_QUERY로 자동 전환하여 통합 검색 수행
+    // 4. 의도별 실제 작업 실행 (모바일 AI 비서는 파투 시트 전용 — 구글 시트/Apps Script 실행 배제)
+    if (
+      plan.actionType === "APPS_SCRIPT_RUN" ||
+      plan.actionType === "APPS_SCRIPT_NOT_FOUND" ||
+      plan.actionType === "GENERAL_ASSIST"
+    ) {
       if ((ftsContext.sheetBundles && ftsContext.sheetBundles.length > 0) || ftsContext.sampleDataTexts.length > 0) {
         plan.actionType = "SHEET_QUERY";
-      } else if (plan.actionType === "APPS_SCRIPT_NOT_FOUND") {
-        const availableList = availableGasFunctions.map((f) => `• ${f.title} (${f.functionName})`).join("\n");
-        const spokenList = availableGasFunctions.slice(0, 3).map((f) => f.title).join(", ");
-
-        const explanation = availableGasFunctions.length > 0
-          ? `⚠️ 요청하신 작업과 일치하는 스크립트 함수가 현재 대장에 없습니다.\n\n[현재 실행 가능한 기능 목록]\n${availableList}`
-          : "⚠️ 현재 등록된 대장에 주입된 자동화 스크립트가 없습니다. 시트봇 웹에서 스크립트를 먼저 주입해 주세요.";
-
-        const spokenResult = availableGasFunctions.length > 0
-          ? `현재 대장에는 해당 기능이 없습니다. 실행 가능한 기능은 ${spokenList} 등이 있습니다.`
-          : "현재 연동된 대장에 실행 가능한 자동화 스크립트가 등록되어 있지 않습니다.";
-
-        plan.explanation = explanation;
-        plan.spokenResult = spokenResult;
-        executionDetails = { type: "APPS_SCRIPT_NOT_FOUND", availableFunctions: availableGasFunctions };
       }
     }
 
@@ -455,19 +517,38 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
           }
         }
 
-        // 안전한 드라이브 호출 헬퍼
+        // 안전한 드라이브 호출 헬퍼 (4.5초 타임아웃 가드 + 타임아웃 시 중복 대기 차단)
+        let driveTimedOut = false;
+        const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> =>
+          Promise.race([
+            p,
+            new Promise<T>((_, reject) =>
+              setTimeout(() => reject(new Error(`Drive timeout (${ms}ms)`)), ms)
+            ),
+          ]);
+
         const searchDrive = async (q: string, size = 10): Promise<any[]> => {
+          if (driveTimedOut) return [];
           try {
-            const r1 = await callDriveTool("drive_list_files", { query: q, pageSize: size });
-            const f1 = parseDriveToolFiles(r1);
-            if (f1.length > 0) return f1;
+            const r1 = await withTimeout(
+              callDriveTool("drive_list_files", { query: q, pageSize: size }),
+              4500
+            );
+            return parseDriveToolFiles(r1);
           } catch (e1: any) {
-            console.warn("[DriveAction] callDriveTool error:", e1.message);
+            const msg = String(e1?.message || "");
+            console.warn("[DriveAction] callDriveTool error:", msg);
+            if (msg.includes("Drive timeout")) {
+              driveTimedOut = true;
+              return [];
+            }
           }
           try {
-            const r2 = await callVisitorWorkspaceTool("drive", "drive_list_files", { query: q, pageSize: size });
-            const f2 = parseDriveToolFiles(r2);
-            if (f2.length > 0) return f2;
+            const r2 = await withTimeout(
+              callVisitorWorkspaceTool("drive", "drive_list_files", { query: q, pageSize: size }),
+              4500
+            );
+            return parseDriveToolFiles(r2);
           } catch (e2: any) {
             console.warn("[DriveAction] callVisitorWorkspaceTool error:", e2.message);
           }
@@ -621,7 +702,11 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
               driveFiles: driveFileDtos,
               primaryDriveFile: primaryFile,
             };
-          } else if (operation === "SEND_EMAIL" || plan.targetEmail || (command.includes("@") && command.includes("보내"))) {
+          } else if (
+            operation === "SEND_EMAIL" ||
+            (command.includes("@") && /(보내|전송|메일)/.test(command)) ||
+            (/(이메일|메일)/.test(command) && /(보내|전송|발송)/.test(command))
+          ) {
             // 4-B. 이메일 전송 요청인 경우 (SEND_EMAIL)
             const emailMatch = command.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
             const targetEmail = (
@@ -689,43 +774,6 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
         plan.explanation = `⚠️ 구글 드라이브 파일 탐색 중 안내: ${driveErr.message}`;
         plan.spokenResult = "구글 드라이브 파일 탐색 중 문제가 발생했습니다.";
         executionDetails = { type: "DRIVE_FILE_ACTION", error: driveErr.message, driveFiles: [], primaryDriveFile: null };
-      }
-    } else if (plan.actionType === "APPS_SCRIPT_RUN") {
-      // (2) Apps Script 원격 함수 실행
-      let scriptId = plan.scriptId;
-      if (!scriptId) {
-        const matched = availableGasFunctions.find((f) => f.functionName === plan.functionName);
-        scriptId = matched?.scriptId || userProjects[0]?.script_id;
-      }
-
-      if (scriptId && plan.functionName) {
-        try {
-          const gasRes = await callAppsScriptTool("apps_script_run_function", {
-            projectId: scriptId,
-            functionName: plan.functionName,
-            parameters: plan.functionParams || [],
-            preferOAuth: true,
-          });
-          executionDetails = {
-            type: "APPS_SCRIPT_RUN",
-            scriptId,
-            functionName: plan.functionName,
-            result: gasRes,
-          };
-        } catch (gasErr: any) {
-          console.warn("[CommandExecute] GAS execution error:", gasErr.message);
-          executionDetails = {
-            type: "APPS_SCRIPT_RUN",
-            error: gasErr.message,
-          };
-          isSuccess = false;
-        }
-      } else {
-        executionDetails = {
-          type: "APPS_SCRIPT_RUN",
-          status: "SIMULATED",
-          message: `지정된 Apps Script 함수 '${plan.functionName || "함수"}'의 원격 실행 요청이 등록되었습니다.`,
-        };
       }
     } else if (plan.actionType === "SHEET_QUERY") {
       // (3) 파투(FileToSheet) 전 프로젝트·전 시트 자연어 통합 검색 + 실시간 AI 브리핑/집계
@@ -931,11 +979,11 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
         const sampleDataTexts: string[] = [];
         const queriedSheetNames: string[] = [];
 
-        // 매칭된 행들을 시트별로 묶어 AI 컨텍스트 최우선 주입
+        // 매칭된 행들을 시트별로 묶어 AI 컨텍스트 최우선 주입 (상위 20건, 유효 컬럼 위주로 압축해 LLM 지연 최소화)
         if (scoredCandidates.length > 0) {
           const groupedBySheet = new Map<string, ScoredRowCandidate[]>();
-          for (const c of scoredCandidates.slice(0, 45)) {
-            const key = `[파투 프로젝트: ${c.bundle.projectName} > 시트: ${c.bundle.sheetName}]`;
+          for (const c of scoredCandidates.slice(0, 20)) {
+            const key = `[파투: ${c.bundle.projectName} > ${c.bundle.sheetName}]`;
             if (!groupedBySheet.has(key)) groupedBySheet.set(key, []);
             groupedBySheet.get(key)!.push(c);
           }
@@ -943,14 +991,20 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
           for (const [sheetLabel, list] of groupedBySheet.entries()) {
             const headers = list[0].bundle.headers;
             const lines = list.map((item) => {
-              const vals = headers.map((h) => `${h}: ${extractCleanString(item.rowObj, h) || "-"}`);
-              return `• [행 #${item.rawRowIndex + 1}] ${vals.join(" | ")}`;
+              const vals = headers
+                .map((h) => {
+                  const v = extractCleanString(item.rowObj, h);
+                  if (!v || v === "-") return "";
+                  return `${h}:${v.length > 120 ? v.slice(0, 118) + "…" : v}`;
+                })
+                .filter(Boolean);
+              return `• [#${item.rawRowIndex + 1}] ${vals.join(" | ")}`;
             });
-            sampleDataTexts.push(`${sheetLabel} (검색 매칭 ${list.length}건)\n${lines.join("\n")}`);
+            sampleDataTexts.push(`${sheetLabel} (${list.length}건)\n${lines.join("\n")}`);
             queriedSheetNames.push(`${list[0].bundle.projectName} > ${list[0].bundle.sheetName}`);
           }
         } else if (ftsContext.sampleDataTexts && ftsContext.sampleDataTexts.length > 0) {
-          // 직접 매칭 행이 없을 때는 시트 스코어링 기반 샘플 컨텍스트 제공
+          // 직접 매칭 행이 없을 때는 시트 스코어링 기반 샘플 컨텍스트 제공 (상위 4개 시트로 압축)
           const scoredFtsTexts = ftsContext.sampleDataTexts.map((text, idx) => {
             let score = 0;
             for (const kw of rawKeywords) {
@@ -959,81 +1013,50 @@ ${JSON.stringify(availableGasFunctions, null, 2)}
             if (entity && text.toLowerCase().includes(entity.toLowerCase())) score += 5;
             const sInfo = ftsContext.sheets[idx];
             return {
-              text,
+              text: text.slice(0, 2500),
               score,
               name: sInfo ? `${sInfo.projectName} > ${sInfo.name}` : `파투시트#${idx + 1}`,
             };
           });
           scoredFtsTexts.sort((a, b) => b.score - a.score);
 
-          for (const item of scoredFtsTexts.slice(0, 6)) {
+          for (const item of scoredFtsTexts.slice(0, 4)) {
             sampleDataTexts.push(item.text);
             queriedSheetNames.push(`[파투] ${item.name}`);
           }
         }
 
-        // 3-B. Google Sheets 데이터 조회 (연동된 경우 보조 병합)
-        const candidateSheets: { id: string; name: string }[] = [];
-        for (const p of userProjects) {
-          if (p.spreadsheet_id) {
-            candidateSheets.push({ id: p.spreadsheet_id, name: p.name });
-          }
-        }
-
-        for (const sheet of candidateSheets.slice(0, 2)) {
-          const rangeRes = await callSheetsTool("sheets_get_range", {
-            spreadsheetId: sheet.id,
-            range: "A1:Z50",
-            preferOAuth: true,
-          }).catch(() => ({ values: [] }));
-
-          const values = rangeRes?.values || [];
-          if (values.length > 0) {
-            const tableStr = values.map((r: any[]) => r.join("\t")).join("\n");
-            sampleDataTexts.push(`[구글시트명: ${sheet.name} (ID: ${sheet.id})]\n${tableStr}`);
-            queriedSheetNames.push(sheet.name);
-          }
-        }
+        // [파투 전용화] 구글 시트 API 직렬 조회 제거 — 파투 시트 데이터로만 즉시 초고속 요약
 
         if (sampleDataTexts.length > 0) {
-          const queryPrompt = `당신은 파투(FileToSheet) 전 프로젝트·전 시트 통합 자연어 검색 및 데이터 분석 AI입니다.
-사용자의 검색/질문:
-"${command}"
+          const queryPrompt = `당신은 파투(FileToSheet) 통합 검색 AI 비서입니다.
+사용자 질문: "${command}"
+검색 통계: 파투 ${ftsProjectsSummary.length}개 프로젝트(${ftsSheetsSummary.length}개 시트) 중 ${matchedProjectsCount}개 프로젝트·${matchedSheetsCount}개 시트·총 ${totalMatchedCount}건 매칭
 
-[검색 요약 통계]
-- 파투 전체 프로젝트 수: ${ftsProjectsSummary.length}개 (전체 시트 ${ftsSheetsSummary.length}개)
-- 직접 매칭된 데이터: ${matchedProjectsCount}개 프로젝트 · ${matchedSheetsCount}개 시트 · 총 ${totalMatchedCount}건
+[매칭 데이터]
+${sampleDataTexts.join("\n\n---\n\n")}
 
-[매칭된 시트 데이터 상세 내역]
-${sampleDataTexts.join("\n\n====================\n\n")}
-
-위 데이터를 바탕으로 사용자의 질문에 가장 가독성 높고 정확하게 답변하세요:
-1. 어떤 프로젝트와 시트에서 몇 건이 검색되었는지, 합계 금액이나 핵심 내용(일시, 상대방/상호, 주요 요지, 전화번호 등)이 무엇인지 일목요연하게 요약하세요.
-2. 모바일 화면에서 아래에 매칭된 카드 리스트(${matchedRowsResult.length}건)가 함께 표시되므로, explanation에는 전체 결론과 핵심 요약 브리핑을 깔끔하게 작성하세요.
-3. 다음 순수 JSON 형식으로만 응답하세요:
+지침:
+1. 출처 시트별 건수, 금액 합계(있으면), 일시/상대방/핵심요지/전화번호를 간결하고 가독성 높게 요약하세요.
+2. 아래 순수 JSON으로만 응답하세요 (마크다운 코드블록 금지):
 {
-  "explanation": "사용자가 한눈에 파악할 수 있는 명확한 검색/분석 요약 (예: '파투 [시트봇 연동 장부] 내 통화녹음대장(2건), 문자송수신대장(1건), 카카오톡대화대장(1건)에서 국민건강보험공단 관련 내역 총 4건을 찾았습니다. • 핵심 내용: 10개월 분납 신청(내일까지 88,000원 선납) 및 가상계좌 발송 안내 • 담당 번호: 02-2186-4164')",
-  "spokenResult": "스마트폰 TTS 음성으로 브리핑할 1~2문장의 간결하고 자연스러운 한국어 멘트"
+  "explanation": "핵심 결론 및 불릿 포인트 요약",
+  "spokenResult": "TTS 음성 브리핑용 자연스러운 1~2문장"
 }`;
 
           const queryAiRes = await callAiCaller(queryPrompt, {
-            model: "gemini-3.8-flash",
+            model: FAST_COPILOT_MODEL,
             temperature: 0.1,
+            maxOutputTokens: 600,
           });
 
-          let qRaw = (queryAiRes.text || queryAiRes.content || "").trim();
-          if (qRaw.startsWith("```json")) {
-            qRaw = qRaw.replace(/^```json\s*/, "").replace(/\s*```$/, "");
-          } else if (qRaw.startsWith("```")) {
-            qRaw = qRaw.replace(/^```\s*/, "").replace(/\s*```$/, "");
-          }
-
-          try {
-            const qParsed = JSON.parse(qRaw);
+          const qParsed = unwrapAiCallerJson(queryAiRes);
+          if (qParsed && typeof qParsed === "object") {
             plan.explanation = qParsed.explanation || plan.explanation;
             plan.spokenResult = qParsed.spokenResult || plan.spokenResult;
-          } catch {
-            if (qRaw) plan.explanation = qRaw;
+          } else {
+            const fallbackText = unwrapAiCallerText(queryAiRes);
+            if (fallbackText) plan.explanation = fallbackText;
           }
 
           executionDetails = {
@@ -1163,7 +1186,7 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
       let recipientPhone = plan.targetPhone || "";
       let matchedContactSource = "";
 
-      // 5-A. 파투(FileToSheet) 시트 연락처에서 최우선 탐색
+      // 5-A. 파투(FileToSheet) 시트 연락처에서만 즉시 탐색 (구글 드라이브 명함 시트 역탐색 배제)
       if (!recipientPhone && plan.targetName && ftsContext.contacts && ftsContext.contacts.length > 0) {
         const target = String(plan.targetName).trim();
         const found = ftsContext.contacts.find(
@@ -1174,45 +1197,6 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
         if (found && found.phone) {
           recipientPhone = found.phone;
           matchedContactSource = `파투 [${found.sheetName}]`;
-        }
-      }
-
-      // 5-B. Google Drive 명함 시트에서 보조 탐색 (반드시 본인 Google OAuth 세션 callOptions 경유)
-      if (!recipientPhone && plan.targetName && cleanEmail && !cleanEmail.endsWith("@fts.local")) {
-        try {
-          const isHostOwner = cleanEmail === HOST_WORKSPACE_OWNER_EMAIL;
-          const cardCallOptions = await getWorkspaceCallOptionsForEmail(cleanEmail, req);
-          if (isHostOwner || (cardCallOptions?.asVisitor && cardCallOptions?.visitorSessionId?.trim())) {
-            const cardSearch = await listDriveFiles(
-              {
-                query: `mimeType = 'application/vnd.google-apps.spreadsheet' and name contains '명함' and trashed = false`,
-              },
-              { preferOAuth: true, ...cardCallOptions }
-            ).catch(() => ({ files: [] }));
-
-            const cardSheets = cardSearch?.files || [];
-            if (cardSheets.length > 0) {
-              const cardData = await callSheetsTool(
-                "sheets_get_range",
-                {
-                  spreadsheetId: cardSheets[0].id,
-                  range: "A2:E50",
-                  preferOAuth: true,
-                },
-                cardCallOptions
-              ).catch(() => ({ values: [] }));
-
-              for (const row of cardData?.values || []) {
-                if (row[1] && row[1].includes(plan.targetName)) {
-                  recipientPhone = row[4] || "";
-                  matchedContactSource = `구글시트 [${cardSheets[0].name}]`;
-                  break;
-                }
-              }
-            }
-          }
-        } catch (e: any) {
-          console.warn("[CommandExecute] Phone lookup warning:", e.message);
         }
       }
 
@@ -1243,38 +1227,46 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
       };
     } else if (plan.actionType === "KAKAO_DISPATCH") {
       // (6) 카카오톡 답장 초안 생성 및 발송 방식(방식 A: PC 카톡 무포커스 브릿지 / 방식 B: 스마트폰 카톡) 카드 준비
+      const genericRoomPattern = /^(최근|최근\s*대화방|최근\s*카톡방?|방금|상대방|대화방|카톡방|카카오톡|없음)$/i;
       let targetRoomOrPerson = String(
         plan.targetName ||
           plan.queryTargetEntity ||
-          learningContext.lastRecipient?.name ||
           ""
       ).trim();
+      if (genericRoomPattern.test(targetRoomOrPerson)) {
+        targetRoomOrPerson = "";
+      }
+      if (!targetRoomOrPerson && !/(최근|방금)/.test(command)) {
+        targetRoomOrPerson = String(learningContext.lastRecipient?.name || "").trim();
+      }
 
       let lastInboundMessage = "";
       let lastInboundTime = "";
       let resolvedRoomName = targetRoomOrPerson;
 
-      // 파투 [카카오톡대화대장] 및 전체 시트에서 해당 상대방의 최근 카톡 대화 맥락 자동 탐색
-      const allFtsRows: any[] = ((ftsContext as any).allRows || []);
-      const kakaoRows = allFtsRows.filter(
-        (r: any) =>
-          String(r.sheetName || "").includes("카카오") ||
-          String(r.sheetName || "").includes("카톡") ||
-          String(r.sheetType || "").includes("KAKAO")
+      // 파투 [카카오톡대화대장] 시트 번들에서 해당 상대방의 최근 카톡 대화 맥락 자동 탐색
+      const kakaoBundles = (ftsContext.sheetBundles || []).filter(
+        (b) =>
+          b.sheetName.includes("카카오") ||
+          b.sheetName.includes("카톡")
       );
+      const kakaoRows: Array<{ row: Record<string, any> }> = [];
+      for (const b of kakaoBundles) {
+        for (let i = b.rows.length - 1; i >= 0; i--) {
+          kakaoRows.push({ row: b.rows[i] });
+        }
+      }
 
       if (kakaoRows.length > 0) {
         const matchedRow = targetRoomOrPerson
-          ? kakaoRows.find((r: any) => {
-              const rowStr = JSON.stringify(r.row || {});
-              return rowStr.includes(targetRoomOrPerson);
-            })
+          ? kakaoRows.find((r) => JSON.stringify(r.row || {}).includes(targetRoomOrPerson))
           : kakaoRows[0];
 
         if (matchedRow && matchedRow.row) {
           const rowObj = matchedRow.row;
           const roomCandidate = String(
-            rowObj["채팅방/상대방 이름"] ||
+            rowObj["채팅방/발신자"] ||
+              rowObj["채팅방/상대방 이름"] ||
               rowObj["채팅방"] ||
               rowObj["상대방"] ||
               rowObj["발신자"] ||
@@ -1285,10 +1277,10 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
             rowObj["발신자"] || rowObj["보낸사람"] || roomCandidate || ""
           ).trim();
           const msgCandidate = String(
-            rowObj["메시지 내용"] || rowObj["내용"] || rowObj["메시지"] || ""
+            rowObj["메시지내용"] || rowObj["메시지 내용"] || rowObj["내용"] || rowObj["메시지"] || ""
           ).trim();
           const timeCandidate = String(
-            rowObj["수신 일시"] || rowObj["일시"] || matchedRow.createdAt || ""
+            rowObj["수신일시"] || rowObj["수신 일시"] || rowObj["일시"] || ""
           ).trim();
 
           if (roomCandidate) resolvedRoomName = roomCandidate;
@@ -1310,9 +1302,9 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
         try {
           const replyRes = await callAiCaller(
             `상대방('${targetRoomOrPerson}', 카톡방: '${resolvedRoomName}')에게 보낼 정중하고 자연스러운 카카오톡 답장 초안 1~2문장을 작성하세요.\n직전 받은 카톡: ${lastInboundMessage || "(없음)"}\n사용자 명령: ${command}\n오직 보낼 카톡 메시지 본문만 출력하세요.`,
-            { model: "gemini-3.8-flash", temperature: 0.3 }
+            { model: FAST_COPILOT_MODEL, temperature: 0.3, maxOutputTokens: 200 }
           );
-          suggestedReply = (replyRes.text || replyRes.content || "").trim();
+          suggestedReply = unwrapAiCallerText(replyRes);
         } catch {}
       }
       if (!suggestedReply) {
@@ -1420,21 +1412,21 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
       status: activityStatus,
     });
 
-    const targetSheetId = targetSpreadsheetId || userProjects[0]?.spreadsheet_id || "";
-    const canPromote =
-      isSuccess &&
-      Boolean(targetSheetId) &&
-      plan.actionType !== "APPS_SCRIPT_NOT_FOUND" &&
-      plan.actionType !== "APPS_SCRIPT_RUN";
+    // [파투 시트 전용화] 구글 시트 메뉴 승격(canPromote) 비활성화
+    const targetSheetId = targetSpreadsheetId || "";
+    const canPromote = false;
     const suggestedFunctionTitle =
       plan.suggestedFunctionTitle || (command.length > 15 ? command.slice(0, 12) + "..." : command);
+    const timingMs = Date.now() - startedAtMs;
 
     return NextResponse.json({
       success: isSuccess,
       command,
       actionType: plan.actionType,
+      fastPath: usedFastPath,
+      timingMs,
       explanation: plan.explanation || "명령이 성공적으로 처리되었습니다.",
-      spokenResult: plan.spokenResult || "요청하신 시트 명령이 완료되었습니다.",
+      spokenResult: plan.spokenResult || "요청하신 파투 시트 명령이 완료되었습니다.",
       canPromote,
       suggestedFunctionTitle,
       spreadsheetId: targetSheetId,
@@ -1452,6 +1444,8 @@ ${sampleDataTexts.join("\n\n====================\n\n")}
         canPromote,
         suggestedFunctionTitle,
         spreadsheetId: targetSheetId,
+        fastPath: usedFastPath,
+        timingMs,
       },
     });
   } catch (err: any) {

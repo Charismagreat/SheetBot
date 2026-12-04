@@ -93,14 +93,12 @@ const SHEETBOT_EGDESK_PROJECT_ID = "58311f71-0e17-4fd5-8680-1d74d0bcbf8c";
 
 const FTS_INTERNAL_ENDPOINTS = [
   process.env.FILETOSHEET_INTERNAL_URL,
-  "https://file2sheet.cloud",
-  "https://tunneling-service.onrender.com/t/mcp-server-fxkud1/p/FileToSheet",
+  "http://127.0.0.1:4005",
+  "http://127.0.0.1:3005",
   "http://127.0.0.1:3003",
   "http://127.0.0.1:4007",
-  "http://127.0.0.1:3005",
-  "http://localhost:3003",
-  "http://localhost:4007",
-  "http://localhost:3005",
+  "https://file2sheet.cloud",
+  "https://tunneling-service.onrender.com/t/mcp-server-fxkud1/p/FileToSheet",
 ].filter(Boolean) as string[];
 
 // 1. 초고속 인메모리 & 로컬 디스크 영구 학습 스토어 (다중 프로젝트 전환 시에도 0ms 무결점 보장)
@@ -343,109 +341,9 @@ async function syncActivityToSheetsBackground(
 
   const statusKorean = meta.status === "SUCCESS" ? "성공" : meta.status === "READY" ? "선택대기" : "실패";
 
-  // 2-A. 구글 드라이브 스프레드시트 기록 (`[SheetBot] AI 비서 활동 및 업무 학습 대장`)
-  if (cleanEmail && !cleanEmail.endsWith("@fts.local") && !cleanEmail.endsWith("@filetosheet.cloud")) {
-    try {
-      const callOptions = await getWorkspaceCallOptionsForEmail(cleanEmail, params.req);
-      const resolved = await resolveUserSpreadsheet({
-        userEmail: cleanEmail,
-        sheetType: "AI_COPILOT_LOG",
-        defaultTitle: "[SheetBot] AI 비서 활동 및 업무 학습 대장",
-        preferOAuth: true,
-        callOptions,
-      });
-
-      const spreadsheetId = resolved.spreadsheetId;
-      if (spreadsheetId) {
-        if (!initializedLearningSheets.has(spreadsheetId)) {
-          const firstRowCheck = await callSheetsTool(
-            "sheets_get_range",
-            {
-              spreadsheetId,
-              range: "A1:A1",
-              preferOAuth: true,
-            },
-            callOptions
-          ).catch(() => null);
-
-          const hasHeader =
-            firstRowCheck?.values &&
-            firstRowCheck.values.length > 0 &&
-            firstRowCheck.values[0]?.[0];
-
-          if (!hasHeader) {
-            const headers = [
-              [
-                "일시",
-                "발화 원문(명령)",
-                "작업 유형",
-                "업무 도메인 태그",
-                "대상 프로젝트/시트",
-                "대상 파일/폴더",
-                "고객/수신처/발송방식",
-                "핵심 키워드/링크",
-                "실행 결과 요약",
-                "상태",
-              ],
-            ];
-            await callSheetsTool(
-              "sheets_update_range",
-              {
-                spreadsheetId,
-                range: "A1:J1",
-                values: headers,
-                preferOAuth: true,
-              },
-              callOptions
-            ).catch(() => {});
-
-            await callSheetsTool(
-              "sheets_format_headers",
-              {
-                spreadsheetId,
-                backgroundColor: "#1E293B",
-                textColor: "#FFFFFF",
-                bold: true,
-                preferOAuth: true,
-              },
-              callOptions
-            ).catch(() => {});
-          }
-          initializedLearningSheets.add(spreadsheetId);
-        }
-
-        const rowValues = [
-          [
-            meta.timestamp,
-            meta.command,
-            formatActionTypeKorean(meta.actionType),
-            meta.domainTag,
-            meta.targetSheet || "-",
-            fileOrFolderCol || "-",
-            recipientCol || "-",
-            keywordsCol || "-",
-            meta.resultSummary,
-            statusKorean,
-          ],
-        ];
-
-        await callSheetsTool(
-          "sheets_append_values",
-          {
-            spreadsheetId,
-            range: "A1",
-            values: rowValues,
-            preferOAuth: true,
-          },
-          callOptions
-        ).catch((e: any) => {
-          console.warn("[AiCopilotLearning] Google Sheets append warning:", e.message);
-        });
-      }
-    } catch (sheetErr: any) {
-      console.warn("[AiCopilotLearning] Google Sheets sync warning:", sheetErr.message);
-    }
-  }
+  // 2-A. [파투 전용화 정책] 모바일 AI 비서 활동 로그는 구글 시트 기록을 생략하고
+  //      로컬 스토어 + SQLite + 파투(FileToSheet) 'AI비서활동대장'으로 일원화합니다.
+  void initializedLearningSheets;
 
   // 2-B. 파투(FileToSheet) '시트봇 연동 장부' -> 'AI비서활동대장' 시트 자동 생성(ensure-sheet) 및 행 동시 적재
   const ftsEmailDigits = cleanEmail.match(/^([0-9]{9,12})@(fts\.local|filetosheet\.cloud)$/)?.[1] || "";
@@ -594,49 +492,55 @@ export async function getUserCopilotLearningContext(
     const cleanEmail = (userEmail || "").toLowerCase().trim();
     if (!cleanEmail) return emptyContext;
 
-    // 1. 인메모리 + 로컬 디스크 스토어에서 최우선 로드
+    // 1. 인메모리 + 로컬 디스크 스토어에서 최우선 로드 (캐시 히트 시 0ms 반환, DB 왕복 생략)
     const localActivities = getFromDiskAndMemory(cleanEmail);
-
-    // 2. SQLite DB에서 보조 병합
-    await ensureSheetBotUserDataProject();
-    const logsRes = await queryTable("sheetbot_user_dispatch_logs", {
-      filters: { user_email: cleanEmail },
-      limit,
-      orderBy: "id",
-      orderDirection: "DESC",
-    }).catch(() => ({ rows: [] }));
-
-    const validRows = (logsRes.rows || []).filter((r: any) => !r.deleted_at);
     const dbActivities: AiCopilotActivityMeta[] = [];
 
-    for (const row of validRows) {
-      const rawContent = String(row.content || "");
-      let meta: AiCopilotActivityMeta | null = null;
+    // 2. 로컬 스토어가 비어있는 최초 진입 시에만 SQLite DB에서 1회 보조 로드
+    if (localActivities.length === 0) {
+      await ensureSheetBotUserDataProject();
+      const logsRes = await queryTable("sheetbot_user_dispatch_logs", {
+        filters: { user_email: cleanEmail },
+        limit,
+        orderBy: "id",
+        orderDirection: "DESC",
+      }).catch(() => ({ rows: [] }));
 
-      if (rawContent.includes(META_DELIMITER)) {
-        const jsonPart = rawContent.split(META_DELIMITER)[1];
-        try {
-          meta = JSON.parse(jsonPart);
-        } catch {}
-      } else if (row.rule_id === "AI_NATURAL_COMMAND" || row.rule_id === "AI_EMAIL_DISPATCH") {
-        const cmdMatch = rawContent.match(/\[명령\]\s*"([^"]+)"\s*->\s*([\s\S]*)/);
-        if (cmdMatch) {
-          const cmd = cmdMatch[1].trim();
-          const summary = cmdMatch[2].trim();
-          meta = {
-            timestamp: row.created_at || "",
-            command: cmd,
-            actionType: "GENERAL_ASSIST",
-            domainTag: inferDomainTag(cmd, "GENERAL_ASSIST"),
-            targetRecipient: row.recipient !== cleanEmail ? row.recipient : "",
-            resultSummary: summary.slice(0, 200),
-            status: row.status === "FAILED" ? "FAILED" : "SUCCESS",
-          };
+      const validRows = (logsRes.rows || []).filter((r: any) => !r.deleted_at);
+
+      for (const row of validRows) {
+        const rawContent = String(row.content || "");
+        let meta: AiCopilotActivityMeta | null = null;
+
+        if (rawContent.includes(META_DELIMITER)) {
+          const jsonPart = rawContent.split(META_DELIMITER)[1];
+          try {
+            meta = JSON.parse(jsonPart);
+          } catch {}
+        } else if (row.rule_id === "AI_NATURAL_COMMAND" || row.rule_id === "AI_EMAIL_DISPATCH") {
+          const cmdMatch = rawContent.match(/\[명령\]\s*"([^"]+)"\s*->\s*([\s\S]*)/);
+          if (cmdMatch) {
+            const cmd = cmdMatch[1].trim();
+            const summary = cmdMatch[2].trim();
+            meta = {
+              timestamp: row.created_at || "",
+              command: cmd,
+              actionType: "GENERAL_ASSIST",
+              domainTag: inferDomainTag(cmd, "GENERAL_ASSIST"),
+              targetRecipient: row.recipient !== cleanEmail ? row.recipient : "",
+              resultSummary: summary.slice(0, 200),
+              status: row.status === "FAILED" ? "FAILED" : "SUCCESS",
+            };
+          }
+        }
+
+        if (meta && meta.command) {
+          dbActivities.push(meta);
         }
       }
 
-      if (meta && meta.command) {
-        dbActivities.push(meta);
+      if (dbActivities.length > 0) {
+        memoryLearningStore.set(cleanEmail, dbActivities.slice(0, 60));
       }
     }
 

@@ -9,15 +9,68 @@ import {
 
 export const FTS_INTERNAL_ENDPOINTS = [
   process.env.FILETOSHEET_INTERNAL_URL,
-  "https://file2sheet.cloud",
-  "https://tunneling-service.onrender.com/t/mcp-server-fxkud1/p/FileToSheet",
+  "http://127.0.0.1:4005",
+  "http://127.0.0.1:3005",
   "http://127.0.0.1:3003",
   "http://127.0.0.1:4007",
-  "http://127.0.0.1:3005",
-  "http://localhost:3003",
-  "http://localhost:4007",
-  "http://localhost:3005",
+  "https://file2sheet.cloud",
+  "https://tunneling-service.onrender.com/t/mcp-server-fxkud1/p/FileToSheet",
 ].filter(Boolean) as string[];
+
+// 최근 성공한 파투 엔드포인트 캐시 (매 요청 로컬/외부 탐색 지연 제거)
+let lastWorkingFtsEndpoint: string | null = null;
+
+function getOrderedFtsEndpoints(): string[] {
+  if (!lastWorkingFtsEndpoint) return FTS_INTERNAL_ENDPOINTS;
+  return [
+    lastWorkingFtsEndpoint,
+    ...FTS_INTERNAL_ENDPOINTS.filter((ep) => ep !== lastWorkingFtsEndpoint),
+  ];
+}
+
+function getEndpointTimeoutMs(baseUrl: string, defaultRemoteMs: number): number {
+  if (baseUrl.startsWith("http://127.0.0.1") || baseUrl.startsWith("http://localhost")) {
+    // 로컬 포트는 미기동 시 ECONNREFUSED로 즉시 실패하므로, 대용량 프로젝트(1~2MB) 응답을 수용하도록 8초 허용
+    return 8000;
+  }
+  return defaultRemoteMs;
+}
+
+// 사용자별 파투 컨텍스트 초고속 인메모리 캐시 (30초 TTL)
+export interface FtsCopilotContextResult {
+  success: boolean;
+  projectId?: string;
+  projectTitle?: string;
+  projectsSummary: { projectId: string; projectName: string; category: string; sheetCount: number; totalRows: number }[];
+  sheets: { id: string; name: string; projectId: string; projectName: string; headers: string[]; rowCount: number }[];
+  sheetBundles: FtsSheetBundle[];
+  sampleDataTexts: string[];
+  contacts: { name: string; phone: string; company: string; sheetName: string; projectName?: string }[];
+}
+
+const FTS_CONTEXT_CACHE_TTL_MS = 60_000;
+const ftsContextCache = new Map<string, { expiresAt: number; data: FtsCopilotContextResult }>();
+
+function buildFtsCacheKey(params: { phoneNumber?: string; projectId?: string; token?: string }): string {
+  const cleanPhone = String(params.phoneNumber || "").replace(/[^0-9]/g, "");
+  const reqProjectId = String(params.projectId || "").trim();
+  const reqToken = String(params.token || "").trim();
+  return `${cleanPhone}::${reqProjectId}::${reqToken}`;
+}
+
+export function invalidateFtsCopilotCache(params?: { phoneNumber?: string; projectId?: string }): void {
+  if (!params || (!params.phoneNumber && !params.projectId)) {
+    ftsContextCache.clear();
+    return;
+  }
+  const cleanPhone = String(params.phoneNumber || "").replace(/[^0-9]/g, "");
+  const reqProjectId = String(params.projectId || "").trim();
+  for (const key of ftsContextCache.keys()) {
+    if ((cleanPhone && key.includes(cleanPhone)) || (reqProjectId && key.includes(reqProjectId))) {
+      ftsContextCache.delete(key);
+    }
+  }
+}
 
 export interface FtsSheetBundle {
   projectId: string;
@@ -206,22 +259,15 @@ export function buildMatchedRowDto(
 
 /**
  * 파투(FileToSheet) 내 사용자의 모든 프로젝트(user_projects)와 하위 모든 시트를 조회합니다.
+ * - 30초 TTL 인메모리 캐시 및 로컬 엔드포인트 우선 탐색으로 응답 지연 최소화
  */
 export async function fetchFtsCopilotContext(params: {
   phoneNumber?: string;
   projectId?: string;
   token?: string;
-}): Promise<{
-  success: boolean;
-  projectId?: string;
-  projectTitle?: string;
-  projectsSummary: { projectId: string; projectName: string; category: string; sheetCount: number; totalRows: number }[];
-  sheets: { id: string; name: string; projectId: string; projectName: string; headers: string[]; rowCount: number }[];
-  sheetBundles: FtsSheetBundle[];
-  sampleDataTexts: string[];
-  contacts: { name: string; phone: string; company: string; sheetName: string; projectName?: string }[];
-}> {
-  const empty = {
+  bypassCache?: boolean;
+}): Promise<FtsCopilotContextResult> {
+  const empty: FtsCopilotContextResult = {
     success: false,
     projectsSummary: [],
     sheets: [],
@@ -231,14 +277,37 @@ export async function fetchFtsCopilotContext(params: {
   };
   if (!params.phoneNumber && !params.projectId && !params.token) return empty;
 
+  const cacheKey = buildFtsCacheKey(params);
+  if (!params.bypassCache) {
+    const cached = ftsContextCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
+  const saveCache = (result: FtsCopilotContextResult): FtsCopilotContextResult => {
+    if (result.success) {
+      if (ftsContextCache.size > 50) {
+        const oldestKey = ftsContextCache.keys().next().value;
+        if (oldestKey) ftsContextCache.delete(oldestKey);
+      }
+      ftsContextCache.set(cacheKey, {
+        expiresAt: Date.now() + FTS_CONTEXT_CACHE_TTL_MS,
+        data: result,
+      });
+    }
+    return result;
+  };
+
   const cleanPhone = String(params.phoneNumber || "").replace(/[^0-9]/g, "");
   const reqProjectId = String(params.projectId || "").trim();
+  const orderedEndpoints = getOrderedFtsEndpoints();
 
   if (cleanPhone || reqProjectId) {
-    for (const baseUrl of FTS_INTERNAL_ENDPOINTS) {
+    for (const baseUrl of orderedEndpoints) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5500);
+        const timer = setTimeout(() => controller.abort(), getEndpointTimeoutMs(baseUrl, 5000));
         const queryFilters: Record<string, string> = {};
         if (reqProjectId.length > 0) {
           queryFilters.id = reqProjectId;
@@ -404,7 +473,8 @@ export async function fetchFtsCopilotContext(params: {
         }
 
         const primaryProj = matchedProjects[0];
-        return {
+        lastWorkingFtsEndpoint = baseUrl;
+        return saveCache({
           success: true,
           projectId: String(primaryProj.id ?? ""),
           projectTitle: String(primaryProj.project_name || "시트봇 연동 장부"),
@@ -413,7 +483,7 @@ export async function fetchFtsCopilotContext(params: {
           sheetBundles,
           sampleDataTexts,
           contacts,
-        };
+        });
       } catch {
         // try next endpoint
       }
@@ -425,10 +495,10 @@ export async function fetchFtsCopilotContext(params: {
   if (params.projectId) qs.set("projectId", params.projectId);
   if (params.token) qs.set("token", params.token);
 
-  for (const baseUrl of FTS_INTERNAL_ENDPOINTS) {
+  for (const baseUrl of orderedEndpoints) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
+      const timer = setTimeout(() => controller.abort(), getEndpointTimeoutMs(baseUrl, 4500));
       const res = await fetch(`${baseUrl}/api/inbox/copilot?${qs.toString()}`, {
         method: "GET",
         headers: {
@@ -445,7 +515,8 @@ export async function fetchFtsCopilotContext(params: {
         const pId = String(data.projectId || params.projectId || "");
         const pTitle = String(data.projectTitle || "시트봇 연동 장부");
         const rawSheets = Array.isArray(data.sheets) ? data.sheets : [];
-        return {
+        lastWorkingFtsEndpoint = baseUrl;
+        return saveCache({
           success: true,
           projectId: pId,
           projectTitle: pTitle,
@@ -469,7 +540,7 @@ export async function fetchFtsCopilotContext(params: {
           sheetBundles: [],
           sampleDataTexts: Array.isArray(data.sampleDataTexts) ? data.sampleDataTexts : [],
           contacts: Array.isArray(data.contacts) ? data.contacts : [],
-        };
+        });
       }
     } catch {
       // try next endpoint
@@ -488,10 +559,10 @@ export async function executeFtsCopilotWrite(payload: {
   filterKeyword?: string;
   updates?: Record<string, any>;
 }): Promise<any> {
-  for (const baseUrl of FTS_INTERNAL_ENDPOINTS) {
+  for (const baseUrl of getOrderedFtsEndpoints()) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
+      const timer = setTimeout(() => controller.abort(), getEndpointTimeoutMs(baseUrl, 5500));
       const res = await fetch(`${baseUrl}/api/inbox/copilot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -501,7 +572,14 @@ export async function executeFtsCopilotWrite(payload: {
       clearTimeout(timer);
       if (!res.ok) continue;
       const data = await res.json();
-      if (data && data.success) return data;
+      if (data && data.success) {
+        lastWorkingFtsEndpoint = baseUrl;
+        invalidateFtsCopilotCache({
+          phoneNumber: payload.phoneNumber,
+          projectId: payload.projectId,
+        });
+        return data;
+      }
     } catch {
       // try next endpoint
     }
