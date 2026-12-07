@@ -284,7 +284,7 @@ export function recordPcAgentRooms(params: {
   if (!email) return 0;
   const cleanRooms: KakaoPcRoomInfo[] = (params.rooms || [])
     .filter((r) => r && typeof r.name === "string" && r.name.trim())
-    .slice(0, 120)
+    .slice(0, 250)
     .map((r) => ({
       name: r.name.trim(),
       type: r.type ? String(r.type).trim() : undefined,

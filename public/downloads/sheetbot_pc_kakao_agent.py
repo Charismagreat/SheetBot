@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "2.6.0"
+AGENT_VERSION = "2.7.0"
 
 import base64
 import contextlib
@@ -105,6 +105,8 @@ CF_HDROP = 15
 GHND = 0x0042
 VK_CONTROL = 0x11
 VK_MENU = 0x12
+VK_1 = 0x31
+VK_F = 0x46
 VK_T = 0x54
 VK_V = 0x56
 INPUT_KEYBOARD = 1
@@ -464,7 +466,7 @@ def open_chat(room_name: str, timeout: float = 3.0, search_settle: float = 0.4) 
     hwnd = None
     main_restored = None
 
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
         if attempt == 2:
             if user32.IsIconic(main):
                 user32.ShowWindow(main, 4)
@@ -475,6 +477,28 @@ def open_chat(room_name: str, timeout: float = 3.0, search_settle: float = 0.4) 
                 main_restored = "hidden"
                 time.sleep(0.4)
             else:
+                continue
+        elif attempt == 3:
+            # 대화방을 나간 친구 / 첫 대화 상대: 메인 창을 친구 탭(Ctrl+1)으로 전환 후 검색(Ctrl+F) 폴백
+            try:
+                if user32.IsIconic(main):
+                    user32.ShowWindow(main, SW_RESTORE)
+                    main_restored = main_restored or "minimized"
+                    time.sleep(0.25)
+                elif not user32.IsWindowVisible(main):
+                    user32.ShowWindow(main, SW_SHOW)
+                    main_restored = main_restored or "hidden"
+                    time.sleep(0.25)
+                _force_foreground(main, timeout=0.8)
+                time.sleep(0.12)
+                _send_key_combo([VK_CONTROL, VK_1])
+                time.sleep(0.25)
+                _send_key_combo([VK_CONTROL, VK_F])
+                time.sleep(0.25)
+                refreshed_edits = [h for h in descendants(main) if class_name(h) == SEARCH_EDIT_CLASS]
+                if refreshed_edits:
+                    edits = refreshed_edits
+            except Exception:
                 break
         order = list(enumerate(edits))
         if _good_edit_index is not None and _good_edit_index < len(order):
@@ -3146,7 +3170,7 @@ def run_bridge_loop():
     watcher = KakaoNativeLiveWatcher(server_url, fts_server_url, email, phone, code, pc_name, ssl_ctx)
     watcher.start_background_thread()
 
-    def _collect_pc_rooms(limit: int = 100) -> list[dict]:
+    def _collect_pc_rooms(limit: int = 200) -> list[dict]:
         seen: set[str] = set()
         out: list[dict] = []
         # 1) 현재 열린 PC 카톡 대화창 우선
@@ -3176,6 +3200,16 @@ def run_bridge_loop():
                         "type": TYPE_KO.get(str(r.get("type") or ""), str(r.get("type") or "")),
                         "isOpen": False,
                     })
+                    if len(out) >= limit:
+                        break
+            # 3) 대화방을 나간 친구 / 첫 대화 상대를 위해 친구 목록(TalkUserDB.edb)도 포함
+            if acct and getattr(acct, "names", None) and len(out) < limit:
+                for _uid, friend_name in acct.names.items():
+                    nm = str(friend_name or "").strip()
+                    if not nm or nm in seen:
+                        continue
+                    seen.add(nm)
+                    out.append({"name": nm, "type": "친구", "isOpen": False})
                     if len(out) >= limit:
                         break
         except Exception:
@@ -3230,7 +3264,7 @@ def run_bridge_loop():
                 # 5분 주기 또는 대화방 목록 변경 시 PC 카톡방 목록을 서버에 경량 동기화 (AI 의미 매칭용)
                 if ready and (time.time() - last_rooms_sync_ts >= 300.0 or not last_rooms_sig):
                     try:
-                        pc_rooms = _collect_pc_rooms(100)
+                        pc_rooms = _collect_pc_rooms(200)
                         sig = hashlib.md5(json.dumps(pc_rooms, ensure_ascii=False).encode("utf-8")).hexdigest()
                         if pc_rooms and sig != last_rooms_sig:
                             sync_payload = json.dumps({
@@ -3273,7 +3307,7 @@ def run_bridge_loop():
                 print(f"[{ts}] 🔍 내 PC 로컬 파일 검색 요청 ➔ 키워드: {search_kws}")
                 try:
                     matched_files = search_local_files(search_kws, folder_hint=folder_hint, max_results=15)
-                    pc_rooms_now = _collect_pc_rooms(100)
+                    pc_rooms_now = _collect_pc_rooms(200)
                     print(f"[{ts}] ✅ 로컬 파일 검색 완료: {len(matched_files)}건 (카톡방 {len(pc_rooms_now)}개 동시 전달)")
                     report_payload = json.dumps({
                         "jobId": job_id,

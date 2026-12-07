@@ -1450,7 +1450,7 @@ ${sampleDataTexts.join("\n\n---\n\n")}
         );
         if (!exactHit) {
           try {
-            const roomListSummary = syncedPcRooms.slice(0, 60).map((r) => ({
+            const roomListSummary = syncedPcRooms.slice(0, 100).map((r) => ({
               name: r.name,
               type: r.type || "",
             }));
