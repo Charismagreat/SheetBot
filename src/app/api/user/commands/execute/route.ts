@@ -362,7 +362,7 @@ ${learningContext.promptContextText}
 
 위 입력을 분석하여 순수 JSON으로만 응답하세요 (마크다운 코드블록 금지):
 {
-  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "PC_HEALTH" | "READ_KAKAO_ROOM" | "READ_LOCAL_DOC" | "ZIP_AND_SEND" | "CONVERT_TO_PDF" | "WATCH_FOLDER" | "GENERAL_ASSIST",
+  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "PC_HEALTH" | "READ_KAKAO_ROOM" | "READ_LOCAL_DOC" | "ZIP_AND_SEND" | "CONVERT_TO_PDF" | "WATCH_FOLDER" | "SCHEDULED_KAKAO" | "BATCH_KAKAO_SEND" | "GENERAL_ASSIST",
   "targetName": "고객명, 카카오톡 대화방명 또는 대상자",
   "targetPhone": "전화번호",
   "targetEmail": "수신자 이메일 주소",
@@ -398,6 +398,8 @@ ${learningContext.promptContextText}
 - 내 PC의 여러 파일을 ZIP으로 압축해서 카톡으로 보내달라는 요청은 actionType="ZIP_AND_SEND", driveFileKeyword="파일 키워드", targetName="순수 대화방/상대방명".
 - 내 PC의 엑셀/워드/HTML 파일을 PDF로 변환해 저장하거나 카톡으로 보내달라는 요청은 actionType="CONVERT_TO_PDF", driveFileKeyword="파일명/키워드", targetName="카톡방명(없으면 '')".
 - 내 PC 스캔/특정 폴더 감시 등록·해제·목록 조회 요청은 actionType="WATCH_FOLDER", driveFolderKeyword="폴더 경로(목록 조회면 '')".
+- 특정 미래 시각에 카톡 예약 발송/예약 목록 조회/예약 취소 요청("내일 오전 9시에 조현화한테 카톡 예약해줘", "카톡 예약 목록 보여줘")은 actionType="SCHEDULED_KAKAO", targetName="순수 대화방/상대방명", messageText="보낼 문구", driveFileKeyword="첨부 파일명(없으면 '')".
+- 여러 대화방(2곳 이상)에 같은 내용으로 카톡 일괄 발송 요청은 actionType="BATCH_KAKAO_SEND", targetName="쉼표로 구분된 방 목록", messageText="보낼 문구".
 - 모든 시트 검색·조회는 SHEET_QUERY (파투 시트 전용).`;
 
       const aiRes = await callAiCaller(planningPrompt, {
@@ -1783,6 +1785,162 @@ ${sampleDataTexts.join("\n\n---\n\n")}
         plan.explanation = `⚠️ 감시 폴더 설정 실패: ${wfRes.error || wfRes.resultData?.error || ""}`;
         plan.spokenResult = "감시 폴더 설정에 실패했습니다.";
         executionDetails = { type: "WATCH_FOLDER", status: "FAILED", error: wfRes.error };
+      }
+    } else if (plan.actionType === "SCHEDULED_KAKAO") {
+      // (12) 카카오톡 예약 발송 등록 · 목록 조회 · 취소 (AI KST 시각 계산 + 실제 방 의미 매칭 + 로컬 파일 첨부)
+      const isList = /(목록|리스트|조회|확인|보여)/.test(command) && !/(예약해|보내줘|취소)/.test(command);
+      const isCancel = /(취소|삭제|해제)/.test(command);
+
+      if (isList) {
+        const listRes = await enqueueAndAwaitPcActionJob({
+          userEmail: cleanEmail,
+          phoneNumber: cleanPhone,
+          jobType: "SCHEDULED_KAKAO",
+          actionPayload: { op: "list" },
+          timeoutMs: 10_000,
+        });
+        const jobs: any[] = Array.isArray(listRes.resultData?.jobs) ? listRes.resultData!.jobs : [];
+        plan.explanation =
+          `⏰ 예약된 PC 카카오톡 발송 목록 (${jobs.length}건)\n` +
+          (jobs.length > 0
+            ? jobs
+                .map(
+                  (j, idx) =>
+                    `${idx + 1}. [${j.runAtKst}] ${j.roomName} ➔ "${String(j.message || "").slice(0, 30)}"${
+                      j.fileName ? ` (📎 ${j.fileName})` : ""
+                    }`
+                )
+                .join("\n")
+            : "• 현재 대기 중인 예약 발송이 없습니다.");
+        plan.spokenResult = `현재 대기 중인 카톡 예약 발송은 ${jobs.length}건입니다.`;
+        executionDetails = { type: "SCHEDULED_KAKAO", status: listRes.ok ? "SUCCESS" : "FAILED", jobs };
+      } else if (isCancel) {
+        const targetRoom = String(plan.targetName || "")
+          .replace(/(?:카카오톡방|카카오톡|카톡방|카톡|대화방|톡방|님)$/i, "")
+          .trim();
+        const cancelRes = await enqueueAndAwaitPcActionJob({
+          userEmail: cleanEmail,
+          phoneNumber: cleanPhone,
+          jobType: "SCHEDULED_KAKAO",
+          actionPayload: { op: "cancel", roomName: targetRoom },
+          timeoutMs: 10_000,
+        });
+        const cnt = Number(cancelRes.resultData?.cancelledCount || 0);
+        plan.explanation = `🗑️ '${targetRoom || "전체"}' 카톡 예약 발송 ${cnt}건을 취소했습니다.`;
+        plan.spokenResult = `카톡 예약 발송 ${cnt}건을 취소했습니다.`;
+        executionDetails = { type: "SCHEDULED_KAKAO", status: cancelRes.ok ? "SUCCESS" : "FAILED", cancelledCount: cnt };
+      } else {
+        // AI가 현재 KST 시각 기준으로 정확한 예약 시각(YYYY-MM-DD HH:MM:SS) 산출
+        const nowKstStr = new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 19);
+        let runAtKst = "";
+        try {
+          const dtRes = await callAiCaller(
+            `현재 한국 시각(KST): ${nowKstStr}\n사용자 예약 요청: "${command}"\n정확한 실행 시각을 "YYYY-MM-DD HH:MM:SS" 형식으로 계산해 순수 JSON으로만 반환하세요: {"runAtKst": "YYYY-MM-DD HH:MM:SS"}`,
+            { model: FAST_COPILOT_MODEL, temperature: 0.0, maxOutputTokens: 100 }
+          );
+          runAtKst = String(unwrapAiCallerJson(dtRes)?.runAtKst || "").trim();
+        } catch {}
+
+        let targetRoom = String(plan.targetName || plan.queryTargetEntity || "")
+          .replace(/(?:카카오톡방|카카오톡|카톡방|카톡|대화방|톡방)(?:으로|에|한테)?$/i, "")
+          .replace(/\s*님$/i, "")
+          .trim();
+
+        const syncedRooms = getUserPcKakaoRooms(cleanEmail, cleanPhone);
+        if (syncedRooms.length > 0 && targetRoom) {
+          const exact = syncedRooms.find((r) => r.name.trim().toLowerCase() === targetRoom.toLowerCase());
+          if (!exact) {
+            try {
+              const rRes = await callAiCaller(
+                `사용자 명령: "${command}"\n추정 대상: "${targetRoom}"\n실제 PC 카톡방/친구 목록: ${JSON.stringify(
+                  syncedRooms.slice(0, 100).map((r) => r.name)
+                )}\n가장 일치하는 실제 이름 1개를 순수 JSON으로 반환하세요: {"matchedRoomName": ""}`,
+                { model: FAST_COPILOT_MODEL, temperature: 0.0, maxOutputTokens: 120 }
+              );
+              const matched = String(unwrapAiCallerJson(rRes)?.matchedRoomName || "").trim();
+              if (matched && syncedRooms.some((r) => r.name === matched)) targetRoom = matched;
+            } catch {}
+          }
+        }
+
+        // 파일 키워드가 있으면 PC에서 파일 경로도 자동 검색해 예약에 첨부
+        let filePaths: string[] = [];
+        let fileName = "";
+        const fileKw = String(plan.driveFileKeyword || "").trim();
+        if (fileKw) {
+          const sRes = await enqueueAndAwaitPcFileSearchJob({
+            userEmail: cleanEmail,
+            phoneNumber: cleanPhone,
+            searchKeywords: [fileKw],
+            timeoutMs: 8_000,
+          });
+          if (sRes.ok && sRes.files.length > 0) {
+            filePaths = [sRes.files[0].path];
+            fileName = sRes.files[0].name;
+          }
+        }
+
+        const addRes = await enqueueAndAwaitPcActionJob({
+          userEmail: cleanEmail,
+          phoneNumber: cleanPhone,
+          jobType: "SCHEDULED_KAKAO",
+          actionPayload: {
+            op: "add",
+            roomName: targetRoom,
+            message: String(plan.messageText || `${targetRoom}님, 안내드립니다.`).trim(),
+            runAtKst,
+            filePaths,
+            fileName,
+          },
+          timeoutMs: 12_000,
+        });
+
+        if (addRes.ok && addRes.resultData?.job) {
+          const j = addRes.resultData.job;
+          plan.explanation =
+            `⏰ PC 카카오톡 예약 발송이 등록되었습니다!\n` +
+            `• 예약 시각: ${j.runAtKst} (KST)\n` +
+            `• 대상 방: ${j.roomName}\n` +
+            (fileName ? `• 📎 첨부 파일: ${fileName}\n` : "") +
+            `• 💬 내용: "${j.message}"`;
+          plan.spokenResult = `${j.runAtKst}에 ${j.roomName}님께 카톡 예약 발송을 등록했습니다.`;
+          executionDetails = { type: "SCHEDULED_KAKAO", status: "SUCCESS", job: j };
+        } else {
+          isSuccess = false;
+          plan.explanation = `⚠️ 카톡 예약 등록 실패: ${addRes.error || addRes.resultData?.error || "예약 시각과 PC 브리지를 확인해 주세요."}`;
+          plan.spokenResult = "카톡 예약 발송 등록에 실패했습니다.";
+          executionDetails = { type: "SCHEDULED_KAKAO", status: "FAILED", error: addRes.error };
+        }
+      }
+    } else if (plan.actionType === "BATCH_KAKAO_SEND") {
+      // (13) 다수 거래처 안전 간격 순차 일괄 발송 (BATCH_KAKAO_SEND)
+      const rawRooms = String(plan.targetName || "")
+        .split(/[,/·\s]+/)
+        .map((r) => r.replace(/(?:카카오톡방|카카오톡|카톡방|카톡|대화방|톡방|님)$/i, "").trim())
+        .filter((r) => r.length >= 2);
+      const msgText = String(plan.messageText || "").trim();
+
+      const batchRes = await enqueueAndAwaitPcActionJob({
+        userEmail: cleanEmail,
+        phoneNumber: cleanPhone,
+        jobType: "BATCH_KAKAO_SEND",
+        actionPayload: {
+          intervalSec: 4.5,
+          items: rawRooms.map((roomName) => ({ roomName, message: msgText })),
+        },
+        timeoutMs: Math.min(60_000, Math.max(15_000, rawRooms.length * 7_000)),
+      });
+
+      if (batchRes.ok && batchRes.resultData) {
+        const d = batchRes.resultData;
+        plan.explanation = `📨 카톡 순차 일괄 발송 완료: 성공 ${d.sentCount || 0}건 / 실패 ${d.failedCount || 0}건 (총 ${d.total || 0}건)`;
+        plan.spokenResult = `총 ${d.total || 0}건 중 ${d.sentCount || 0}건 일괄 발송을 완료했습니다.`;
+        executionDetails = { type: "BATCH_KAKAO_SEND", status: "SUCCESS", data: d };
+      } else {
+        isSuccess = false;
+        plan.explanation = `⚠️ 카톡 일괄 발송 실패: ${batchRes.error || batchRes.resultData?.error || ""}`;
+        plan.spokenResult = "카톡 일괄 발송에 실패했습니다.";
+        executionDetails = { type: "BATCH_KAKAO_SEND", status: "FAILED", error: batchRes.error };
       }
     } else {
       // 일반 지원

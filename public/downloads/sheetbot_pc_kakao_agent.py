@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "2.9.0"
+AGENT_VERSION = "3.0.0"
 
 import base64
 import contextlib
@@ -1960,6 +1960,309 @@ class LocalFolderAutoUploader:
 
         t = threading.Thread(target=_loop, daemon=True)
         t.start()
+
+
+# ============================================================================
+# 1-D. Phase C 원격 PC 액션 (BATCH_KAKAO_SEND / SCHEDULED_KAKAO / EXPORT_TO_ERP_DIR)
+# ============================================================================
+def execute_batch_kakao_send(payload: dict, ssl_ctx=None) -> dict:
+    """다수 거래처 카톡방에 안전 간격(기본 4.5초)으로 문자·파일을 순차 일괄 발송합니다."""
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        return {"ok": False, "error": "일괄 발송할 항목(items)이 비어 있습니다."}
+    if len(items) > 30:
+        items = items[:30]
+
+    interval_sec = max(2.5, min(float(payload.get("intervalSec") or 4.5), 15.0))
+    results: list[dict] = []
+    sent_count = 0
+    failed_count = 0
+
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        room = str(item.get("roomName") or "").strip()
+        msg = str(item.get("message") or "").strip()
+        f_paths = [str(p).strip() for p in (item.get("filePaths") or []) if str(p).strip()]
+        f_urls = [str(u).strip() for u in (item.get("fileUrls") or []) if str(u).strip()]
+        f_name = str(item.get("fileName") or "").strip()
+
+        if not room:
+            failed_count += 1
+            results.append({"roomName": "", "ok": False, "error": "대화방 이름 누락"})
+            continue
+
+        tmp_dir = None
+        try:
+            local_files = [os.path.abspath(os.path.expanduser(p)) for p in f_paths if _is_within_sandbox(p) and os.path.isfile(os.path.abspath(os.path.expanduser(p)))]
+            if f_urls:
+                tmp_dir, downloaded = _download_job_files(f_urls, fallback_name=f_name, ssl_ctx=ssl_ctx)
+                local_files.extend(downloaded)
+            if local_files:
+                r = send_kakao_file(room, local_files, caption=msg)
+            else:
+                r = send_kakao_message(room, msg)
+            if r.get("ok"):
+                sent_count += 1
+                results.append({"roomName": room, "ok": True})
+            else:
+                failed_count += 1
+                results.append({"roomName": room, "ok": False, "error": str(r.get("error") or "전송 실패")})
+        except Exception as e:
+            failed_count += 1
+            results.append({"roomName": room, "ok": False, "error": str(e)})
+        finally:
+            if tmp_dir:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        if idx < len(items) - 1:
+            time.sleep(interval_sec)
+
+    return {
+        "ok": sent_count > 0 and failed_count == 0,
+        "partialOk": sent_count > 0,
+        "total": len(results),
+        "sentCount": sent_count,
+        "failedCount": failed_count,
+        "results": results,
+    }
+
+
+def _parse_kst_datetime(raw: str) -> dt.datetime | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"):
+        try:
+            return dt.datetime.strptime(s[:19], fmt).replace(tzinfo=KST)
+        except ValueError:
+            continue
+    return None
+
+
+class LocalKakaoScheduler:
+    """PC 로컬 영구 저장 기반 카카오톡 예약 발송 스케줄러 (재부팅/업데이트 후에도 유지)"""
+
+    def __init__(self, ssl_ctx):
+        self.ssl_ctx = ssl_ctx
+        self.store_path = app_home() / "scheduled_kakao_jobs.json"
+        self._lock = threading.Lock()
+        self.jobs: list[dict] = self._load()
+
+    def _load(self) -> list[dict]:
+        try:
+            if self.store_path.exists():
+                data = json.loads(self.store_path.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    return data
+        except Exception:
+            pass
+        return []
+
+    def _save(self) -> None:
+        try:
+            # 최근 100건만 유지
+            self.store_path.write_text(
+                json.dumps(self.jobs[-100:], ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def pending_count(self) -> int:
+        with self._lock:
+            return sum(1 for j in self.jobs if j.get("status") == "PENDING")
+
+    def manage(self, payload: dict) -> dict:
+        op = str(payload.get("op") or "list").lower().strip()
+        with self._lock:
+            if op == "add":
+                room = str(payload.get("roomName") or "").strip()
+                msg = str(payload.get("message") or "").strip()
+                run_at_raw = str(payload.get("runAtKst") or payload.get("runAtIso") or "").strip()
+                run_dt = _parse_kst_datetime(run_at_raw)
+                if not room:
+                    return {"ok": False, "error": "예약 발송할 대화방 이름이 필요합니다."}
+                if not run_dt:
+                    return {"ok": False, "error": f"예약 시각 형식(YYYY-MM-DD HH:MM)이 올바르지 않습니다: {run_at_raw}"}
+                f_paths = [
+                    os.path.abspath(os.path.expanduser(str(p).strip()))
+                    for p in (payload.get("filePaths") or [])
+                    if str(p).strip() and _is_within_sandbox(os.path.abspath(os.path.expanduser(str(p).strip())))
+                ]
+                f_urls = [str(u).strip() for u in (payload.get("fileUrls") or []) if str(u).strip()]
+                if not msg and not f_paths and not f_urls:
+                    return {"ok": False, "error": "예약 발송할 메시지 또는 파일이 필요합니다."}
+                sched_id = f"sch_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+                entry = {
+                    "scheduleId": sched_id,
+                    "roomName": room,
+                    "message": msg,
+                    "filePaths": f_paths,
+                    "fileUrls": f_urls,
+                    "fileName": str(payload.get("fileName") or "").strip(),
+                    "runAtKst": run_dt.strftime("%Y-%m-%d %H:%M:%S"),
+                    "runAtTs": int(run_dt.timestamp()),
+                    "status": "PENDING",
+                    "createdAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+                }
+                self.jobs.append(entry)
+                self._save()
+                return {"ok": True, "op": "add", "job": entry, "pendingCount": sum(1 for j in self.jobs if j.get("status") == "PENDING")}
+
+            if op == "cancel":
+                target_id = str(payload.get("scheduleId") or "").strip()
+                target_room = str(payload.get("roomName") or "").strip().lower()
+                cancelled = 0
+                for j in self.jobs:
+                    if j.get("status") != "PENDING":
+                        continue
+                    if (target_id and j.get("scheduleId") == target_id) or (
+                        not target_id and target_room and target_room in str(j.get("roomName") or "").lower()
+                    ):
+                        j["status"] = "CANCELLED"
+                        cancelled += 1
+                self._save()
+                return {"ok": True, "op": "cancel", "cancelledCount": cancelled}
+
+            pending = [j for j in self.jobs if j.get("status") == "PENDING"]
+            pending.sort(key=lambda x: x.get("runAtTs", 0))
+            return {"ok": True, "op": "list", "jobs": pending, "pendingCount": len(pending)}
+
+    def tick_once(self) -> None:
+        now_ts = int(time.time())
+        due_jobs: list[dict] = []
+        with self._lock:
+            for j in self.jobs:
+                if j.get("status") == "PENDING" and int(j.get("runAtTs") or 0) <= now_ts:
+                    j["status"] = "RUNNING"
+                    due_jobs.append(j)
+            if due_jobs:
+                self._save()
+
+        for j in due_jobs:
+            room = str(j.get("roomName") or "")
+            msg = str(j.get("message") or "")
+            f_paths = [p for p in (j.get("filePaths") or []) if os.path.isfile(p)]
+            f_urls = list(j.get("fileUrls") or [])
+            tmp_dir = None
+            ok = False
+            err = ""
+            try:
+                local_files = list(f_paths)
+                if f_urls:
+                    tmp_dir, downloaded = _download_job_files(f_urls, fallback_name=str(j.get("fileName") or ""), ssl_ctx=self.ssl_ctx)
+                    local_files.extend(downloaded)
+                res = send_kakao_file(room, local_files, caption=msg) if local_files else send_kakao_message(room, msg)
+                ok = bool(res.get("ok"))
+                err = str(res.get("error") or "")
+            except Exception as e:
+                ok = False
+                err = str(e)
+            finally:
+                if tmp_dir:
+                    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+            with self._lock:
+                j["status"] = "SENT" if ok else "FAILED"
+                j["executedAt"] = dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
+                if err:
+                    j["error"] = err
+                self._save()
+            ts = time.strftime("%H:%M:%S")
+            print(f"[{ts}] ⏰ [예약카톡 {'성공' if ok else '실패'}] [{room}] {msg[:30]} {err}")
+
+    def start_background_thread(self) -> None:
+        def _loop():
+            while True:
+                try:
+                    self.tick_once()
+                except Exception:
+                    pass
+                time.sleep(10.0)
+
+        t = threading.Thread(target=_loop, daemon=True)
+        t.start()
+
+
+def execute_export_to_erp_dir(payload: dict, ssl_ctx=None) -> dict:
+    """더존 SmartA / 위하고 / 이카운트 등 ERP 업로드용 파일을 PC 지정 폴더에 자동 배치합니다."""
+    import csv
+
+    erp_type = _sanitize_rel_path(str(payload.get("erpType") or "더존_SmartA")) or "더존_SmartA"
+    custom_dir = str(payload.get("targetDir") or "").strip()
+    open_folder = bool(payload.get("openFolder", False))
+
+    home = os.path.expanduser("~")
+    if custom_dir:
+        target_dir = os.path.abspath(os.path.expanduser(custom_dir))
+    else:
+        docs_dir = os.path.join(home, "OneDrive", "Documents") if os.path.isdir(os.path.join(home, "OneDrive", "Documents")) else os.path.join(home, "Documents")
+        target_dir = os.path.join(docs_dir, "파투_ERP업로드", erp_type)
+
+    if not _is_within_sandbox(target_dir):
+        return {"ok": False, "error": "허용된 사용자 폴더 범위 밖의 ERP 경로는 차단됩니다."}
+
+    os.makedirs(target_dir, exist_ok=True)
+    raw_name = str(payload.get("fileName") or "").strip()
+    file_url = str(payload.get("fileUrl") or "").strip()
+    content_b64 = str(payload.get("contentBase64") or "").strip()
+    rows = payload.get("rows")
+
+    today_tag = dt.datetime.now(KST).strftime("%Y%m%d_%H%M")
+    safe_name = re.sub(r'[<>:"/\\|?*]', "_", raw_name).strip() or f"{erp_type}_전표_{today_tag}.csv"
+
+    dest = os.path.join(target_dir, safe_name)
+    if os.path.exists(dest):
+        stem, ext = os.path.splitext(safe_name)
+        idx = 1
+        while os.path.exists(dest) and idx < 1000:
+            dest = os.path.join(target_dir, f"{stem}_{idx}{ext}")
+            idx += 1
+
+    try:
+        if file_url:
+            req = urllib.request.Request(file_url, headers={"User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}"})
+            with urllib.request.urlopen(req, timeout=30, context=ssl_ctx) as resp:
+                data = resp.read()
+            Path(dest).write_bytes(data)
+        elif content_b64:
+            Path(dest).write_bytes(base64.b64decode(content_b64))
+        elif isinstance(rows, list) and rows:
+            headers: list[str] = []
+            for r in rows:
+                if isinstance(r, dict):
+                    for k in r.keys():
+                        ks = str(k)
+                        if not ks.startswith("_") and ks not in headers:
+                            headers.append(ks)
+            if not dest.lower().endswith(".csv"):
+                dest = os.path.splitext(dest)[0] + ".csv"
+            with open(dest, "w", encoding="utf-8-sig", newline="") as wf:
+                writer = csv.writer(wf)
+                writer.writerow(headers)
+                for r in rows:
+                    if isinstance(r, dict):
+                        writer.writerow([str(r.get(h, "") if r.get(h) is not None else "") for h in headers])
+        else:
+            return {"ok": False, "error": "ERP 폴더에 배치할 파일(fileUrl / contentBase64 / rows)이 없습니다."}
+
+        if open_folder and sys.platform == "win32":
+            try:
+                os.startfile(target_dir)
+            except Exception:
+                pass
+
+        return {
+            "ok": True,
+            "erpType": erp_type,
+            "savedPath": dest,
+            "relPath": os.path.relpath(dest, home),
+            "fileName": os.path.basename(dest),
+            "size": os.path.getsize(dest),
+        }
+    except Exception as e:
+        return {"ok": False, "error": f"ERP 폴더 배치 실패: {e}"}
 
 
 # ============================================================================
@@ -4021,6 +4324,10 @@ def run_bridge_loop():
     folder_uploader = LocalFolderAutoUploader(fts_server_url, phone, pc_name, ssl_ctx)
     folder_uploader.start_background_thread()
 
+    # 로컬 카카오톡 예약 발송 스케줄러 백그라운드 스레드 기동 (v3.0)
+    kakao_scheduler = LocalKakaoScheduler(ssl_ctx)
+    kakao_scheduler.start_background_thread()
+
     def _collect_pc_rooms(limit: int = 200) -> list[dict]:
         seen: set[str] = set()
         out: list[dict] = []
@@ -4211,6 +4518,9 @@ def run_bridge_loop():
                 "ZIP_AND_SEND",
                 "CONVERT_TO_PDF",
                 "WATCH_FOLDER",
+                "BATCH_KAKAO_SEND",
+                "SCHEDULED_KAKAO",
+                "EXPORT_TO_ERP_DIR",
             ):
                 action_payload = job.get("actionPayload") if isinstance(job.get("actionPayload"), dict) else {}
                 ts = time.strftime("%H:%M:%S")
@@ -4222,6 +4532,7 @@ def run_bridge_loop():
                     if job_type == "PC_HEALTH":
                         res_data = execute_pc_health(watcher, rooms_count=len(_collect_pc_rooms(200)))
                         res_data["watchFolders"] = list(folder_uploader.folders)
+                        res_data["pendingScheduledCount"] = kakao_scheduler.pending_count()
                         act_ok = True
                     elif job_type == "SAVE_LOCAL_FILE":
                         res_data = execute_save_local_file(action_payload, ssl_ctx=ssl_ctx)
@@ -4257,6 +4568,18 @@ def run_bridge_loop():
                         act_err = str(res_data.get("error") or "")
                     elif job_type == "WATCH_FOLDER":
                         res_data = folder_uploader.manage(action_payload)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "BATCH_KAKAO_SEND":
+                        res_data = execute_batch_kakao_send(action_payload, ssl_ctx=ssl_ctx)
+                        act_ok = bool(res_data.get("ok") or res_data.get("partialOk"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "SCHEDULED_KAKAO":
+                        res_data = kakao_scheduler.manage(action_payload)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "EXPORT_TO_ERP_DIR":
+                        res_data = execute_export_to_erp_dir(action_payload, ssl_ctx=ssl_ctx)
                         act_ok = bool(res_data.get("ok"))
                         act_err = str(res_data.get("error") or "")
                 except Exception as act_ex:

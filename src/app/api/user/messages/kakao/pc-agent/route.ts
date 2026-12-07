@@ -464,6 +464,9 @@ export async function POST(req: NextRequest) {
         "ZIP_AND_SEND",
         "CONVERT_TO_PDF",
         "WATCH_FOLDER",
+        "BATCH_KAKAO_SEND",
+        "SCHEDULED_KAKAO",
+        "EXPORT_TO_ERP_DIR",
       ]);
       const jobType = String(body.jobType || "").trim().toUpperCase();
       if (!allowedTypes.has(jobType)) {

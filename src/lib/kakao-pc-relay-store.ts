@@ -43,7 +43,10 @@ export type PcActionJobType =
   | "READ_LOCAL_DOC"
   | "ZIP_AND_SEND"
   | "CONVERT_TO_PDF"
-  | "WATCH_FOLDER";
+  | "WATCH_FOLDER"
+  | "BATCH_KAKAO_SEND"
+  | "SCHEDULED_KAKAO"
+  | "EXPORT_TO_ERP_DIR";
 
 export interface KakaoPcDispatchJob {
   jobId: string;
