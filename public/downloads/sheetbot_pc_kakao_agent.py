@@ -1591,20 +1591,34 @@ def execute_excel_append(payload: dict) -> dict:
         if ext == ".csv":
             exists = os.path.isfile(target_path) and os.path.getsize(target_path) > 0
             headers: list[str] = list(clean_row.keys())
+            existing_rows: list[list[str]] = []
+            header_expanded = False
             if exists:
                 with open(target_path, "r", encoding="utf-8-sig", newline="") as rf:
                     reader = csv.reader(rf)
                     first = next(reader, None)
                     if first:
                         headers = [h.strip() for h in first if h.strip()]
+                        orig_len = len(headers)
                         for k in clean_row.keys():
                             if k not in headers:
                                 headers.append(k)
-            with open(target_path, "a", encoding="utf-8-sig", newline="") as wf:
-                writer = csv.writer(wf)
-                if not exists:
+                        if len(headers) > orig_len:
+                            header_expanded = True
+                            existing_rows = list(reader)
+            if header_expanded:
+                with open(target_path, "w", encoding="utf-8-sig", newline="") as wf:
+                    writer = csv.writer(wf)
                     writer.writerow(headers)
-                writer.writerow([clean_row.get(h, "") for h in headers])
+                    for r in existing_rows:
+                        writer.writerow(r + [""] * max(0, len(headers) - len(r)))
+                    writer.writerow([clean_row.get(h, "") for h in headers])
+            else:
+                with open(target_path, "a", encoding="utf-8-sig", newline="") as wf:
+                    writer = csv.writer(wf)
+                    if not exists:
+                        writer.writerow(headers)
+                    writer.writerow([clean_row.get(h, "") for h in headers])
             return {"ok": True, "filePath": target_path, "relPath": os.path.relpath(target_path, home), "format": "csv"}
 
         if ext == ".xlsx":
