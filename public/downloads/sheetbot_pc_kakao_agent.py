@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "3.0.0"
+AGENT_VERSION = "3.0.1"
 
 import base64
 import contextlib
@@ -100,6 +100,8 @@ SEND_BTN_FROM_RIGHT = 36
 SEND_BTN_FROM_BOTTOM = 23
 PLACEHOLDERS = ("Enter a message", "메시지 입력", "메시지를 입력하세요")
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON = 0x0200, 0x0201, 0x0202, 0x0001
+WM_SYSCOMMAND = 0x0112
+SC_MINIMIZE = 0xF020
 WM_PASTE = 0x0302
 GA_ROOT = 2
 CF_UNICODETEXT = 13
@@ -438,20 +440,22 @@ def check_kakao_ready() -> tuple[bool, str]:
     return True, f"정상 (열린 대화방 {len(list_chat_windows())}개)"
 
 
-def _tuck_away(chat_hwnd: int, fg_before, main_hwnd, settle: float = 0.55) -> None:
-    end = time.perf_counter() + settle
-    while True:
-        if not user32.IsIconic(chat_hwnd):
-            user32.ShowWindow(chat_hwnd, 7)  # SW_SHOWMINNOACTIVE
-        f = user32.GetForegroundWindow()
-        if fg_before and fg_before not in (chat_hwnd, main_hwnd) and f != fg_before and f in (chat_hwnd, main_hwnd, None, 0):
+def _tuck_away(chat_hwnd: int, fg_before, main_hwnd, settle: float = 0.25) -> None:
+    # SW_SHOWMINNOACTIVE(7) 반복 호출은 카카오톡 커스텀 프레임 창의 작업표시줄 복원 상태를
+    # 망가뜨릴 수 있으므로, Windows 표준 SC_MINIMIZE를 1회만 보내고 이전 포그라운드 창을 복원한다.
+    if not user32.IsIconic(chat_hwnd):
+        user32.PostMessageW(chat_hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0)
+    if settle > 0:
+        time.sleep(min(settle, 0.2))
+    f = user32.GetForegroundWindow()
+    if fg_before and fg_before not in (chat_hwnd, main_hwnd) and f != fg_before:
+        try:
             user32.SetForegroundWindow(fg_before)
-        if time.perf_counter() >= end:
-            return
-        time.sleep(0.01)
+        except Exception:
+            pass
 
 
-def open_chat(room_name: str, timeout: float = 3.0, search_settle: float = 0.4) -> dict:
+def open_chat(room_name: str, timeout: float = 3.0, search_settle: float = 0.4, background: bool = True) -> dict:
     global _good_edit_index
     hwnd = find_chat_window(room_name)
     if hwnd:
@@ -513,7 +517,7 @@ def open_chat(room_name: str, timeout: float = 3.0, search_settle: float = 0.4) 
             time.sleep(search_settle)
             press_enter(edit)
             hwnd = _wait(lambda: find_chat_window(room_name), max(1.0, timeout / len(edits)), 0.005)
-            if hwnd:
+            if hwnd and background:
                 _tuck_away(hwnd, fg_before, main)
             try:
                 set_text(edit, "")
@@ -528,10 +532,11 @@ def open_chat(room_name: str, timeout: float = 3.0, search_settle: float = 0.4) 
     new_other = [w for w in list_chat_windows() if w["hwnd"] not in before and w["hwnd"] != hwnd]
     if hwnd:
         if main_restored == "minimized":
-            user32.ShowWindow(main, 7)
+            user32.PostMessageW(main, WM_SYSCOMMAND, SC_MINIMIZE, 0)
         elif main_restored == "hidden":
             user32.ShowWindow(main, 0)
-        _tuck_away(hwnd, fg_before, main, settle=0.0)
+        if background:
+            _tuck_away(hwnd, fg_before, main, settle=0.0)
         return {"ok": True, "hwnd": hwnd, "already_open": False}
     for w in new_other:
         user32.PostMessageW(w["hwnd"], WM_CLOSE, 0, 0)
@@ -542,7 +547,7 @@ def send_kakao_message(room_name: str, text: str) -> dict:
     if not text or not text.strip():
         return {"ok": False, "error": "전송할 메시지 본문이 비어 있습니다."}
     with _LOCK:
-        o = open_chat(room_name)
+        o = open_chat(room_name, background=True)
         if not o.get("ok"):
             return {"ok": False, "error": o.get("error", "대화방 열기 실패")}
         hwnd = o["hwnd"]
@@ -857,7 +862,7 @@ def send_kakao_file(
         abs_paths.append(ap)
 
     with _LOCK:
-        o = open_chat(room_name)
+        o = open_chat(room_name, background=False)
         if not o.get("ok"):
             return {"ok": False, "error": o.get("error", "대화방 열기 실패")}
         hwnd = o["hwnd"]
@@ -4452,7 +4457,7 @@ def run_bridge_loop():
                 if time.time() - last_update_check_ts >= AUTO_UPDATE_INTERVAL_SEC:
                     last_update_check_ts = time.time()
                     check_and_apply_self_update(fts_server_url, server_url, ssl_ctx=ssl_ctx)
-                time.sleep(2.5)
+                time.sleep(1.2)
                 continue
 
             job_id = job.get("jobId", "")

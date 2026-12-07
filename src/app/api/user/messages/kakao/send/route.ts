@@ -368,7 +368,7 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
         ...(reqFileUrls.length > 0 ? { fileUrls: reqFileUrls } : {}),
         ...(reqFilePaths.length > 0 ? { filePaths: reqFilePaths } : {}),
         ...(reqFileName ? { fileName: reqFileName } : {}),
-        timeoutMs: hasAttachments ? 16_000 : 9_500,
+        timeoutMs: hasAttachments ? 30_000 : 12_000,
       });
 
       if (remoteResult.ok) {

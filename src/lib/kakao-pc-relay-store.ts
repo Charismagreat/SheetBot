@@ -657,8 +657,8 @@ export async function enqueueAndAwaitUserPcKakaoJob(params: {
   }
 
   const agentStatus = getUserPcAgentStatus(params.userEmail, params.phoneNumber);
-  // 온라인 에이전트가 있으면 텍스트 9.5초 / 파일 16초 대기, 없으면 혹시 막 연결될 에이전트를 위해 2.2초만 대기
-  const defaultOnlineWait = hasFiles ? 16_000 : 9_500;
+  // 온라인 에이전트가 있으면 텍스트 12초 / 파일 30초 대기, 없으면 혹시 막 연결될 에이전트를 위해 2.2초만 대기
+  const defaultOnlineWait = hasFiles ? 30_000 : 12_000;
   const waitBudgetMs = params.timeoutMs ?? (agentStatus.online ? defaultOnlineWait : 2_200);
 
   return new Promise((resolve) => {
