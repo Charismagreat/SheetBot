@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "3.0.1"
+AGENT_VERSION = "3.0.2"
 
 import base64
 import contextlib
@@ -102,6 +102,9 @@ PLACEHOLDERS = ("Enter a message", "메시지 입력", "메시지를 입력하�
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON = 0x0200, 0x0201, 0x0202, 0x0001
 WM_SYSCOMMAND = 0x0112
 SC_MINIMIZE = 0xF020
+SC_RESTORE = 0xF120
+SWP_NOZORDER = 0x0004
+SWP_SHOWWINDOW = 0x0040
 WM_PASTE = 0x0302
 GA_ROOT = 2
 CF_UNICODETEXT = 13
@@ -211,6 +214,10 @@ user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
 user32.GetDpiForWindow.argtypes = [W.HWND]
 user32.GetDpiForWindow.restype = W.UINT
 user32.GetClientRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
+user32.GetWindowRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
+user32.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
+user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+user32.GetSystemMetrics.restype = ctypes.c_int
 user32.GetAncestor.argtypes = [W.HWND, W.UINT]
 user32.GetAncestor.restype = W.HWND
 user32.OpenClipboard.argtypes = [W.HWND]
@@ -698,11 +705,34 @@ def _send_key_combo(vks: list[int], step_delay: float = 0.035) -> None:
             time.sleep(step_delay)
 
 
+def _ensure_window_on_screen(hwnd: int) -> None:
+    """카카오톡 대화창이 최소화 꼬임이나 화면 밖 좌표(-32000 등)에 갇혀 클릭해도 안 보일 때 주 모니터 안으로 안전 복원합니다."""
+    try:
+        if user32.IsIconic(hwnd):
+            user32.SendMessageTimeoutW(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0, SMTO_ABORTIFHUNG, 1000, ctypes.byref(ULONG_PTR(0)))
+            user32.ShowWindow(hwnd, SW_RESTORE)
+            time.sleep(0.1)
+        elif not user32.IsWindowVisible(hwnd):
+            user32.ShowWindow(hwnd, SW_SHOW)
+            time.sleep(0.08)
+
+        rc = W.RECT()
+        if user32.GetWindowRect(hwnd, ctypes.byref(rc)):
+            w = rc.right - rc.left
+            h = rc.bottom - rc.top
+            scr_w = user32.GetSystemMetrics(0) or 1920
+            scr_h = user32.GetSystemMetrics(1) or 1080
+            # 화면 밖(예: -32000)이거나 크기가 비정상이면 주 모니터 안전 좌표(120, 120)로 복귀
+            if rc.left < -100 or rc.top < -100 or rc.left > scr_w - 80 or rc.top > scr_h - 80 or w < 200 or h < 200:
+                new_w = max(420, min(w if w >= 200 else 460, scr_w - 200))
+                new_h = max(580, min(h if h >= 200 else 680, scr_h - 180))
+                user32.SetWindowPos(hwnd, 0, 120, 120, new_w, new_h, SWP_NOZORDER | SWP_SHOWWINDOW)
+    except Exception:
+        pass
+
+
 def _force_foreground(hwnd: int, timeout: float = 1.0) -> bool:
-    if user32.IsIconic(hwnd):
-        user32.ShowWindow(hwnd, SW_RESTORE)
-    elif not user32.IsWindowVisible(hwnd):
-        user32.ShowWindow(hwnd, SW_SHOW)
+    _ensure_window_on_screen(hwnd)
 
     end = time.perf_counter() + timeout
     attempt = 0
@@ -4739,6 +4769,14 @@ def _handle_cli_command(argv: list[str]) -> bool:
         rooms = [w["title"] for w in list_chat_windows()]
         print(json.dumps({"ready": ready, "detail": detail, "openRooms": rooms}, ensure_ascii=False, indent=2))
         sys.exit(0 if ready else 1)
+
+    if "--fix-windows" in argv:
+        fixed = []
+        for w in list_chat_windows():
+            _ensure_window_on_screen(w["hwnd"])
+            fixed.append(w["title"])
+        print(json.dumps({"ok": True, "fixedCount": len(fixed), "rooms": fixed}, ensure_ascii=False, indent=2))
+        sys.exit(0)
 
     if "--read-doc" in argv:
         idx = argv.index("--read-doc")
