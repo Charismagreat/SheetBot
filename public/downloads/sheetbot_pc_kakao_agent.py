@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화창 실시간 자동 기록 브리지 (v2.3)
-- 기능 1 (원격 무포커스 자동 발송 + 파일 발송): 외출 중 스마트폰 [시트봇 앱 ➔ AI 비서 카드]에서 [🖥️ 내 PC 카톡으로 자동 발송]을 누르면
-  내 PC 카카오톡으로 텍스트 및 파일(단일/복수, 로컬 경로·원격 URL)을 자동 전송합니다. CLI(--send-message, --send-file, --check) 직접 실행도 지원합니다.
+SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화창 실시간 자동 기록 브리지 (v2.5)
+- 기능 1 (원격 무포커스 자동 발송 + 파일 발송 + 내 PC 로컬 파일 원격 검색): 외출 중 스마트폰 [시트봇 앱 ➔ AI 비서 카드]에서
+  "내 PC에서 OO 파일 찾아서 OO 카톡으로 보내줘" 요청 시 PC 로컬 파일을 검색하고 텍스트·파일을 자동 전송합니다.
 - 기능 2 (열린 대화창 실시간 대화 시트·파투 자동 기록 - kakao_native):
   스마트폰 알림이 울리지 않는 'PC 카카오톡 열린 대화창의 실시간 대화(상대방 수신 + 내가 PC 키보드로 직접 타이핑한 발신)'와
   삭제된 메시지(MARK_DELETED)를 로컬 DB(.edb / -wal) 메모리 읽기 전용 방식으로 감지하여 자동 적재합니다.
-- 기능 3 (사진·파일 원본 증빙 자동 수집 + 청크 분할 업로드 - v2.2):
+- 기능 3 (사진·파일 원본 증빙 자동 수집 + 청크 분할 업로드):
   700KB 이하는 multipart 단일 요청(413 시 자동 청크 폴백), 700KB 초과~20MB는 450KB 단위 3단계 청크 업로드(init→chunk→commit)와
   로컬 '카카오톡 받은 파일' 2시간 지속 감시를 결합하여 구글 드라이브·구글 시트·파투에 무손실 자동 저장합니다.
+- 기능 4 (무중단 자동 업데이트 - v2.5):
+  기동 시 및 1시간마다 서버의 최신 버전을 확인하고, 문법 검증 통과 시 자동 교체 후 재시작합니다.
 """
 from __future__ import annotations
+
+AGENT_VERSION = "2.5.0"
 
 import base64
 import contextlib
@@ -970,6 +974,121 @@ def _download_job_files(file_urls: list[str], fallback_name: str = "", ssl_ctx=N
                 shutil.copyfileobj(resp, f)
         downloaded.append(dest)
     return tmp_dir, downloaded
+
+
+_SKIP_SEARCH_DIRS = {
+    "node_modules", ".git", ".next", ".venv", "venv", "__pycache__",
+    "$recycle.bin", "system volume information", "appdata", ".cache",
+}
+
+
+def search_local_files(
+    keywords: str | list[str],
+    folder_hint: str = "",
+    max_results: int = 15,
+    max_depth: int = 6,
+) -> list[dict]:
+    """내 PC의 주요 사용자 폴더(Desktop/OneDrive/Documents/Downloads/Pictures 등)에서 파일을 고속 검색합니다."""
+    if isinstance(keywords, str):
+        raw_kws = [keywords]
+    else:
+        raw_kws = [str(k or "").strip() for k in (keywords or []) if str(k or "").strip()]
+    if not raw_kws:
+        return []
+
+    # 전체 키워드 + 공백/하이픈/언더바 분리 토큰 생성
+    primary_kws = [k.lower() for k in raw_kws]
+    tokens: list[str] = []
+    for k in primary_kws:
+        for tok in re.split(r"[\s\-_.,/\\]+", k):
+            t = tok.strip()
+            if len(t) >= 2 and t not in tokens:
+                tokens.append(t)
+    if not tokens:
+        tokens = primary_kws
+
+    home = os.path.expanduser("~")
+    candidate_roots = [
+        os.path.join(home, "OneDrive", "Desktop"),
+        os.path.join(home, "Desktop"),
+        os.path.join(home, "OneDrive", "Documents"),
+        os.path.join(home, "Documents"),
+        os.path.join(home, "Downloads"),
+        os.path.join(home, "OneDrive", "Pictures"),
+        os.path.join(home, "Pictures"),
+    ]
+    roots: list[str] = []
+    seen_real: set[str] = set()
+    for r in candidate_roots:
+        if os.path.isdir(r):
+            rp = os.path.normcase(os.path.realpath(r))
+            if rp not in seen_real:
+                seen_real.add(rp)
+                roots.append(r)
+
+    folder_hint_low = (folder_hint or "").strip().lower()
+    scored: list[tuple[float, float, dict]] = []
+    start_t = time.perf_counter()
+
+    for root in roots:
+        if time.perf_counter() - start_t > 4.0:
+            break
+        base_depth = root.rstrip("\\/").count(os.sep)
+        for dirpath, dirnames, filenames in os.walk(root):
+            if time.perf_counter() - start_t > 4.0:
+                break
+            cur_depth = dirpath.rstrip("\\/").count(os.sep) - base_depth
+            if cur_depth >= max_depth:
+                dirnames[:] = []
+            else:
+                dirnames[:] = [
+                    d for d in dirnames
+                    if d.lower() not in _SKIP_SEARCH_DIRS and not d.startswith(".")
+                ]
+
+            dir_low = dirpath.lower()
+            dir_bonus = 15.0 if (folder_hint_low and folder_hint_low in dir_low) else 0.0
+
+            for fn in filenames:
+                fn_low = fn.lower()
+                score = 0.0
+                for pk in primary_kws:
+                    if fn_low == pk:
+                        score += 120.0
+                    elif pk in fn_low:
+                        score += 80.0
+                if score == 0.0:
+                    hit_tokens = sum(1 for t in tokens if t in fn_low)
+                    if hit_tokens == 0:
+                        continue
+                    # 토큰 일치율 점수
+                    score += (hit_tokens / max(1, len(tokens))) * 60.0 + hit_tokens * 8.0
+                    if hit_tokens == len(tokens):
+                        score += 20.0
+                score += dir_bonus
+                full_path = os.path.join(dirpath, fn)
+                try:
+                    st = os.stat(full_path)
+                    mtime = float(st.st_mtime)
+                    size = int(st.st_size)
+                except OSError:
+                    continue
+                scored.append((
+                    score,
+                    mtime,
+                    {
+                        "path": full_path,
+                        "name": fn,
+                        "parentDir": os.path.basename(dirpath) or dirpath,
+                        "relDir": os.path.relpath(dirpath, home),
+                        "size": size,
+                        "mtime": dt.datetime.fromtimestamp(mtime, KST).strftime("%Y-%m-%d %H:%M"),
+                        "score": round(score, 1),
+                    },
+                ))
+
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [item for _, _, item in scored[:max_results]]
 
 
 # ============================================================================
@@ -2793,6 +2912,124 @@ LOCAL_CONFIG_PATH = os.path.join(SCRIPT_DIR, "config.json")
 HOME_CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".sheetbot_kakao_bridge.json")
 DEFAULT_SERVER_URL = "https://sheetbot.cloud"
 DEFAULT_FTS_SERVER_URL = "https://file2sheet.cloud"
+AUTO_UPDATE_INTERVAL_SEC = 3600  # 1시간 주기 자동 업데이트 확인
+
+
+def _parse_version(ver_str: str) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", str(ver_str or ""))
+    return tuple(int(n) for n in nums[:4]) if nums else (0,)
+
+
+def _extract_remote_version(source_text: str) -> str:
+    m = re.search(r'^AGENT_VERSION\s*=\s*["\']([^"\']+)["\']', source_text, re.MULTILINE)
+    if m:
+        return m.group(1).strip()
+    m2 = re.search(r"\(v(\d+(?:\.\d+)+)\)", source_text)
+    return m2.group(1).strip() if m2 else "0.0.0"
+
+
+def check_and_apply_self_update(
+    fts_server_url: str,
+    server_url: str,
+    ssl_ctx=None,
+) -> bool:
+    """
+    서버에서 최신 sheetbot_pc_kakao_agent.py를 확인해 상위 버전일 때만
+    문법 검증(compile) 후 원자적 교체(os.replace)하고 무중단 재시작합니다.
+    """
+    if os.environ.get("SHEETBOT_DISABLE_AUTO_UPDATE") == "1" or "--no-update" in sys.argv[1:]:
+        return False
+
+    current_path = os.path.abspath(__file__)
+    if not os.path.isfile(current_path):
+        return False
+
+    local_ver = _parse_version(AGENT_VERSION)
+    candidate_urls = []
+    for base in (fts_server_url, server_url):
+        b = (base or "").strip().rstrip("/")
+        if b:
+            u = f"{b}/downloads/sheetbot_pc_kakao_agent.py"
+            if u not in candidate_urls:
+                candidate_urls.append(u)
+
+    remote_text = ""
+    remote_ver_str = ""
+    for url in candidate_urls:
+        try:
+            req = urllib.request.Request(
+                url,
+                method="GET",
+                headers={
+                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                    "Cache-Control": "no-cache",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=10, context=ssl_ctx) as resp:
+                raw = resp.read()
+            if not raw or len(raw) < 20_000:
+                continue
+            text = raw.decode("utf-8")
+            # HTML 오류 페이지 오감지 차단
+            if "def run_bridge_loop" not in text or "AGENT_VERSION" not in text:
+                continue
+            ver_str = _extract_remote_version(text)
+            if _parse_version(ver_str) > local_ver:
+                remote_text = text
+                remote_ver_str = ver_str
+                break
+            # 서버가 동일하거나 하위 버전이면 즉시 종료 (다운그레이드 방지)
+            return False
+        except Exception:
+            continue
+
+    if not remote_text or not remote_ver_str:
+        return False
+
+    # Python 구문 무결성 검증 통과 시에만 교체 진행
+    try:
+        compile(remote_text, current_path, "exec")
+    except SyntaxError as syn_err:
+        ts = time.strftime("%H:%M:%S")
+        print(f"[{ts}] ⚠️ 자동 업데이트 구문 검증 실패로 건너뜁니다: {syn_err}")
+        return False
+
+    tmp_path = f"{current_path}.update_tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8", newline="") as f:
+            f.write(remote_text)
+        os.replace(tmp_path, current_path)
+    except Exception as io_err:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        ts = time.strftime("%H:%M:%S")
+        print(f"[{ts}] ⚠️ 자동 업데이트 파일 교체 실패(기존 v{AGENT_VERSION} 유지): {io_err}")
+        return False
+
+    ts = time.strftime("%H:%M:%S")
+    print(f"[{ts}] 🔄 새 버전(v{AGENT_VERSION} ➔ v{remote_ver_str}) 자동 업데이트 완료! 브리지를 재시작합니다...")
+    sys.stdout.flush()
+
+    new_env = os.environ.copy()
+    new_env["_SHEETBOT_JUST_UPDATED"] = "1"
+    try:
+        # Windows 백그라운드(VBS/pythonw)와 콘솔 모두 안전하게 새 프로세스 기동
+        creation_flags = 0
+        if sys.platform == "win32" and (not sys.stdout or not sys.stdout.isatty()):
+            creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        subprocess.Popen(
+            [sys.executable, current_path, *sys.argv[1:]],
+            cwd=os.path.dirname(current_path) or None,
+            env=new_env,
+            creationflags=creation_flags,
+        )
+        os._exit(0)
+    except Exception:
+        os.execve(sys.executable, [sys.executable, current_path, *sys.argv[1:]], new_env)
+    return True
 
 
 def load_saved_config() -> dict:
@@ -2887,11 +3124,16 @@ def run_bridge_loop():
     ssl_ctx = ssl.create_default_context()
 
     print("\n" + "=" * 68)
-    print("  🚀 [SheetBot & 파투 내 PC 카톡 브리지 v2.3] 실시간 연결 시작!")
+    print(f"  🚀 [SheetBot & 파투 내 PC 카톡 브리지 v{AGENT_VERSION}] 실시간 연결 시작!")
     print(f"  • 연결 서버   : {server_url} (파투 미디어: {fts_server_url})")
     print(f"  • 연동 계정   : {email or phone or code}")
     print(f"  • 내 PC 이름  : {pc_name}")
     print("=" * 68)
+
+    # 기동 시 최신 버전 자동 업데이트 확인 (방금 업데이트 후 재시작한 경우는 1회 생략)
+    if os.environ.pop("_SHEETBOT_JUST_UPDATED", "") != "1":
+        check_and_apply_self_update(fts_server_url, server_url, ssl_ctx=ssl_ctx)
+    last_update_check_ts = time.time()
 
     ready, detail = check_kakao_ready()
     status_icon = "🟢 준비 완료" if ready else "🟡 대기 중 (PC 카카오톡 로그인/잠금해제 필요)"
@@ -2947,10 +3189,63 @@ def run_bridge_loop():
             consecutive_errors = 0
             job = data.get("job")
             if not job:
+                if time.time() - last_update_check_ts >= AUTO_UPDATE_INTERVAL_SEC:
+                    last_update_check_ts = time.time()
+                    check_and_apply_self_update(fts_server_url, server_url, ssl_ctx=ssl_ctx)
                 time.sleep(2.5)
                 continue
 
             job_id = job.get("jobId", "")
+            job_type = str(job.get("jobType") or "SEND").upper()
+
+            if job_type == "SEARCH_LOCAL_FILES":
+                search_kws = job.get("searchKeywords") or []
+                folder_hint = str(job.get("folderHint") or "")
+                ts = time.strftime("%H:%M:%S")
+                print(f"[{ts}] 🔍 내 PC 로컬 파일 검색 요청 ➔ 키워드: {search_kws}")
+                try:
+                    matched_files = search_local_files(search_kws, folder_hint=folder_hint, max_results=15)
+                    print(f"[{ts}] ✅ 로컬 파일 검색 완료: {len(matched_files)}건 발견")
+                    report_payload = json.dumps({
+                        "jobId": job_id,
+                        "email": email,
+                        "phone": phone,
+                        "code": code,
+                        "pcName": pc_name,
+                        "ok": True,
+                        "matchedFiles": matched_files,
+                    }).encode("utf-8")
+                except Exception as s_err:
+                    print(f"[{ts}] ❌ 로컬 파일 검색 실패: {s_err}")
+                    report_payload = json.dumps({
+                        "jobId": job_id,
+                        "email": email,
+                        "phone": phone,
+                        "code": code,
+                        "pcName": pc_name,
+                        "ok": False,
+                        "matchedFiles": [],
+                        "error": str(s_err),
+                    }).encode("utf-8")
+
+                for _rep_try in range(4):
+                    try:
+                        report_req = urllib.request.Request(
+                            f"{server_url}/api/user/messages/kakao/pc-agent",
+                            data=report_payload,
+                            method="POST",
+                            headers={
+                                "Content-Type": "application/json; charset=utf-8",
+                                "User-Agent": "SheetBot-PC-Kakao-Agent/2.4",
+                                "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
+                            },
+                        )
+                        with urllib.request.urlopen(report_req, timeout=10, context=ssl_ctx) as _:
+                            break
+                    except Exception:
+                        time.sleep(0.5)
+                continue
+
             room_name = job.get("roomName", "")
             message = job.get("message", "")
             # 원격 job의 파일 발송 필드(filePaths / filePath / fileUrls / fileUrl) 지원
@@ -3065,6 +3360,16 @@ def _handle_cli_command(argv: list[str]) -> bool:
         rooms = [w["title"] for w in list_chat_windows()]
         print(json.dumps({"ready": ready, "detail": detail, "openRooms": rooms}, ensure_ascii=False, indent=2))
         sys.exit(0 if ready else 1)
+
+    if "--search-file" in argv:
+        idx = argv.index("--search-file")
+        kws = [a for a in argv[idx + 1 :] if not a.startswith("--")]
+        if not kws:
+            print("사용법: python sheetbot_pc_kakao_agent.py --search-file <키워드1> [키워드2 ...]", file=sys.stderr)
+            sys.exit(2)
+        hits = search_local_files(kws)
+        print(json.dumps({"ok": True, "count": len(hits), "files": hits}, ensure_ascii=False, indent=2))
+        sys.exit(0)
 
     if "--send-message" in argv:
         idx = argv.index("--send-message")

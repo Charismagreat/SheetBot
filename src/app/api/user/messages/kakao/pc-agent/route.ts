@@ -340,12 +340,15 @@ export async function GET(req: NextRequest) {
       job: job
         ? {
             jobId: job.jobId,
+            jobType: job.jobType || "SEND",
             roomName: job.roomName,
             recipientName: job.recipientName,
             message: job.message,
             ...(job.fileUrls && job.fileUrls.length > 0 ? { fileUrls: job.fileUrls } : {}),
             ...(job.filePaths && job.filePaths.length > 0 ? { filePaths: job.filePaths } : {}),
             ...(job.fileName ? { fileName: job.fileName } : {}),
+            ...(job.searchKeywords && job.searchKeywords.length > 0 ? { searchKeywords: job.searchKeywords } : {}),
+            ...(job.folderHint ? { folderHint: job.folderHint } : {}),
           }
         : null,
     },
@@ -543,6 +546,7 @@ export async function POST(req: NextRequest) {
       confirmed: Boolean(confirmed),
       alreadyOpen: Boolean(alreadyOpen),
       draftPresent: Boolean(draftPresent),
+      matchedFiles: Array.isArray(body.matchedFiles) ? body.matchedFiles : undefined,
       error: String(error || ""),
       pcName: String(pcName || "내 PC"),
     });

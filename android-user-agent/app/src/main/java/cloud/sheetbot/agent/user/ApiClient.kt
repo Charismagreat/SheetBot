@@ -2351,7 +2351,12 @@ object ApiClient {
                             pcKakaoReady = kakaoObj.optBoolean("pcKakaoReady", false),
                             pcName = kakaoObj.optString("pcName", ""),
                             pairingCode = kakaoObj.optString("pairingCode", ""),
-                            pcBridgeGuideUrl = kakaoObj.optString("pcBridgeGuideUrl", "")
+                            pcBridgeGuideUrl = kakaoObj.optString("pcBridgeGuideUrl", ""),
+                            attachedFileName = kakaoObj.optString("attachedFileName", ""),
+                            attachedFilePath = kakaoObj.optString("attachedFilePath", ""),
+                            attachedFileUrl = kakaoObj.optString("attachedFileUrl", ""),
+                            attachedFileRelDir = kakaoObj.optString("attachedFileRelDir", ""),
+                            attachedFileReason = kakaoObj.optString("attachedFileReason", "")
                         )
                     }
 
@@ -2462,7 +2467,10 @@ object ApiClient {
         recipientName: String = "",
         message: String,
         inboundContext: String = "",
-        mode: String = "PC_BRIDGE" // "PC_BRIDGE" | "LOG_MOBILE_DIRECT" | "LOG_MOBILE_JUMP" | "SUGGEST_REPLY"
+        mode: String = "PC_BRIDGE", // "PC_BRIDGE" | "LOG_MOBILE_DIRECT" | "LOG_MOBILE_JUMP" | "SUGGEST_REPLY"
+        filePath: String = "",
+        fileUrl: String = "",
+        fileName: String = ""
     ): KakaoSendResult = withContext(Dispatchers.IO) {
         val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
         val json = JSONObject().apply {
@@ -2473,6 +2481,9 @@ object ApiClient {
             put("message", message)
             put("inboundContext", inboundContext)
             put("mode", mode)
+            if (filePath.isNotBlank()) put("filePath", filePath)
+            if (fileUrl.isNotBlank()) put("fileUrl", fileUrl)
+            if (fileName.isNotBlank()) put("fileName", fileName)
         }
         val reqBody = json.toString().toRequestBody(JSON_MEDIA_TYPE)
 
@@ -5421,7 +5432,12 @@ data class KakaoDispatchInfo(
     val pcKakaoReady: Boolean = false,
     val pcName: String = "",
     val pairingCode: String = "",
-    val pcBridgeGuideUrl: String = ""
+    val pcBridgeGuideUrl: String = "",
+    val attachedFileName: String = "",
+    val attachedFilePath: String = "",
+    val attachedFileUrl: String = "",
+    val attachedFileRelDir: String = "",
+    val attachedFileReason: String = ""
 )
 
 data class KakaoSendResult(

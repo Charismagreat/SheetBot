@@ -18,7 +18,12 @@ import {
   recordAiCopilotActivity,
 } from "@/lib/ai-copilot-learning";
 import { evaluateKakaoSafetyGate } from "@/app/api/user/messages/kakao/send/route";
-import { getUserPcAgentStatus } from "@/lib/kakao-pc-relay-store";
+import {
+  type LocalFileCandidate,
+  enqueueAndAwaitPcFileSearchJob,
+  getUserPcAgentStatus,
+  rememberPendingKakaoAttachment,
+} from "@/lib/kakao-pc-relay-store";
 import {
   type DriveFileItemDto,
   extractCleanString,
@@ -362,7 +367,7 @@ ${learningContext.promptContextText}
   "messageText": "발송할 문자/카카오톡 답장 내용",
   "driveFileKeyword": "드라이브/PC에서 찾을 파일명 키워드",
   "driveFolderKeyword": "특정 폴더명 (없으면 '')",
-  "driveOperation": "FETCH | SUMMARIZE | SEND_SMS | SEND_EMAIL",
+  "driveOperation": "FETCH | SUMMARIZE | SEND_SMS | SEND_EMAIL | SEND_KAKAO",
   "queryKeywords": ["파투 시트 검색 핵심 명사/유의어 (서술어 제외)"],
   "queryTargetEntity": "핵심 검색 인물/기관/상호명 (없으면 '')",
   "queryTargetProjects": ["특정 프로젝트명 (전체면 [])"],
@@ -381,9 +386,10 @@ ${learningContext.promptContextText}
 규칙:
 - 대명사('방금 찾아온 파일', '이 파일', '아까 조회한 거래처')는 [1-3] 학습 메모리에서 구체적 파일명/폴더명/이메일/키워드로 자동 치환.
 - 파일/이미지/문서를 이메일로 보내달라는 요청은 반드시 DRIVE_FILE_ACTION + SEND_EMAIL + targetEmail.
+- 내 PC나 드라이브에서 파일/이미지/문서를 찾아 카카오톡으로 보내달라는 요청은 반드시 actionType="KAKAO_DISPATCH", driveOperation="SEND_KAKAO", driveFileKeyword="찾을 파일명/키워드", targetName="순수 상대방/대화방명('카톡'/'카톡방'/'님' 접미어 제거, 예: '조현화카톡' -> '조현화')"으로 설정하고, messageText는 파일을 찾지 못했다는 사과문 대신 실제 파일 전달용 정중한 인사 문구로 작성.
 - 사용자가 이메일/메일 발송을 명시하지 않은 단순 파일 조회("찾아서 보여줘")에서는 반드시 driveOperation="FETCH", targetEmail=""로 설정.
 - PC 폴더/구글 드라이브 파일 찾기/보여주기/요약은 반드시 DRIVE_FILE_ACTION.
-- 카톡 보내기/답장은 KAKAO_DISPATCH(특정 상대방 이름이 없으면 targetName=""), 문자 발송은 SMS_DISPATCH, 할일 추가/상태 변경은 SHEET_WRITE.
+- 카톡 보내기/답장은 KAKAO_DISPATCH(특정 상대방 이름이 없으면 targetName="", 이름 뒤 '카톡'/'카톡방'/'님' 제거), 문자 발송은 SMS_DISPATCH, 할일 추가/상태 변경은 SHEET_WRITE.
 - 모든 시트 검색·조회는 SHEET_QUERY (파투 시트 전용).`;
 
       const aiRes = await callAiCaller(planningPrompt, {
@@ -1225,19 +1231,26 @@ ${sampleDataTexts.join("\n\n---\n\n")}
         message: msgToSend,
         result: smsRes,
       };
-    } else if (plan.actionType === "KAKAO_DISPATCH") {
-      // (6) 카카오톡 답장 초안 생성 및 발송 방식(방식 A: PC 카톡 무포커스 브릿지 / 방식 B: 스마트폰 카톡) 카드 준비
+    } else if (
+      plan.actionType === "KAKAO_DISPATCH" ||
+      (plan.actionType === "DRIVE_FILE_ACTION" && plan.driveOperation === "SEND_KAKAO")
+    ) {
+      // (6) 카카오톡 답장 초안 생성 + AI 기반 내 PC/드라이브 파일 검색·선정 및 발송 카드 준비
       const genericRoomPattern = /^(최근|최근\s*대화방|최근\s*카톡방?|방금|상대방|대화방|카톡방|카카오톡|없음)$/i;
-      let targetRoomOrPerson = String(
-        plan.targetName ||
-          plan.queryTargetEntity ||
-          ""
-      ).trim();
+      const cleanRoomSuffix = (raw: string) =>
+        raw
+          .replace(/(?:카카오톡방|카카오톡|카톡방|카톡|대화방|톡방)(?:으로|에|한테)?$/i, "")
+          .replace(/\s*님$/i, "")
+          .trim();
+
+      let targetRoomOrPerson = cleanRoomSuffix(
+        String(plan.targetName || plan.queryTargetEntity || "").trim()
+      );
       if (genericRoomPattern.test(targetRoomOrPerson)) {
         targetRoomOrPerson = "";
       }
       if (!targetRoomOrPerson && !/(최근|방금)/.test(command)) {
-        targetRoomOrPerson = String(learningContext.lastRecipient?.name || "").trim();
+        targetRoomOrPerson = cleanRoomSuffix(String(learningContext.lastRecipient?.name || "").trim());
       }
 
       let lastInboundMessage = "";
@@ -1313,9 +1326,139 @@ ${sampleDataTexts.join("\n\n---\n\n")}
           : `안녕하세요 ${targetRoomOrPerson}님, 관련하여 카톡 드립니다. 확인 부탁드립니다!`;
       }
 
-      const safetyWarnings = evaluateKakaoSafetyGate(suggestedReply, lastInboundMessage);
       const pcStatus = getUserPcAgentStatus(cleanEmail, cleanPhone);
       const pcBridgeGuideUrl = `https://sheetbot.cloud/api/user/messages/kakao/pc-agent?guide=1&email=${encodeURIComponent(cleanEmail)}&phone=${encodeURIComponent(cleanPhone)}`;
+
+      // 파일 전송 의도 감지 시: 내 PC 카톡 브리지 원격 파일 검색 + AI 최적 파일 선정 + 구글 드라이브 폴백
+      const explicitFileKeyword = String(plan.driveFileKeyword || "").trim();
+      const fileExtMatch = command.match(/([가-힣a-zA-Z0-9_\-.]+\.(?:jpe?g|png|pdf|xlsx?|docx?|pptx?|hwp|csv|zip|txt))/i);
+      const wantsFileAttachment =
+        Boolean(explicitFileKeyword) ||
+        Boolean(fileExtMatch) ||
+        plan.driveOperation === "SEND_KAKAO" ||
+        /(파일|사진|이미지|명세서|영수증|견적서|발주서|계약서|문서|첨부)/i.test(command);
+
+      let attachedFilePath = "";
+      let attachedFileUrl = "";
+      let attachedFileName = "";
+      let attachedFileRelDir = "";
+      let attachedFileReason = "";
+      let fileSearchNotice = "";
+
+      if (wantsFileAttachment) {
+        const keywordSet = new Set<string>();
+        if (explicitFileKeyword) keywordSet.add(explicitFileKeyword);
+        if (fileExtMatch?.[1]) keywordSet.add(fileExtMatch[1]);
+        for (const kw of plan.queryKeywords || []) {
+          const t = String(kw || "").trim();
+          if (t.length >= 2) keywordSet.add(t);
+        }
+        const searchKeywords = Array.from(keywordSet).slice(0, 6);
+
+        if (searchKeywords.length > 0 && pcStatus.online) {
+          const searchRes = await enqueueAndAwaitPcFileSearchJob({
+            userEmail: cleanEmail,
+            phoneNumber: cleanPhone,
+            searchKeywords,
+            folderHint: String(plan.driveFolderKeyword || ""),
+            timeoutMs: 8_000,
+          });
+
+          if (searchRes.ok && searchRes.files.length > 0) {
+            let chosen: LocalFileCandidate = searchRes.files[0];
+            // 후보가 2개 이상이거나 자연어 의도 해석이 필요하면 AI가 최적 파일과 전달 문구를 함께 선정
+            if (searchRes.files.length > 1 || !fileExtMatch) {
+              try {
+                const candidateSummary = searchRes.files.slice(0, 10).map((f, idx) => ({
+                  index: idx,
+                  name: f.name,
+                  folder: f.relDir || f.parentDir || "",
+                  mtime: f.mtime || "",
+                  sizeBytes: f.size || 0,
+                  score: f.score || 0,
+                }));
+                const pickPrompt = [
+                  `사용자 명령: "${command}"`,
+                  `대상 카톡방/상대방: "${resolvedRoomName}"`,
+                  `내 PC(${searchRes.pcName || "PC"})에서 검색된 파일 후보 목록:`,
+                  JSON.stringify(candidateSummary),
+                  `위 후보 중 사용자 명령에 가장 정확히 일치하는 파일 1개를 선택하고, 카톡으로 파일과 함께 보낼 정중한 메시지(1~2문장)를 순수 JSON으로만 응답하세요:`,
+                  `{ "selectedIndex": 0, "reason": "선택 이유 1줄", "kakaoMessage": "파일과 함께 보낼 정중한 카톡 문구" }`,
+                ].join("\n");
+                const aiPickRes = await callAiCaller(pickPrompt, {
+                  model: FAST_COPILOT_MODEL,
+                  temperature: 0.1,
+                  maxOutputTokens: 300,
+                });
+                const picked = unwrapAiCallerJson(aiPickRes);
+                if (picked && typeof picked === "object") {
+                  const idx = Number(picked.selectedIndex);
+                  if (Number.isInteger(idx) && idx >= 0 && idx < searchRes.files.length) {
+                    chosen = searchRes.files[idx];
+                  }
+                  if (typeof picked.reason === "string" && picked.reason.trim()) {
+                    attachedFileReason = picked.reason.trim();
+                  }
+                  if (typeof picked.kakaoMessage === "string" && picked.kakaoMessage.trim()) {
+                    suggestedReply = picked.kakaoMessage.trim();
+                  }
+                }
+              } catch {}
+            }
+
+            attachedFilePath = chosen.path;
+            attachedFileName = chosen.name;
+            attachedFileRelDir = chosen.relDir || chosen.parentDir || "";
+            if (!attachedFileReason) {
+              attachedFileReason = `내 PC(${searchRes.pcName || "PC"})에서 파일명 정확 일치로 자동 선택`;
+            }
+
+            // AI가 가짜 사과문("찾지 못해...")을 생성했다면 실제 파일 전달 문구로 교체
+            if (/(찾지\s*못해|전송해\s*드리지\s*못했|파일을\s*찾을\s*수\s*없)/.test(suggestedReply)) {
+              suggestedReply = `안녕하세요 ${targetRoomOrPerson}님, 요청하신 '${attachedFileName}' 파일 전달드립니다. 확인 부탁드립니다!`;
+            }
+
+            // 기존 설치된 앱에서도 [방식 B] 클릭 시 바로 첨부 발송되도록 5분 캐시에 자동 바인딩
+            rememberPendingKakaoAttachment({
+              userEmail: cleanEmail,
+              phoneNumber: cleanPhone,
+              roomName: resolvedRoomName,
+              filePaths: [attachedFilePath],
+              fileName: attachedFileName,
+            });
+          } else if (searchRes.error) {
+            fileSearchNotice = `⚠️ 내 PC 파일 검색 안내: ${searchRes.error}`;
+          }
+        }
+
+        // 내 PC에서 못 찾았으면 구글 드라이브 폴백 검색
+        if (!attachedFilePath && searchKeywords.length > 0 && cleanEmail && !cleanEmail.endsWith("@fts.local")) {
+          try {
+            const driveRes = await callDriveTool(
+              "drive_list_files",
+              { query: searchKeywords[0], pageSize: 5 }
+            ).catch(() => null);
+            const driveFiles = parseDriveToolFiles(driveRes);
+            if (driveFiles.length > 0) {
+              const topDrive = driveFiles[0];
+              attachedFileName = topDrive.name;
+              attachedFileUrl = topDrive.webContentLink || topDrive.webViewLink || "";
+              attachedFileReason = "구글 드라이브에서 검색된 파일";
+              if (attachedFileUrl) {
+                rememberPendingKakaoAttachment({
+                  userEmail: cleanEmail,
+                  phoneNumber: cleanPhone,
+                  roomName: resolvedRoomName,
+                  fileUrls: [attachedFileUrl],
+                  fileName: attachedFileName,
+                });
+              }
+            }
+          } catch {}
+        }
+      }
+
+      const safetyWarnings = evaluateKakaoSafetyGate(suggestedReply, lastInboundMessage);
 
       const kakaoDispatchData = {
         chatRoomName: resolvedRoomName,
@@ -1329,10 +1472,33 @@ ${sampleDataTexts.join("\n\n---\n\n")}
         pcName: pcStatus.pcName,
         pairingCode: pcStatus.pairingCode,
         pcBridgeGuideUrl,
+        ...(attachedFileName
+          ? {
+              attachedFileName,
+              attachedFilePath: attachedFilePath || undefined,
+              attachedFileUrl: attachedFileUrl || undefined,
+              attachedFileRelDir: attachedFileRelDir || undefined,
+              attachedFileReason: attachedFileReason || undefined,
+            }
+          : {}),
       };
 
-      plan.explanation = `💛 [${resolvedRoomName}] 카카오톡 답장 초안이 준비되었습니다.\n• 답장 초안: "${suggestedReply}"\n아래 카드에서 내용을 확인·수정한 뒤 발송 방식(스마트폰 즉시 답장 / PC 카톡 자동 발송)을 선택해 주세요.`;
-      plan.spokenResult = `${targetRoomOrPerson}님에게 보낼 카카오톡 답장 초안을 준비했습니다. 확인 후 발송 버튼을 눌러주세요.`;
+      if (attachedFileName) {
+        plan.explanation =
+          `💛 [${resolvedRoomName}] 카카오톡 파일 + 메시지 발송이 준비되었습니다.\n` +
+          `• 📎 AI 선정 파일: ${attachedFileName}${attachedFileRelDir ? ` (${attachedFileRelDir})` : ""}\n` +
+          (attachedFileReason ? `• 🤖 AI 선택 이유: ${attachedFileReason}\n` : "") +
+          `• 💬 함께 보낼 문구: "${suggestedReply}"\n` +
+          `아래 카드에서 [방식 B: 내 PC 카톡으로 자동 발송]을 누르면 파일과 문구가 함께 전송됩니다.`;
+        plan.spokenResult = `내 PC에서 ${attachedFileName} 파일을 찾았습니다. ${targetRoomOrPerson}님 카톡방으로 보낼 준비가 완료되었습니다.`;
+      } else {
+        plan.explanation =
+          `💛 [${resolvedRoomName}] 카카오톡 답장 초안이 준비되었습니다.\n` +
+          (fileSearchNotice ? `${fileSearchNotice}\n` : "") +
+          `• 답장 초안: "${suggestedReply}"\n` +
+          `아래 카드에서 내용을 확인·수정한 뒤 발송 방식(스마트폰 즉시 답장 / PC 카톡 자동 발송)을 선택해 주세요.`;
+        plan.spokenResult = `${targetRoomOrPerson}님에게 보낼 카카오톡 답장 초안을 준비했습니다. 확인 후 발송 버튼을 눌러주세요.`;
+      }
 
       executionDetails = {
         type: "KAKAO_DISPATCH",

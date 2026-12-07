@@ -2002,6 +2002,32 @@ class AiCopilotCardController(
         }
         cardView.addView(btnMobileSend)
 
+        val hasAttachedFile = dispatch.attachedFileName.isNotBlank() &&
+            (dispatch.attachedFilePath.isNotBlank() || dispatch.attachedFileUrl.isNotBlank())
+        if (hasAttachedFile) {
+            val attBadge = TextView(activity).apply {
+                val folderSuffix = if (dispatch.attachedFileRelDir.isNotBlank()) "\n📁 ${dispatch.attachedFileRelDir}" else ""
+                val reasonSuffix = if (dispatch.attachedFileReason.isNotBlank()) "\n🤖 ${dispatch.attachedFileReason}" else ""
+                text = "📎 AI 선정 첨부파일: ${dispatch.attachedFileName}$folderSuffix$reasonSuffix"
+                setTextColor(Color.parseColor("#92400E"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#FEF3C7"))
+                    cornerRadius = dpToPx(8).toFloat()
+                    setStroke(dpToPx(1), Color.parseColor("#F59E0B"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dpToPx(8)
+                }
+            }
+            cardView.addView(attBadge)
+        }
+
         // 방식 B 버튼: 내 개인/사무실 PC 카카오톡 무포커스 브릿지(sheetbot_pc_kakao_agent.py)로 자동 발송
         val pcDisplayLabel = if (dispatch.pcAgentOnline && dispatch.pcName.isNotBlank()) {
             "내 PC(${dispatch.pcName})"
@@ -2009,7 +2035,11 @@ class AiCopilotCardController(
             "내 PC"
         }
         val btnPcBridgeSend = Button(activity).apply {
-            text = "🖥️ 방식 B: $pcDisplayLabel 카톡으로 무포커스 자동 발송 (과거대화 가능)"
+            text = if (hasAttachedFile) {
+                "📎 방식 B: $pcDisplayLabel 카톡으로 파일+메시지 자동 발송"
+            } else {
+                "🖥️ 방식 B: $pcDisplayLabel 카톡으로 무포커스 자동 발송 (과거대화 가능)"
+            }
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
@@ -2097,7 +2127,10 @@ class AiCopilotCardController(
                     recipientName = dispatch.recipientName,
                     message = replyMsg,
                     inboundContext = dispatch.lastInboundMessage,
-                    mode = "PC_BRIDGE"
+                    mode = "PC_BRIDGE",
+                    filePath = dispatch.attachedFilePath,
+                    fileUrl = dispatch.attachedFileUrl,
+                    fileName = dispatch.attachedFileName
                 )
                 withContext(Dispatchers.Main) {
                     if (res.success) {

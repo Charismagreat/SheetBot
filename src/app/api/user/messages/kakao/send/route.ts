@@ -15,6 +15,7 @@ import {
   appendOutboundKakaoToFtsSheet,
 } from "@/lib/ai-copilot-learning";
 import {
+  consumePendingKakaoAttachment,
   enqueueAndAwaitUserPcKakaoJob,
   getUserPcAgentStatus,
   normalizeRelayUserIdentifier,
@@ -329,12 +330,33 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
     const pcStatus = getUserPcAgentStatus(userEmail, cleanPhone);
 
     // 4-1. 해당 이용자(userEmail 또는 cleanPhone)의 개인 PC 카톡 브리지가 연결되어 있으면 이용자 PC로 즉시 릴레이 전송
-    const reqFileUrls: string[] = Array.isArray(body.fileUrls)
+    let reqFileUrls: string[] = Array.isArray(body.fileUrls)
       ? body.fileUrls.map((u: unknown) => String(u || "").trim()).filter(Boolean)
       : body.fileUrl
       ? [String(body.fileUrl).trim()].filter(Boolean)
       : [];
-    const reqFileName = String(body.fileName || "").trim();
+    let reqFilePaths: string[] = Array.isArray(body.filePaths)
+      ? body.filePaths.map((p: unknown) => String(p || "").trim()).filter(Boolean)
+      : body.filePath
+      ? [String(body.filePath).trim()].filter(Boolean)
+      : [];
+    let reqFileName = String(body.fileName || "").trim();
+
+    // 기존 설치된 모바일 앱에서 파일 필드를 보내지 않더라도 직전 5분 내 AI 비서가 찾은 첨부파일이 있으면 자동 바인딩
+    if (reqFileUrls.length === 0 && reqFilePaths.length === 0) {
+      const pendingAtt = consumePendingKakaoAttachment({
+        userEmail,
+        phoneNumber: cleanPhone,
+        roomName,
+      });
+      if (pendingAtt) {
+        if (pendingAtt.filePaths?.length) reqFilePaths = pendingAtt.filePaths;
+        if (pendingAtt.fileUrls?.length) reqFileUrls = pendingAtt.fileUrls;
+        if (pendingAtt.fileName) reqFileName = pendingAtt.fileName;
+      }
+    }
+
+    const hasAttachments = reqFileUrls.length > 0 || reqFilePaths.length > 0;
 
     if ((userEmail || cleanPhone) && pcStatus.online) {
       const remoteResult = await enqueueAndAwaitUserPcKakaoJob({
@@ -344,8 +366,9 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
         recipientName,
         message,
         ...(reqFileUrls.length > 0 ? { fileUrls: reqFileUrls } : {}),
+        ...(reqFilePaths.length > 0 ? { filePaths: reqFilePaths } : {}),
         ...(reqFileName ? { fileName: reqFileName } : {}),
-        timeoutMs: reqFileUrls.length > 0 ? 16_000 : 9_500,
+        timeoutMs: hasAttachments ? 16_000 : 9_500,
       });
 
       if (remoteResult.ok) {

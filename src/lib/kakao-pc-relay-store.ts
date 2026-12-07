@@ -14,8 +14,19 @@ export interface KakaoPcAgentStatus {
   version?: string;
 }
 
+export interface LocalFileCandidate {
+  path: string;
+  name: string;
+  parentDir?: string;
+  relDir?: string;
+  size?: number;
+  mtime?: string;
+  score?: number;
+}
+
 export interface KakaoPcDispatchJob {
   jobId: string;
+  jobType?: "SEND" | "SEARCH_LOCAL_FILES";
   userEmail: string;
   aliasEmails?: string[];
   roomName: string;
@@ -24,6 +35,9 @@ export interface KakaoPcDispatchJob {
   fileUrls?: string[];
   filePaths?: string[];
   fileName?: string;
+  searchKeywords?: string[];
+  folderHint?: string;
+  matchedFiles?: LocalFileCandidate[];
   status: "PENDING" | "CLAIMED" | "SENT" | "FAILED";
   confirmed?: boolean;
   alreadyOpen?: boolean;
@@ -444,6 +458,7 @@ export function completePcKakaoJob(params: {
   confirmed?: boolean;
   alreadyOpen?: boolean;
   draftPresent?: boolean;
+  matchedFiles?: LocalFileCandidate[];
   error?: string;
   pcName?: string;
 }): KakaoPcDispatchJob | null {
@@ -468,6 +483,9 @@ export function completePcKakaoJob(params: {
   job.confirmed = Boolean(params.confirmed);
   job.alreadyOpen = Boolean(params.alreadyOpen);
   job.draftPresent = Boolean(params.draftPresent);
+  if (Array.isArray(params.matchedFiles)) {
+    job.matchedFiles = params.matchedFiles;
+  }
   job.error = params.error || "";
   job.pcName = params.pcName || job.pcName || "내 PC";
   job.updatedAt = Date.now();
@@ -625,4 +643,194 @@ export async function enqueueAndAwaitUserPcKakaoJob(params: {
       }
     }, waitBudgetMs);
   });
+}
+
+/**
+ * 연결된 사용자 PC 카톡 브리지(v2.4)에 로컬 파일 검색(SEARCH_LOCAL_FILES) 작업을 보내고 후보 목록을 수신합니다.
+ */
+export async function enqueueAndAwaitPcFileSearchJob(params: {
+  userEmail: string;
+  phoneNumber?: string;
+  searchKeywords: string[];
+  folderHint?: string;
+  timeoutMs?: number;
+}): Promise<{
+  ok: boolean;
+  online: boolean;
+  pcName?: string;
+  files: LocalFileCandidate[];
+  error?: string;
+}> {
+  const rt = getRuntime();
+  loadFromDisk(rt);
+
+  const candidateKeys = getCandidateIdentityKeys(params.userEmail, params.phoneNumber);
+  const email = candidateKeys[0] || normalizeRelayUserIdentifier(params.userEmail, params.phoneNumber);
+  if (!email || !email.includes("@")) {
+    return { ok: false, online: false, files: [], error: "사용자 식별자가 없습니다." };
+  }
+
+  const agentStatus = getUserPcAgentStatus(params.userEmail, params.phoneNumber);
+  if (!agentStatus.online) {
+    return {
+      ok: false,
+      online: false,
+      files: [],
+      error: "내 PC 카톡 브리지가 오프라인 상태입니다.",
+    };
+  }
+
+  const jobId = `kakaosearch_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const now = Date.now();
+  const job: KakaoPcDispatchJob = {
+    jobId,
+    jobType: "SEARCH_LOCAL_FILES",
+    userEmail: email,
+    aliasEmails: candidateKeys,
+    roomName: "",
+    recipientName: "",
+    message: "",
+    searchKeywords: params.searchKeywords.filter(Boolean),
+    folderHint: params.folderHint || "",
+    status: "PENDING",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  rt.data.jobsById[jobId] = job;
+  saveToDisk(rt);
+
+  for (const k of candidateKeys) {
+    rt.emitter.emit(`job:new:${k}`, job);
+  }
+
+  const waitBudgetMs = params.timeoutMs ?? 8_000;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const doneEvent = `job:done:${jobId}`;
+
+    const cleanup = () => {
+      settled = true;
+      rt.emitter.removeListener(doneEvent, onDone);
+      clearInterval(pollTimer);
+      clearTimeout(timeoutTimer);
+    };
+
+    const checkDisk = () => {
+      if (settled) return;
+      loadFromDisk(rt);
+      const cur = rt.data.jobsById[jobId];
+      if (cur && (cur.status === "SENT" || cur.status === "FAILED")) {
+        cleanup();
+        resolve({
+          ok: cur.status === "SENT",
+          online: true,
+          pcName: cur.pcName || agentStatus.pcName,
+          files: Array.isArray(cur.matchedFiles) ? cur.matchedFiles : [],
+          error: cur.error,
+        });
+      }
+    };
+
+    const onDone = (finished: KakaoPcDispatchJob) => {
+      if (settled) return;
+      cleanup();
+      resolve({
+        ok: finished.status === "SENT",
+        online: true,
+        pcName: finished.pcName || agentStatus.pcName,
+        files: Array.isArray(finished.matchedFiles) ? finished.matchedFiles : [],
+        error: finished.error,
+      });
+    };
+
+    rt.emitter.on(doneEvent, onDone);
+    const pollTimer = setInterval(checkDisk, 300);
+    const timeoutTimer = setTimeout(() => {
+      if (settled) return;
+      loadFromDisk(rt);
+      const latest = rt.data.jobsById[jobId];
+      if (latest && (latest.status === "PENDING" || latest.status === "CLAIMED")) {
+        delete rt.data.jobsById[jobId];
+        saveToDisk(rt);
+      }
+      cleanup();
+      resolve({
+        ok: false,
+        online: true,
+        pcName: agentStatus.pcName,
+        files: [],
+        error: "PC 브리지 로컬 파일 검색 응답 시간이 초과되었습니다(브리지 v2.4 업데이트 필요).",
+      });
+    }, waitBudgetMs);
+  });
+}
+
+// 최근 AI 비서가 검색해 준비한 카톡 첨부파일 5분 바인딩 캐시
+// (기존 설치된 Android 앱에서도 [방식 B: 내 PC 카톡 자동 발송] 클릭 시 자동 첨부 지원)
+interface PendingKakaoAttachment {
+  filePaths?: string[];
+  fileUrls?: string[];
+  fileName?: string;
+  expiresAt: number;
+}
+
+const globalPendingAtt = globalThis as typeof globalThis & {
+  __sheetbotPendingKakaoAtt?: Map<string, PendingKakaoAttachment>;
+};
+
+function getPendingAttMap(): Map<string, PendingKakaoAttachment> {
+  if (!globalPendingAtt.__sheetbotPendingKakaoAtt) {
+    globalPendingAtt.__sheetbotPendingKakaoAtt = new Map();
+  }
+  const map = globalPendingAtt.__sheetbotPendingKakaoAtt;
+  const now = Date.now();
+  for (const [k, v] of map.entries()) {
+    if (v.expiresAt <= now) map.delete(k);
+  }
+  return map;
+}
+
+export function rememberPendingKakaoAttachment(params: {
+  userEmail: string;
+  phoneNumber?: string;
+  roomName: string;
+  filePaths?: string[];
+  fileUrls?: string[];
+  fileName?: string;
+}): void {
+  const keys = getCandidateIdentityKeys(params.userEmail, params.phoneNumber);
+  const roomKey = String(params.roomName || "").trim().toLowerCase();
+  if (!roomKey || keys.length === 0) return;
+  const map = getPendingAttMap();
+  const entry: PendingKakaoAttachment = {
+    filePaths: params.filePaths?.filter(Boolean),
+    fileUrls: params.fileUrls?.filter(Boolean),
+    fileName: params.fileName,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+  };
+  for (const k of keys) {
+    map.set(`${k}::${roomKey}`, entry);
+  }
+}
+
+export function consumePendingKakaoAttachment(params: {
+  userEmail: string;
+  phoneNumber?: string;
+  roomName: string;
+}): PendingKakaoAttachment | null {
+  const keys = getCandidateIdentityKeys(params.userEmail, params.phoneNumber);
+  const roomKey = String(params.roomName || "").trim().toLowerCase();
+  if (!roomKey || keys.length === 0) return null;
+  const map = getPendingAttMap();
+  for (const k of keys) {
+    const fullKey = `${k}::${roomKey}`;
+    const hit = map.get(fullKey);
+    if (hit && hit.expiresAt > Date.now()) {
+      for (const dk of keys) map.delete(`${dk}::${roomKey}`);
+      return hit;
+    }
+  }
+  return null;
 }
