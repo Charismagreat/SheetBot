@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserEmail } from "@/lib/auth";
 import {
   completePcKakaoJob,
+  enqueueAndAwaitUserPcKakaoJob,
   getOrCreatePairingCode,
   getUserPcAgentStatus,
   recordPcAgentHeartbeat,
@@ -342,6 +343,9 @@ export async function GET(req: NextRequest) {
             roomName: job.roomName,
             recipientName: job.recipientName,
             message: job.message,
+            ...(job.fileUrls && job.fileUrls.length > 0 ? { fileUrls: job.fileUrls } : {}),
+            ...(job.filePaths && job.filePaths.length > 0 ? { filePaths: job.filePaths } : {}),
+            ...(job.fileName ? { fileName: job.fileName } : {}),
           }
         : null,
     },
@@ -377,6 +381,60 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const resolvedEmail = resolveUserEmailFromAuth(email || phone, code, phone) || "";
+
+    // -1. FileToSheet 등 인증된 외부 서비스의 원격 PC 카톡 문자·파일 발송 작업 등록 (ENQUEUE_JOB)
+    if (action === "ENQUEUE_JOB") {
+      const expectedKey =
+        process.env.SHEETBOT_BRIDGE_API_KEY || "sbk_oBt5TTAivPNBfTTLYEMRT9wOoiGv7CAAjjbRzX0TWjU";
+      const providedKey = req.headers.get("x-sheetbot-bridge-key") || "";
+      if (!providedKey || providedKey !== expectedKey) {
+        return NextResponse.json(
+          { ok: false, error: "유효한 브리지 인증 키가 필요합니다." },
+          { status: 401 }
+        );
+      }
+
+      const roomName = String(body.roomName || "").trim();
+      const message = String(body.message || "").trim();
+      const fileUrls = Array.isArray(body.fileUrls)
+        ? body.fileUrls.map((u: unknown) => String(u || "").trim()).filter(Boolean)
+        : body.fileUrl
+        ? [String(body.fileUrl).trim()].filter(Boolean)
+        : [];
+      const filePaths = Array.isArray(body.filePaths)
+        ? body.filePaths.map((p: unknown) => String(p || "").trim()).filter(Boolean)
+        : body.filePath
+        ? [String(body.filePath).trim()].filter(Boolean)
+        : [];
+      const fileName = String(body.fileName || "").trim();
+
+      if (!roomName) {
+        return NextResponse.json({ ok: false, error: "대화방 이름(roomName)이 필요합니다." }, { status: 400 });
+      }
+      if (!message && fileUrls.length === 0 && filePaths.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: "전송할 메시지 또는 파일(fileUrls/filePaths)이 필요합니다." },
+          { status: 400 }
+        );
+      }
+
+      const dispatchRes = await enqueueAndAwaitUserPcKakaoJob({
+        userEmail: resolvedEmail || email || phone,
+        phoneNumber: phone,
+        roomName,
+        recipientName: String(body.recipientName || roomName),
+        message,
+        fileUrls,
+        filePaths,
+        fileName,
+        timeoutMs: typeof body.timeoutMs === "number" ? body.timeoutMs : undefined,
+      });
+
+      return NextResponse.json({
+        action: "ENQUEUE_JOB",
+        ...dispatchRes,
+      });
+    }
 
     // 0. PC 카톡 브리지(kakao_native)가 감지한 삭제 메시지/첨부파일 -> 시트 원본 보존 + G열 '삭제됨' 상태 표시
     if (action === "MARK_DELETED" && Array.isArray(deletedMessages)) {

@@ -329,6 +329,13 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
     const pcStatus = getUserPcAgentStatus(userEmail, cleanPhone);
 
     // 4-1. 해당 이용자(userEmail 또는 cleanPhone)의 개인 PC 카톡 브리지가 연결되어 있으면 이용자 PC로 즉시 릴레이 전송
+    const reqFileUrls: string[] = Array.isArray(body.fileUrls)
+      ? body.fileUrls.map((u: unknown) => String(u || "").trim()).filter(Boolean)
+      : body.fileUrl
+      ? [String(body.fileUrl).trim()].filter(Boolean)
+      : [];
+    const reqFileName = String(body.fileName || "").trim();
+
     if ((userEmail || cleanPhone) && pcStatus.online) {
       const remoteResult = await enqueueAndAwaitUserPcKakaoJob({
         userEmail,
@@ -336,7 +343,9 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
         roomName,
         recipientName,
         message,
-        timeoutMs: 9_500,
+        ...(reqFileUrls.length > 0 ? { fileUrls: reqFileUrls } : {}),
+        ...(reqFileName ? { fileName: reqFileName } : {}),
+        timeoutMs: reqFileUrls.length > 0 ? 16_000 : 9_500,
       });
 
       if (remoteResult.ok) {

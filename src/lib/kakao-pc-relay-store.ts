@@ -21,6 +21,9 @@ export interface KakaoPcDispatchJob {
   roomName: string;
   recipientName: string;
   message: string;
+  fileUrls?: string[];
+  filePaths?: string[];
+  fileName?: string;
   status: "PENDING" | "CLAIMED" | "SENT" | "FAILED";
   confirmed?: boolean;
   alreadyOpen?: boolean;
@@ -484,6 +487,9 @@ export async function enqueueAndAwaitUserPcKakaoJob(params: {
   roomName: string;
   recipientName: string;
   message: string;
+  fileUrls?: string[];
+  filePaths?: string[];
+  fileName?: string;
   timeoutMs?: number;
 }): Promise<{
   handledByRemotePc: boolean;
@@ -508,6 +514,14 @@ export async function enqueueAndAwaitUserPcKakaoJob(params: {
 
   const jobId = `kakaopcq_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const now = Date.now();
+  const cleanFileUrls = Array.isArray(params.fileUrls)
+    ? params.fileUrls.map((u) => String(u || "").trim()).filter(Boolean)
+    : [];
+  const cleanFilePaths = Array.isArray(params.filePaths)
+    ? params.filePaths.map((p) => String(p || "").trim()).filter(Boolean)
+    : [];
+  const hasFiles = cleanFileUrls.length > 0 || cleanFilePaths.length > 0;
+
   const job: KakaoPcDispatchJob = {
     jobId,
     userEmail: email,
@@ -515,6 +529,9 @@ export async function enqueueAndAwaitUserPcKakaoJob(params: {
     roomName: params.roomName,
     recipientName: params.recipientName,
     message: params.message,
+    ...(cleanFileUrls.length > 0 ? { fileUrls: cleanFileUrls } : {}),
+    ...(cleanFilePaths.length > 0 ? { filePaths: cleanFilePaths } : {}),
+    ...(params.fileName ? { fileName: params.fileName } : {}),
     status: "PENDING",
     createdAt: now,
     updatedAt: now,
@@ -529,8 +546,9 @@ export async function enqueueAndAwaitUserPcKakaoJob(params: {
   }
 
   const agentStatus = getUserPcAgentStatus(params.userEmail, params.phoneNumber);
-  // 온라인 에이전트가 있으면 최대 9.5초 대기, 없으면 혹시 막 연결될 에이전트를 위해 2.2초만 대기
-  const waitBudgetMs = params.timeoutMs ?? (agentStatus.online ? 9_500 : 2_200);
+  // 온라인 에이전트가 있으면 텍스트 9.5초 / 파일 16초 대기, 없으면 혹시 막 연결될 에이전트를 위해 2.2초만 대기
+  const defaultOnlineWait = hasFiles ? 16_000 : 9_500;
+  const waitBudgetMs = params.timeoutMs ?? (agentStatus.online ? defaultOnlineWait : 2_200);
 
   return new Promise((resolve) => {
     let settled = false;

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화창 실시간 자동 기록 브리지 (v2.2)
-- 기능 1 (원격 무포커스 자동 발송): 외출 중 스마트폰 [시트봇 앱 ➔ AI 비서 카드]에서 [🖥️ 내 PC 카톡으로 자동 발송]을 누르면
-  내 PC 카카오톡이 창을 앞으로 띄우지 않고(SW_SHOWMINNOACTIVE) 대화방을 검색해 자동 전송합니다.
+SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화창 실시간 자동 기록 브리지 (v2.3)
+- 기능 1 (원격 무포커스 자동 발송 + 파일 발송): 외출 중 스마트폰 [시트봇 앱 ➔ AI 비서 카드]에서 [🖥️ 내 PC 카톡으로 자동 발송]을 누르면
+  내 PC 카카오톡으로 텍스트 및 파일(단일/복수, 로컬 경로·원격 URL)을 자동 전송합니다. CLI(--send-message, --send-file, --check) 직접 실행도 지원합니다.
 - 기능 2 (열린 대화창 실시간 대화 시트·파투 자동 기록 - kakao_native):
   스마트폰 알림이 울리지 않는 'PC 카카오톡 열린 대화창의 실시간 대화(상대방 수신 + 내가 PC 키보드로 직접 타이핑한 발신)'와
   삭제된 메시지(MARK_DELETED)를 로컬 DB(.edb / -wal) 메모리 읽기 전용 방식으로 감지하여 자동 적재합니다.
@@ -26,6 +26,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import ssl
@@ -93,7 +94,19 @@ SEND_BTN_FROM_RIGHT = 36
 SEND_BTN_FROM_BOTTOM = 23
 PLACEHOLDERS = ("Enter a message", "메시지 입력", "메시지를 입력하세요")
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON = 0x0200, 0x0201, 0x0202, 0x0001
+WM_PASTE = 0x0302
 GA_ROOT = 2
+CF_UNICODETEXT = 13
+CF_HDROP = 15
+GHND = 0x0042
+VK_CONTROL = 0x11
+VK_MENU = 0x12
+VK_T = 0x54
+VK_V = 0x56
+INPUT_KEYBOARD = 1
+KEYEVENTF_KEYUP = 0x0002
+SW_SHOW = 5
+SW_RESTORE = 9
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -101,6 +114,61 @@ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 LRESULT = W.LPARAM
 ULONG_PTR = ctypes.c_size_t
 EnumProc = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+
+
+class DROPFILES(ctypes.Structure):
+    _fields_ = [
+        ("pFiles", W.DWORD),
+        ("pt", W.POINT),
+        ("fNC", W.BOOL),
+        ("fWide", W.BOOL),
+    ]
+
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ("dx", W.LONG),
+        ("dy", W.LONG),
+        ("mouseData", W.DWORD),
+        ("dwFlags", W.DWORD),
+        ("time", W.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ("wVk", W.WORD),
+        ("wScan", W.WORD),
+        ("dwFlags", W.DWORD),
+        ("time", W.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+class HARDWAREINPUT(ctypes.Structure):
+    _fields_ = [
+        ("uMsg", W.DWORD),
+        ("wParamL", W.WORD),
+        ("wParamH", W.WORD),
+    ]
+
+
+class _INPUT_UNION(ctypes.Union):
+    _fields_ = [
+        ("mi", MOUSEINPUT),
+        ("ki", KEYBDINPUT),
+        ("hi", HARDWAREINPUT),
+    ]
+
+
+class INPUT(ctypes.Structure):
+    _anonymous_ = ("u",)
+    _fields_ = [
+        ("type", W.DWORD),
+        ("u", _INPUT_UNION),
+    ]
+
 
 user32.EnumWindows.argtypes = [EnumProc, W.LPARAM]
 user32.EnumChildWindows.argtypes = [W.HWND, EnumProc, W.LPARAM]
@@ -113,6 +181,9 @@ user32.IsIconic.argtypes = [W.HWND]
 user32.ShowWindow.argtypes = [W.HWND, ctypes.c_int]
 user32.GetForegroundWindow.restype = W.HWND
 user32.SetForegroundWindow.argtypes = [W.HWND]
+user32.BringWindowToTop.argtypes = [W.HWND]
+user32.AttachThreadInput.argtypes = [W.DWORD, W.DWORD, W.BOOL]
+user32.AttachThreadInput.restype = W.BOOL
 user32.IsHungAppWindow.argtypes = [W.HWND]
 user32.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
 user32.GetWindowThreadProcessId.restype = W.DWORD
@@ -132,10 +203,38 @@ user32.GetDpiForWindow.restype = W.UINT
 user32.GetClientRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
 user32.GetAncestor.argtypes = [W.HWND, W.UINT]
 user32.GetAncestor.restype = W.HWND
+user32.OpenClipboard.argtypes = [W.HWND]
+user32.OpenClipboard.restype = W.BOOL
+user32.CloseClipboard.argtypes = []
+user32.CloseClipboard.restype = W.BOOL
+user32.EmptyClipboard.argtypes = []
+user32.EmptyClipboard.restype = W.BOOL
+user32.IsClipboardFormatAvailable.argtypes = [W.UINT]
+user32.IsClipboardFormatAvailable.restype = W.BOOL
+user32.GetClipboardData.argtypes = [W.UINT]
+user32.GetClipboardData.restype = W.HANDLE
+user32.SetClipboardData.argtypes = [W.UINT, W.HANDLE]
+user32.SetClipboardData.restype = W.HANDLE
+user32.SendInput.argtypes = [W.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+user32.SendInput.restype = W.UINT
+user32.MapVirtualKeyW.argtypes = [W.UINT, W.UINT]
+user32.MapVirtualKeyW.restype = W.UINT
+user32.SetFocus.argtypes = [W.HWND]
+user32.SetFocus.restype = W.HWND
 kernel32.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
 kernel32.OpenProcess.restype = W.HANDLE
 kernel32.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]
 kernel32.CloseHandle.argtypes = [W.HANDLE]
+kernel32.GlobalAlloc.argtypes = [W.UINT, ctypes.c_size_t]
+kernel32.GlobalAlloc.restype = W.HGLOBAL
+kernel32.GlobalLock.argtypes = [W.HGLOBAL]
+kernel32.GlobalLock.restype = ctypes.c_void_p
+kernel32.GlobalUnlock.argtypes = [W.HGLOBAL]
+kernel32.GlobalUnlock.restype = W.BOOL
+kernel32.GlobalFree.argtypes = [W.HGLOBAL]
+kernel32.GlobalFree.restype = W.HGLOBAL
+kernel32.GetCurrentThreadId.argtypes = []
+kernel32.GetCurrentThreadId.restype = W.DWORD
 
 _LOCK = threading.Lock()
 _exe_cache: dict[int, str] = {}
@@ -452,6 +551,425 @@ def send_kakao_message(room_name: str, text: str) -> dict:
         click_send(chat_hwnd)
         confirmed = bool(_wait(lambda: is_empty_input(get_text(inp)), 1.0))
         return {"ok": True, "confirmed": confirmed, "already_open": o.get("already_open", False)}
+
+
+def _open_clipboard_retry(retries: int = 8, delay: float = 0.05) -> bool:
+    for _ in range(retries):
+        if user32.OpenClipboard(None):
+            return True
+        time.sleep(delay)
+    return False
+
+
+def _backup_clipboard_text() -> str | None:
+    if not _open_clipboard_retry():
+        return None
+    try:
+        if not user32.IsClipboardFormatAvailable(CF_UNICODETEXT):
+            return None
+        h = user32.GetClipboardData(CF_UNICODETEXT)
+        if not h:
+            return None
+        ptr = kernel32.GlobalLock(h)
+        if not ptr:
+            return None
+        try:
+            return ctypes.wstring_at(ptr)
+        finally:
+            kernel32.GlobalUnlock(h)
+    except Exception:
+        return None
+    finally:
+        user32.CloseClipboard()
+
+
+def _restore_clipboard_text(text: str | None) -> None:
+    if text is None:
+        return
+    raw = (text + "\x00").encode("utf-16-le")
+    h = kernel32.GlobalAlloc(GHND, len(raw))
+    if not h:
+        return
+    ptr = kernel32.GlobalLock(h)
+    if not ptr:
+        kernel32.GlobalFree(h)
+        return
+    try:
+        ctypes.memmove(ptr, raw, len(raw))
+    finally:
+        kernel32.GlobalUnlock(h)
+    if not _open_clipboard_retry():
+        kernel32.GlobalFree(h)
+        return
+    try:
+        user32.EmptyClipboard()
+        if not user32.SetClipboardData(CF_UNICODETEXT, h):
+            kernel32.GlobalFree(h)
+    finally:
+        user32.CloseClipboard()
+
+
+def _set_clipboard_files(abs_paths: list[str]) -> None:
+    # CF_HDROP: DROPFILES(20바이트) + UTF-16LE 널 종료 경로 목록 + 최종 널 종료(2바이트)
+    df = DROPFILES()
+    df.pFiles = ctypes.sizeof(DROPFILES)
+    df.fWide = 1
+    payload = bytes(df) + ("\x00".join(abs_paths) + "\x00\x00").encode("utf-16-le")
+
+    h = kernel32.GlobalAlloc(GHND, len(payload))
+    if not h:
+        raise KakaoWindowError("클립보드 메모리 할당 실패")
+    ptr = kernel32.GlobalLock(h)
+    if not ptr:
+        kernel32.GlobalFree(h)
+        raise KakaoWindowError("클립보드 메모리 잠금 실패")
+    try:
+        ctypes.memmove(ptr, payload, len(payload))
+    finally:
+        kernel32.GlobalUnlock(h)
+
+    if not _open_clipboard_retry():
+        kernel32.GlobalFree(h)
+        raise KakaoWindowError("Windows 클립보드를 열 수 없습니다(다른 프로그램 점유 중).")
+    try:
+        user32.EmptyClipboard()
+        if not user32.SetClipboardData(CF_HDROP, h):
+            kernel32.GlobalFree(h)
+            raise KakaoWindowError("클립보드에 파일 목록(CF_HDROP) 설정 실패")
+    finally:
+        user32.CloseClipboard()
+
+
+def _send_key_combo(vks: list[int], step_delay: float = 0.035) -> None:
+    # 키 누름(정순) + 키 뗌(역순)을 ScanCode와 짧은 간격으로 개별 SendInput 전송
+    # (단일 배치 0ms 전송 시 카카오톡의 GetAsyncKeyState가 Ctrl 조합을 놓치는 문제 방지)
+    def _send_one(vk: int, key_up: bool) -> None:
+        inp = INPUT()
+        inp.type = INPUT_KEYBOARD
+        inp.ki.wVk = vk
+        inp.ki.wScan = user32.MapVirtualKeyW(vk, 0)
+        inp.ki.dwFlags = KEYEVENTF_KEYUP if key_up else 0
+        sent = user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(INPUT))
+        if sent != 1:
+            raise KakaoWindowError(f"키 입력(SendInput) 전송 실패 (vk=0x{vk:02X})")
+
+    for vk in vks:
+        _send_one(vk, False)
+        if step_delay > 0:
+            time.sleep(step_delay)
+    for vk in reversed(vks):
+        _send_one(vk, True)
+        if step_delay > 0:
+            time.sleep(step_delay)
+
+
+def _force_foreground(hwnd: int, timeout: float = 1.0) -> bool:
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, SW_RESTORE)
+    elif not user32.IsWindowVisible(hwnd):
+        user32.ShowWindow(hwnd, SW_SHOW)
+
+    end = time.perf_counter() + timeout
+    attempt = 0
+    while time.perf_counter() < end:
+        if user32.GetForegroundWindow() == hwnd:
+            return True
+        fg = user32.GetForegroundWindow()
+        cur_tid = kernel32.GetCurrentThreadId()
+        fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        tgt_tid = user32.GetWindowThreadProcessId(hwnd, None)
+        attached_fg = False
+        attached_tgt = False
+        try:
+            if attempt >= 1:
+                # Windows 포그라운드 전환 제한 해제용 Alt 키 신호
+                try:
+                    _send_key_combo([VK_MENU])
+                except KakaoWindowError:
+                    pass
+            if fg_tid and fg_tid != cur_tid:
+                attached_fg = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+            if tgt_tid and tgt_tid != cur_tid and tgt_tid != fg_tid:
+                attached_tgt = bool(user32.AttachThreadInput(cur_tid, tgt_tid, True))
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached_tgt:
+                user32.AttachThreadInput(cur_tid, tgt_tid, False)
+            if attached_fg:
+                user32.AttachThreadInput(cur_tid, fg_tid, False)
+        if user32.GetForegroundWindow() == hwnd:
+            return True
+        attempt += 1
+        time.sleep(0.08)
+    return user32.GetForegroundWindow() == hwnd
+
+
+def _focus_chat_input(chat_hwnd: int) -> int | None:
+    inputs = input_controls(chat_hwnd)
+    if not inputs:
+        return None
+    inp = inputs[0]
+    cur_tid = kernel32.GetCurrentThreadId()
+    tgt_tid = user32.GetWindowThreadProcessId(inp, None)
+    attached = False
+    try:
+        if tgt_tid and tgt_tid != cur_tid:
+            attached = bool(user32.AttachThreadInput(cur_tid, tgt_tid, True))
+        user32.SetFocus(inp)
+    finally:
+        if attached:
+            user32.AttachThreadInput(cur_tid, tgt_tid, False)
+    # 입력칸 내부 클릭 메시지로 커서 포커스 보강
+    lp = (10 << 16) | 10
+    user32.PostMessageW(inp, WM_LBUTTONDOWN, MK_LBUTTON, lp)
+    user32.PostMessageW(inp, WM_LBUTTONUP, 0, lp)
+    return inp
+
+
+def _find_file_dialog_edit(dlg_hwnd: int) -> int | None:
+    # Windows 표준 파일 열기 다이얼로그(#32770)의 파일 이름 Edit 컨트롤 탐색
+    edits = [h for h in descendants(dlg_hwnd) if class_name(h) == "Edit" and user32.IsWindowVisible(h)]
+    for h in edits:
+        parent = user32.GetParent(h)
+        if parent and class_name(parent) in ("ComboBox", "ComboBoxEx32"):
+            return h
+    return edits[-1] if edits else None
+
+
+def _send_single_file_via_ctrl_t(chat_hwnd: int, abs_path: str, before_wins: set[int], timeout: float = 3.0) -> tuple[bool, str]:
+    """PC 카카오톡 공식 단축키(Ctrl+T)로 파일 열기 다이얼로그를 열어 파일을 전송합니다."""
+    _force_foreground(chat_hwnd, timeout=1.0)
+    time.sleep(0.12)
+    _focus_chat_input(chat_hwnd)
+    time.sleep(0.1)
+    _send_key_combo([VK_CONTROL, VK_T])
+
+    def _find_dialog():
+        for h in top_windows():
+            if h not in before_wins and h != chat_hwnd and user32.IsWindowVisible(h):
+                return h
+        return None
+
+    dlg = _wait(_find_dialog, timeout, 0.05)
+    if not dlg:
+        return False, "Ctrl+T 파일 선택 창이 열리지 않았습니다."
+
+    time.sleep(0.2)
+    edit = _wait(lambda: _find_file_dialog_edit(dlg), 1.5, 0.05)
+    if not edit:
+        user32.PostMessageW(dlg, WM_CLOSE, 0, 0)
+        return False, "파일 선택 창의 경로 입력칸을 찾지 못했습니다."
+
+    try:
+        set_text(edit, abs_path)
+    except KakaoWindowError as e:
+        user32.PostMessageW(dlg, WM_CLOSE, 0, 0)
+        return False, f"파일 경로 입력 실패: {e}"
+
+    time.sleep(0.15)
+    _force_foreground(dlg, timeout=0.6)
+    time.sleep(0.08)
+    _send_key_combo([VK_RETURN])
+
+    def _dlg_closed():
+        return (not user32.IsWindow(dlg)) or (not user32.IsWindowVisible(dlg))
+
+    if not _wait(_dlg_closed, 2.5, 0.05):
+        try:
+            press_enter(edit)
+        except KakaoWindowError:
+            pass
+        if not _wait(_dlg_closed, 2.0, 0.05):
+            user32.PostMessageW(dlg, WM_CLOSE, 0, 0)
+            return False, "파일 선택 창에서 파일 열기 확정에 실패했습니다."
+
+    # 파일 선택 직후 카카오톡 전송 확인 팝업이 추가로 뜨는 경우 자동 확정
+    confirm_popup = _wait(
+        lambda: next(
+            (h for h in top_windows() if h not in before_wins and h != chat_hwnd and h != dlg and user32.IsWindowVisible(h)),
+            None,
+        ),
+        1.2,
+        0.05,
+    )
+    if confirm_popup:
+        time.sleep(0.2)
+        _force_foreground(confirm_popup, timeout=0.6)
+        time.sleep(0.08)
+        _send_key_combo([VK_RETURN])
+        _wait(lambda: (not user32.IsWindow(confirm_popup)) or (not user32.IsWindowVisible(confirm_popup)), 2.5, 0.05)
+
+    return True, "ok"
+
+
+def send_kakao_file(
+    room_name: str,
+    file_paths: str | list[str],
+    caption: str = "",
+    popup_timeout: float = 4.0,
+    keep_open: bool = False,
+) -> dict:
+    """PC 카카오톡 대화방에 로컬 파일(단일/복수)을 클립보드 붙여넣기(CF_HDROP) 방식으로 전송합니다."""
+    if isinstance(file_paths, (str, Path)):
+        raw_list = [str(file_paths)]
+    else:
+        raw_list = [str(p) for p in (file_paths or []) if str(p).strip()]
+
+    if not raw_list:
+        return {"ok": False, "error": "전송할 파일 경로가 비어 있습니다."}
+
+    abs_paths: list[str] = []
+    for p in raw_list:
+        ap = os.path.abspath(os.path.expanduser(p.strip()))
+        if not os.path.isfile(ap):
+            return {"ok": False, "error": f"파일을 찾을 수 없습니다: {ap}"}
+        abs_paths.append(ap)
+
+    with _LOCK:
+        o = open_chat(room_name)
+        if not o.get("ok"):
+            return {"ok": False, "error": o.get("error", "대화방 열기 실패")}
+        hwnd = o["hwnd"]
+        if user32.IsHungAppWindow(hwnd):
+            return {"ok": False, "error": "PC 카카오톡 창이 응답하지 않습니다."}
+
+        fg_before = user32.GetForegroundWindow()
+        main_hwnd = find_main_window()
+        before_wins = set(top_windows())
+        saved_clip = _backup_clipboard_text()
+        confirmed = False
+        popup_hwnd = None
+
+        try:
+            _set_clipboard_files(abs_paths)
+            fg_ok = _force_foreground(hwnd, timeout=1.2)
+            time.sleep(0.15)
+            inp_hwnd = _focus_chat_input(hwnd)
+            time.sleep(0.15)
+
+            # 대화방에 Ctrl+V로 파일 붙여넣기
+            _send_key_combo([VK_CONTROL, VK_V])
+
+            # 카카오톡 파일/사진 전송 확인 팝업 창 대기
+            def _find_popup():
+                for h in top_windows():
+                    if h not in before_wins and h != hwnd and user32.IsWindowVisible(h):
+                        return h
+                return None
+
+            popup_hwnd = _wait(_find_popup, min(2.0, popup_timeout), 0.05)
+            if not popup_hwnd and inp_hwnd:
+                # 2차 시도: WM_PASTE 직접 전송
+                user32.PostMessageW(inp_hwnd, WM_PASTE, 0, 0)
+                popup_hwnd = _wait(_find_popup, 0.8, 0.05)
+
+            if popup_hwnd:
+                time.sleep(0.25)
+                _force_foreground(popup_hwnd, timeout=0.8)
+                time.sleep(0.1)
+                _send_key_combo([VK_RETURN])
+
+                def _popup_closed():
+                    return (not user32.IsWindow(popup_hwnd)) or (not user32.IsWindowVisible(popup_hwnd))
+
+                confirmed = bool(_wait(_popup_closed, 3.0, 0.05))
+                if not confirmed:
+                    try:
+                        press_enter(popup_hwnd)
+                    except KakaoWindowError:
+                        pass
+                    time.sleep(0.1)
+                    _send_key_combo([VK_RETURN])
+                    confirmed = bool(_wait(_popup_closed, 2.0, 0.05))
+
+                if not confirmed:
+                    return {
+                        "ok": False,
+                        "error": "전송 확인 팝업에서 전송 완료(창 닫힘)를 확인하지 못했습니다.",
+                    }
+            else:
+                # 3차 자동 폴백: PC 카카오톡 공식 파일 전송 단축키(Ctrl+T) 사용
+                for ap in abs_paths:
+                    cur_before = set(top_windows())
+                    ok_t, err_t = _send_single_file_via_ctrl_t(hwnd, ap, cur_before, timeout=3.0)
+                    if not ok_t:
+                        fg_now = user32.GetForegroundWindow()
+                        after_wins = [
+                            {"title": window_title(h), "class": class_name(h), "visible": bool(user32.IsWindowVisible(h))}
+                            for h in top_windows()
+                            if h not in before_wins
+                        ]
+                        return {
+                            "ok": False,
+                            "error": f"클립보드 붙여넣기 및 Ctrl+T 파일 전송 모두 실패: {err_t}",
+                            "debug": {
+                                "fg_ok": fg_ok,
+                                "fg_is_chat": fg_now == hwnd,
+                                "fg_title": window_title(fg_now) if fg_now else "",
+                                "chat_title": window_title(hwnd),
+                                "has_input": bool(inp_hwnd),
+                                "new_kakao_windows": after_wins,
+                            },
+                        }
+                    time.sleep(0.3)
+                confirmed = True
+        except KakaoWindowError as e:
+            return {"ok": False, "error": str(e)}
+        finally:
+            _restore_clipboard_text(saved_clip)
+            # 파일 업로드는 비동기로 진행되므로 대화방을 WM_CLOSE로 닫으면
+            # "전송 중인 파일이 있습니다. 창을 닫으면 전송이 취소됩니다." 경고가 뜬다.
+            # 또한 강제 최소화 루프(_tuck_away)는 작업표시줄 활성화 문제를 유발하므로,
+            # 대화방은 닫지 않고 그대로 둔 채 이전 작업 창(fg_before)으로 포커스만 복원한다.
+            if not keep_open and fg_before and fg_before not in (hwnd, main_hwnd):
+                try:
+                    user32.SetForegroundWindow(fg_before)
+                except Exception:
+                    pass
+
+    caption_res = None
+    if caption and caption.strip():
+        time.sleep(0.35)
+        caption_res = send_kakao_message(room_name, caption)
+
+    res = {
+        "ok": True,
+        "confirmed": confirmed,
+        "file_count": len(abs_paths),
+        "files": [os.path.basename(p) for p in abs_paths],
+        "already_open": o.get("already_open", False),
+    }
+    if caption_res is not None:
+        res["caption_ok"] = bool(caption_res.get("ok"))
+        if not caption_res.get("ok"):
+            res["caption_error"] = caption_res.get("error", "")
+    return res
+
+
+def _download_job_files(file_urls: list[str], fallback_name: str = "", ssl_ctx=None) -> tuple[str, list[str]]:
+    """원격 발송 job의 파일 URL 목록을 임시 폴더로 다운로드합니다."""
+    tmp_dir = tempfile.mkdtemp(prefix="sheetbot_kakao_send_")
+    downloaded: list[str] = []
+    for idx, url in enumerate(file_urls):
+        parsed = urllib.parse.urlparse(url)
+        raw_name = os.path.basename(urllib.parse.unquote(parsed.path or ""))
+        if not raw_name and idx == 0 and fallback_name:
+            raw_name = fallback_name
+        if not raw_name:
+            raw_name = f"attachment_{idx + 1}"
+        # Windows 금지 문자 제거
+        safe_name = re.sub(r'[<>:"/\\|?*]', "_", raw_name).strip() or f"attachment_{idx + 1}"
+        dest = os.path.join(tmp_dir, safe_name)
+        if os.path.exists(dest):
+            stem, ext = os.path.splitext(safe_name)
+            dest = os.path.join(tmp_dir, f"{stem}_{idx + 1}{ext}")
+        req = urllib.request.Request(url, headers={"User-Agent": "SheetBot-PC-Kakao-Agent/2.3"})
+        with urllib.request.urlopen(req, timeout=30, context=ssl_ctx) as resp:
+            with open(dest, "wb") as f:
+                shutil.copyfileobj(resp, f)
+        downloaded.append(dest)
+    return tmp_dir, downloaded
 
 
 # ============================================================================
@@ -2369,7 +2887,7 @@ def run_bridge_loop():
     ssl_ctx = ssl.create_default_context()
 
     print("\n" + "=" * 68)
-    print("  🚀 [SheetBot & 파투 내 PC 카톡 브리지 v2.2] 실시간 연결 시작!")
+    print("  🚀 [SheetBot & 파투 내 PC 카톡 브리지 v2.3] 실시간 연결 시작!")
     print(f"  • 연결 서버   : {server_url} (파투 미디어: {fts_server_url})")
     print(f"  • 연동 계정   : {email or phone or code}")
     print(f"  • 내 PC 이름  : {pc_name}")
@@ -2435,14 +2953,47 @@ def run_bridge_loop():
             job_id = job.get("jobId", "")
             room_name = job.get("roomName", "")
             message = job.get("message", "")
-            ts = time.strftime("%H:%M:%S")
-            print(f"[{ts}] 📩 발송 요청 수신 ➔ 대화방: [{room_name}] | 내용: {message[:40]}...")
+            # 원격 job의 파일 발송 필드(filePaths / filePath / fileUrls / fileUrl) 지원
+            raw_file_paths = job.get("filePaths") or ([] if not job.get("filePath") else [job.get("filePath")])
+            raw_file_urls = job.get("fileUrls") or ([] if not job.get("fileUrl") else [job.get("fileUrl")])
+            if isinstance(raw_file_paths, str):
+                raw_file_paths = [raw_file_paths]
+            if isinstance(raw_file_urls, str):
+                raw_file_urls = [raw_file_urls]
+            raw_file_paths = [str(p).strip() for p in raw_file_paths if str(p).strip()]
+            raw_file_urls = [str(u).strip() for u in raw_file_urls if str(u).strip()]
 
-            send_res = send_kakao_message(room_name, message)
-            if send_res.get("ok"):
-                print(f"[{ts}] ✅ [{room_name}] 무포커스 카톡 전송 성공! (입력창 비워짐 확인: {send_res.get('confirmed')})")
+            ts = time.strftime("%H:%M:%S")
+            if raw_file_paths or raw_file_urls:
+                total_files = len(raw_file_paths) + len(raw_file_urls)
+                print(f"[{ts}] 📎 파일 발송 요청 수신 ➔ 대화방: [{room_name}] | 파일 {total_files}개")
+                tmp_dir = None
+                try:
+                    local_files = list(raw_file_paths)
+                    if raw_file_urls:
+                        tmp_dir, downloaded = _download_job_files(
+                            raw_file_urls,
+                            fallback_name=str(job.get("fileName") or ""),
+                            ssl_ctx=ssl_ctx,
+                        )
+                        local_files.extend(downloaded)
+                    send_res = send_kakao_file(room_name, local_files, caption=message)
+                except Exception as dl_err:
+                    send_res = {"ok": False, "error": f"원격 파일 준비 실패: {dl_err}"}
+                finally:
+                    if tmp_dir:
+                        shutil.rmtree(tmp_dir, ignore_errors=True)
+                if send_res.get("ok"):
+                    print(f"[{ts}] ✅ [{room_name}] 파일 카톡 전송 성공! ({send_res.get('file_count', 0)}개)")
+                else:
+                    print(f"[{ts}] ❌ [{room_name}] 파일 전송 실패: {send_res.get('error')}")
             else:
-                print(f"[{ts}] ❌ [{room_name}] 전송 실패: {send_res.get('error')}")
+                print(f"[{ts}] 📩 발송 요청 수신 ➔ 대화방: [{room_name}] | 내용: {message[:40]}...")
+                send_res = send_kakao_message(room_name, message)
+                if send_res.get("ok"):
+                    print(f"[{ts}] ✅ [{room_name}] 무포커스 카톡 전송 성공! (입력창 비워짐 확인: {send_res.get('confirmed')})")
+                else:
+                    print(f"[{ts}] ❌ [{room_name}] 전송 실패: {send_res.get('error')}")
 
             report_payload = json.dumps({
                 "jobId": job_id,
@@ -2504,5 +3055,59 @@ def run_bridge_loop():
             time.sleep(wait_sec)
 
 
+def _handle_cli_command(argv: list[str]) -> bool:
+    """단발성 CLI 발송/상태확인 명령을 처리합니다. 처리했으면 True를 반환합니다."""
+    if not argv:
+        return False
+
+    if "--check" in argv:
+        ready, detail = check_kakao_ready()
+        rooms = [w["title"] for w in list_chat_windows()]
+        print(json.dumps({"ready": ready, "detail": detail, "openRooms": rooms}, ensure_ascii=False, indent=2))
+        sys.exit(0 if ready else 1)
+
+    if "--send-message" in argv:
+        idx = argv.index("--send-message")
+        if idx + 2 >= len(argv):
+            print("사용법: python sheetbot_pc_kakao_agent.py --send-message <대화방명> <메시지>", file=sys.stderr)
+            sys.exit(2)
+        room = argv[idx + 1]
+        msg = argv[idx + 2]
+        res = send_kakao_message(room, msg)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(0 if res.get("ok") else 1)
+
+    if "--send-file" in argv:
+        idx = argv.index("--send-file")
+        rest = argv[idx + 1 :]
+        if len(rest) < 2:
+            print(
+                "사용법: python sheetbot_pc_kakao_agent.py --send-file <대화방명> <파일경로1> [파일경로2 ...] [--message <동반 메시지>]",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+        room = rest[0]
+        files: list[str] = []
+        caption = ""
+        keep_open = False
+        i = 1
+        while i < len(rest):
+            if rest[i] in ("--message", "-m") and i + 1 < len(rest):
+                caption = rest[i + 1]
+                i += 2
+            elif rest[i] == "--keep-open":
+                keep_open = True
+                i += 1
+            else:
+                files.append(rest[i])
+                i += 1
+        res = send_kakao_file(room, files, caption=caption, keep_open=keep_open)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(0 if res.get("ok") else 1)
+
+    return False
+
+
 if __name__ == "__main__":
+    _handle_cli_command(sys.argv[1:])
     run_bridge_loop()
