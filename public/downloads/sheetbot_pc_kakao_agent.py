@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "2.8.0"
+AGENT_VERSION = "2.9.0"
 
 import base64
 import contextlib
@@ -43,6 +43,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
@@ -1434,6 +1436,516 @@ def execute_read_kakao_room(watcher, room_name: str, limit: int = 40) -> dict:
         "count": len(messages),
         "messages": messages,
     }
+
+
+# ============================================================================
+# 1-C. Phase B 원격 PC 액션 (EXCEL_APPEND / READ_LOCAL_DOC / ZIP_AND_SEND / CONVERT_TO_PDF / WATCH_FOLDER)
+# ============================================================================
+def _read_xlsx_without_openpyxl(xlsx_path: str, max_rows: int = 60) -> tuple[list[str], list[list[str]]]:
+    """openpyxl이 없어도 표준 zipfile + XML만으로 .xlsx 첫 시트 내용을 읽어내는 무의존 폴백"""
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        names = zf.namelist()
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in names:
+            root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in root.iter():
+                if si.tag.endswith("}si") or si.tag == "si":
+                    txt = "".join(t.text or "" for t in si.iter() if t.tag.endswith("}t") or t.tag == "t")
+                    shared.append(txt)
+        sheet_files = sorted(n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n))
+        if not sheet_files:
+            return [], []
+        sroot = ET.fromstring(zf.read(sheet_files[0]))
+        rows_out: list[list[str]] = []
+        for row_el in sroot.iter():
+            if not (row_el.tag.endswith("}row") or row_el.tag == "row"):
+                continue
+            vals: list[str] = []
+            for c in row_el:
+                if not (c.tag.endswith("}c") or c.tag == "c"):
+                    continue
+                ctype = c.attrib.get("t", "")
+                v_el = next((ch for ch in c if ch.tag.endswith("}v") or ch.tag == "v"), None)
+                if ctype == "inlineStr":
+                    val = "".join(t.text or "" for t in c.iter() if t.tag.endswith("}t") or t.tag == "t")
+                elif v_el is not None and v_el.text is not None:
+                    if ctype == "s":
+                        idx = int(v_el.text)
+                        val = shared[idx] if 0 <= idx < len(shared) else v_el.text
+                    else:
+                        val = v_el.text
+                else:
+                    val = ""
+                vals.append(str(val).strip())
+            if any(vals):
+                rows_out.append(vals)
+            if len(rows_out) >= max_rows:
+                break
+        return [os.path.basename(f) for f in sheet_files], rows_out
+
+
+def execute_read_local_doc(payload: dict) -> dict:
+    """허용 폴더 내 로컬 엑셀(.xlsx/.csv) 또는 텍스트 문서 내용을 추출해 AI 질의용으로 반환"""
+    raw_path = str(payload.get("filePath") or "").strip()
+    keyword = str(payload.get("keyword") or "").strip()
+    max_rows = max(10, min(int(payload.get("maxRows") or 60), 150))
+
+    target_path = ""
+    if raw_path:
+        ap = os.path.abspath(os.path.expanduser(raw_path))
+        if _is_within_sandbox(ap) and os.path.isfile(ap):
+            target_path = ap
+    if not target_path and keyword:
+        hits = search_local_files([keyword], folder_hint=str(payload.get("folderHint") or ""), max_results=5)
+        for h in hits:
+            if _is_within_sandbox(h["path"]) and os.path.isfile(h["path"]):
+                target_path = h["path"]
+                break
+
+    if not target_path:
+        return {"ok": False, "error": f"허용된 PC 폴더에서 '{keyword or raw_path}' 문서를 찾지 못했습니다."}
+
+    ext = os.path.splitext(target_path)[1].lower()
+    home = os.path.expanduser("~")
+    rel_path = os.path.relpath(target_path, home)
+    try:
+        if ext == ".xlsx":
+            rows_str: list[str] = []
+            sheet_names: list[str] = []
+            try:
+                import openpyxl  # type: ignore
+                wb = openpyxl.load_workbook(target_path, read_only=True, data_only=True)
+                sheet_names = list(wb.sheetnames)
+                ws = wb[sheet_names[0]]
+                for idx, r in enumerate(ws.iter_rows(values_only=True)):
+                    if idx >= max_rows:
+                        break
+                    cells = [str(c if c is not None else "").strip() for c in r]
+                    if any(cells):
+                        rows_str.append(" | ".join(cells))
+                wb.close()
+            except ImportError:
+                sheet_names, parsed_rows = _read_xlsx_without_openpyxl(target_path, max_rows=max_rows)
+                rows_str = [" | ".join(r) for r in parsed_rows]
+            content = "\n".join(rows_str)[:8000]
+            return {
+                "ok": True,
+                "fileName": os.path.basename(target_path),
+                "relPath": rel_path,
+                "sheets": sheet_names,
+                "rowCount": len(rows_str),
+                "content": content,
+            }
+        elif ext in (".csv", ".txt", ".md", ".json", ".log"):
+            raw = Path(target_path).read_bytes()
+            text = ""
+            for enc in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
+                try:
+                    text = raw.decode(enc)
+                    break
+                except UnicodeDecodeError:
+                    continue
+            if not text:
+                text = raw.decode("utf-8", errors="replace")
+            lines = text.splitlines()[:max_rows]
+            return {
+                "ok": True,
+                "fileName": os.path.basename(target_path),
+                "relPath": rel_path,
+                "rowCount": len(lines),
+                "content": "\n".join(lines)[:8000],
+            }
+        else:
+            return {
+                "ok": False,
+                "error": f"현재 원격 내용 조회는 .xlsx, .csv, .txt, .md, .json 형식을 지원합니다(대상: {ext}).",
+            }
+    except Exception as e:
+        return {"ok": False, "error": f"문서 읽기 오류: {e}"}
+
+
+def execute_excel_append(payload: dict) -> dict:
+    """파투 시트 행 데이터를 사내 로컬 .xlsx 또는 .csv 파일 맨 아래 행으로 안전하게 추가"""
+    import csv
+
+    raw_path = str(payload.get("filePath") or "").strip()
+    sheet_name = str(payload.get("sheetName") or "").strip()
+    row_data = payload.get("rowData") if isinstance(payload.get("rowData"), dict) else {}
+    if not row_data:
+        return {"ok": False, "error": "추가할 행 데이터(rowData)가 비어 있습니다."}
+
+    home = os.path.expanduser("~")
+    if not raw_path:
+        docs_dir = os.path.join(home, "OneDrive", "Documents") if os.path.isdir(os.path.join(home, "OneDrive", "Documents")) else os.path.join(home, "Documents")
+        raw_path = os.path.join(docs_dir, "파투보관함", "파투_자동연동장부.csv")
+
+    target_path = os.path.abspath(os.path.expanduser(raw_path))
+    if not _is_within_sandbox(target_path):
+        return {"ok": False, "error": "허용된 사용자 폴더 범위 밖의 엑셀 경로는 차단됩니다."}
+
+    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+    ext = os.path.splitext(target_path)[1].lower()
+    clean_row = {str(k): str(v if v is not None else "") for k, v in row_data.items() if not str(k).startswith("_")}
+
+    try:
+        if ext == ".csv":
+            exists = os.path.isfile(target_path) and os.path.getsize(target_path) > 0
+            headers: list[str] = list(clean_row.keys())
+            if exists:
+                with open(target_path, "r", encoding="utf-8-sig", newline="") as rf:
+                    reader = csv.reader(rf)
+                    first = next(reader, None)
+                    if first:
+                        headers = [h.strip() for h in first if h.strip()]
+                        for k in clean_row.keys():
+                            if k not in headers:
+                                headers.append(k)
+            with open(target_path, "a", encoding="utf-8-sig", newline="") as wf:
+                writer = csv.writer(wf)
+                if not exists:
+                    writer.writerow(headers)
+                writer.writerow([clean_row.get(h, "") for h in headers])
+            return {"ok": True, "filePath": target_path, "relPath": os.path.relpath(target_path, home), "format": "csv"}
+
+        if ext == ".xlsx":
+            try:
+                import openpyxl  # type: ignore
+            except ImportError:
+                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "openpyxl"], check=False, timeout=60)
+                import openpyxl  # type: ignore
+
+            if os.path.isfile(target_path):
+                wb = openpyxl.load_workbook(target_path)
+                ws = wb[sheet_name] if (sheet_name and sheet_name in wb.sheetnames) else wb.active
+                existing_headers = [str(c.value or "").strip() for c in ws[1]] if ws.max_row >= 1 else []
+                if not any(existing_headers):
+                    existing_headers = list(clean_row.keys())
+                    ws.append(existing_headers)
+                else:
+                    for k in clean_row.keys():
+                        if k not in existing_headers:
+                            existing_headers.append(k)
+                            ws.cell(row=1, column=len(existing_headers), value=k)
+                ws.append([clean_row.get(h, "") for h in existing_headers])
+            else:
+                wb = openpyxl.Workbook()
+                ws = wb.active
+                if sheet_name:
+                    ws.title = sheet_name[:31]
+                headers = list(clean_row.keys())
+                ws.append(headers)
+                ws.append([clean_row.get(h, "") for h in headers])
+            wb.save(target_path)
+            wb.close()
+            return {"ok": True, "filePath": target_path, "relPath": os.path.relpath(target_path, home), "format": "xlsx"}
+
+        return {"ok": False, "error": f"지원하지 않는 장부 형식입니다({ext}). .xlsx 또는 .csv를 지정해 주세요."}
+    except Exception as e:
+        return {"ok": False, "error": f"로컬 엑셀 행 추가 오류: {e}"}
+
+
+def execute_convert_to_pdf(payload: dict) -> dict:
+    """로컬 .xlsx / .docx / .html 파일을 PDF로 변환하고, roomName 지정 시 카톡으로 즉시 발송"""
+    raw_path = str(payload.get("filePath") or "").strip()
+    keyword = str(payload.get("keyword") or "").strip()
+    room_name = str(payload.get("roomName") or "").strip()
+    message = str(payload.get("message") or "").strip()
+
+    target_path = ""
+    if raw_path:
+        ap = os.path.abspath(os.path.expanduser(raw_path))
+        if _is_within_sandbox(ap) and os.path.isfile(ap):
+            target_path = ap
+    if not target_path and keyword:
+        hits = search_local_files([keyword], max_results=5)
+        for h in hits:
+            if _is_within_sandbox(h["path"]) and os.path.isfile(h["path"]):
+                target_path = h["path"]
+                break
+    if not target_path:
+        return {"ok": False, "error": f"PDF로 변환할 파일을 찾지 못했습니다: {keyword or raw_path}"}
+
+    ext = os.path.splitext(target_path)[1].lower()
+    stem = os.path.splitext(os.path.basename(target_path))[0]
+    tmp_dir = tempfile.mkdtemp(prefix="fts_pdf_")
+    pdf_path = os.path.join(tmp_dir, f"{stem}.pdf")
+
+    try:
+        if ext == ".pdf":
+            pdf_path = target_path
+        elif ext in (".html", ".htm"):
+            converted = False
+            for browser_exe in (
+                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            ):
+                if os.path.isfile(browser_exe):
+                    subprocess.run(
+                        [browser_exe, "--headless", "--disable-gpu", f"--print-to-pdf={pdf_path}", f"file:///{target_path.replace(os.sep, '/')}"],
+                        timeout=20,
+                        capture_output=True,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+                    )
+                    if os.path.isfile(pdf_path) and os.path.getsize(pdf_path) > 100:
+                        converted = True
+                        break
+            if not converted:
+                return {"ok": False, "error": "HTML→PDF 변환용 Edge/Chrome을 찾지 못했습니다."}
+        elif ext in (".xlsx", ".xls", ".docx", ".doc") and sys.platform == "win32":
+            esc_in = target_path.replace("'", "''")
+            esc_out = pdf_path.replace("'", "''")
+            if ext in (".xlsx", ".xls"):
+                ps = (
+                    f"$app = New-Object -ComObject Excel.Application; $app.Visible = $false; $app.DisplayAlerts = $false; "
+                    f"try {{ $wb = $app.Workbooks.Open('{esc_in}', 0, $true); $wb.ExportAsFixedFormat(0, '{esc_out}'); $wb.Close($false) }} "
+                    f"finally {{ $app.Quit() }}"
+                )
+            else:
+                ps = (
+                    f"$app = New-Object -ComObject Word.Application; $app.Visible = $false; "
+                    f"try {{ $doc = $app.Documents.Open('{esc_in}', $false, $true); $doc.ExportAsFixedFormat('{esc_out}', 17); $doc.Close($false) }} "
+                    f"finally {{ $app.Quit() }}"
+                )
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", ps],
+                capture_output=True,
+                text=True,
+                timeout=35,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+            )
+            if not os.path.isfile(pdf_path) or os.path.getsize(pdf_path) < 100:
+                return {"ok": False, "error": f"Office PDF 변환 실패(Excel/Word 설치 필요): {(proc.stderr or '')[:160]}"}
+        else:
+            return {"ok": False, "error": f"PDF 변환을 지원하지 않는 파일 형식입니다: {ext}"}
+
+        if room_name:
+            send_res = send_kakao_file(room_name, [pdf_path], caption=message or f"{os.path.basename(pdf_path)} PDF 변환 파일 전달드립니다.")
+            return {
+                "ok": bool(send_res.get("ok")),
+                "pdfName": os.path.basename(pdf_path),
+                "sentToRoom": room_name,
+                "error": send_res.get("error", ""),
+            }
+
+        # roomName 미지정 시 원본과 같은 폴더에 저장
+        saved_dest = os.path.join(os.path.dirname(target_path), f"{stem}.pdf")
+        if saved_dest != pdf_path:
+            shutil.copy2(pdf_path, saved_dest)
+        return {"ok": True, "pdfName": os.path.basename(saved_dest), "savedPath": saved_dest}
+    except Exception as e:
+        return {"ok": False, "error": f"PDF 변환 오류: {e}"}
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def execute_zip_and_send(payload: dict) -> dict:
+    """복수 로컬 파일을 ZIP으로 압축해 지정 카카오톡 대화방으로 발송"""
+    room_name = str(payload.get("roomName") or "").strip()
+    message = str(payload.get("message") or "").strip()
+    zip_name = re.sub(r'[<>:"/\\|?*]', "_", str(payload.get("zipName") or "파투_증빙모음")).strip() or "파투_증빙모음"
+    if not zip_name.lower().endswith(".zip"):
+        zip_name += ".zip"
+
+    paths: list[str] = []
+    for p in (payload.get("filePaths") or []):
+        ap = os.path.abspath(os.path.expanduser(str(p).strip()))
+        if _is_within_sandbox(ap) and os.path.isfile(ap) and ap not in paths:
+            paths.append(ap)
+
+    if not paths and payload.get("searchKeywords"):
+        hits = search_local_files(payload.get("searchKeywords"), folder_hint=str(payload.get("folderHint") or ""), max_results=int(payload.get("maxFiles") or 10))
+        for h in hits:
+            if _is_within_sandbox(h["path"]) and os.path.isfile(h["path"]) and h["path"] not in paths:
+                paths.append(h["path"])
+
+    if not paths:
+        return {"ok": False, "error": "압축할 파일을 허용 폴더에서 찾지 못했습니다."}
+    if not room_name:
+        return {"ok": False, "error": "압축 파일을 보낼 카톡 대화방 이름이 필요합니다."}
+
+    tmp_dir = tempfile.mkdtemp(prefix="fts_zip_")
+    zip_path = os.path.join(tmp_dir, zip_name)
+    try:
+        used_names: set[str] = set()
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for p in paths[:20]:
+                bn = os.path.basename(p)
+                arc = bn
+                idx = 1
+                while arc in used_names:
+                    stem, ext = os.path.splitext(bn)
+                    arc = f"{stem}_{idx}{ext}"
+                    idx += 1
+                used_names.add(arc)
+                zf.write(p, arcname=arc)
+        send_res = send_kakao_file(
+            room_name,
+            [zip_path],
+            caption=message or f"{zip_name} ({len(used_names)}개 파일 압축) 전달드립니다.",
+        )
+        return {
+            "ok": bool(send_res.get("ok")),
+            "zipName": zip_name,
+            "fileCount": len(used_names),
+            "files": sorted(used_names),
+            "sentToRoom": room_name,
+            "error": send_res.get("error", ""),
+        }
+    except Exception as e:
+        return {"ok": False, "error": f"ZIP 압축 발송 오류: {e}"}
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+WATCH_ALLOWED_EXTS = {".pdf", ".jpg", ".jpeg", ".png", ".xlsx", ".xls", ".csv", ".docx", ".txt", ".hwp"}
+
+
+class LocalFolderAutoUploader:
+    """지정된 로컬 스캔/드롭 폴더를 감시하여 새 파일을 파투(FileToSheet)로 자동 업로드합니다."""
+
+    def __init__(self, fts_server_url: str, phone: str, pc_name: str, ssl_ctx):
+        self.fts_server_url = fts_server_url.rstrip("/")
+        self.phone = phone
+        self.pc_name = pc_name
+        self.ssl_ctx = ssl_ctx
+        self.state_path = app_home() / "watch_folder_seen.json"
+        self.seen: dict[str, str] = self._load_seen()
+        self.folders: list[str] = self._load_watch_folders()
+
+    def _load_seen(self) -> dict[str, str]:
+        try:
+            if self.state_path.exists():
+                data = json.loads(self.state_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return {str(k): str(v) for k, v in data.items()}
+        except Exception:
+            pass
+        return {}
+
+    def _save_seen(self) -> None:
+        try:
+            self.state_path.write_text(json.dumps(self.seen, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _load_watch_folders(self) -> list[str]:
+        cfg = load_saved_config()
+        raw = cfg.get("watchFolders")
+        out: list[str] = []
+        if isinstance(raw, list):
+            for p in raw:
+                ap = os.path.abspath(os.path.expanduser(str(p).strip()))
+                if _is_within_sandbox(ap) and ap not in out:
+                    out.append(ap)
+        return out
+
+    def manage(self, payload: dict) -> dict:
+        op = str(payload.get("op") or "list").lower().strip()
+        raw_folder = str(payload.get("folderPath") or "").strip()
+        cfg = load_saved_config()
+
+        if op == "add" and raw_folder:
+            ap = os.path.abspath(os.path.expanduser(raw_folder))
+            if not _is_within_sandbox(ap):
+                return {"ok": False, "error": "허용된 사용자 폴더 범위(문서/바탕화면/다운로드)만 감시 등록할 수 있습니다."}
+            os.makedirs(ap, exist_ok=True)
+            if ap not in self.folders:
+                self.folders.append(ap)
+                cfg["watchFolders"] = self.folders
+                save_config(cfg)
+            return {"ok": True, "op": "add", "folders": list(self.folders)}
+
+        if op == "remove" and raw_folder:
+            ap = os.path.abspath(os.path.expanduser(raw_folder))
+            self.folders = [f for f in self.folders if os.path.normcase(f) != os.path.normcase(ap)]
+            cfg["watchFolders"] = self.folders
+            save_config(cfg)
+            return {"ok": True, "op": "remove", "folders": list(self.folders)}
+
+        return {"ok": True, "op": "list", "folders": list(self.folders)}
+
+    def _upload_file_to_fts(self, file_path: Path) -> bool:
+        if not self.phone or not self.fts_server_url:
+            return False
+        try:
+            data = file_path.read_bytes()
+            if not data or len(data) > 20 * 1024 * 1024:
+                return False
+            mime = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+            boundary = f"----FtsWatch{uuid.uuid4().hex[:12]}"
+            parts: list[bytes] = []
+            fields = {
+                "phone": self.phone,
+                "roomName": f"PC폴더감시({file_path.parent.name})",
+                "senderName": self.pc_name,
+                "messageType": "파일",
+                "direction": "수신",
+                "source": "WATCH_FOLDER",
+                "sentAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            for k, v in fields.items():
+                parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8"))
+            parts.append(
+                f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file_path.name}"\r\nContent-Type: {mime}\r\n\r\n'.encode("utf-8")
+                + data + b"\r\n"
+            )
+            parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+            body = b"".join(parts)
+            req = urllib.request.Request(
+                f"{self.fts_server_url}/api/staging/kakao-media",
+                data=body,
+                method="POST",
+                headers={
+                    "Content-Type": f"multipart/form-data; boundary={boundary}",
+                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=25, context=self.ssl_ctx) as resp:
+                return 200 <= resp.status < 300
+        except Exception:
+            return False
+
+    def scan_once(self) -> None:
+        if not self.folders:
+            return
+        dirty = False
+        for folder in list(self.folders):
+            if not os.path.isdir(folder):
+                continue
+            try:
+                for entry in os.scandir(folder):
+                    if not entry.is_file():
+                        continue
+                    p = Path(entry.path)
+                    if p.suffix.lower() not in WATCH_ALLOWED_EXTS:
+                        continue
+                    st = entry.stat()
+                    sig = f"{st.st_size}:{int(st.st_mtime)}"
+                    key = os.path.normcase(str(p))
+                    if self.seen.get(key) == sig:
+                        continue
+                    if self._upload_file_to_fts(p):
+                        self.seen[key] = sig
+                        dirty = True
+                        ts = time.strftime("%H:%M:%S")
+                        print(f"[{ts}] 📂 [폴더감시→파투적재] {p.name} 업로드 완료!")
+            except Exception:
+                continue
+        if dirty:
+            self._save_seen()
+
+    def start_background_thread(self) -> None:
+        def _loop():
+            while True:
+                try:
+                    self.scan_once()
+                except Exception:
+                    pass
+                time.sleep(5.0)
+
+        t = threading.Thread(target=_loop, daemon=True)
+        t.start()
 
 
 # ============================================================================
@@ -3491,6 +4003,10 @@ def run_bridge_loop():
     watcher = KakaoNativeLiveWatcher(server_url, fts_server_url, email, phone, code, pc_name, ssl_ctx)
     watcher.start_background_thread()
 
+    # 지정 스캔/드롭 폴더 감시 → 파투 자동 업로드 백그라운드 스레드 기동 (v2.9)
+    folder_uploader = LocalFolderAutoUploader(fts_server_url, phone, pc_name, ssl_ctx)
+    folder_uploader.start_background_thread()
+
     def _collect_pc_rooms(limit: int = 200) -> list[dict]:
         seen: set[str] = set()
         out: list[dict] = []
@@ -3671,7 +4187,17 @@ def run_bridge_loop():
                         time.sleep(0.5)
                 continue
 
-            if job_type in ("PC_HEALTH", "SAVE_LOCAL_FILE", "PRINT_FILE", "READ_KAKAO_ROOM"):
+            if job_type in (
+                "PC_HEALTH",
+                "SAVE_LOCAL_FILE",
+                "PRINT_FILE",
+                "READ_KAKAO_ROOM",
+                "EXCEL_APPEND",
+                "READ_LOCAL_DOC",
+                "ZIP_AND_SEND",
+                "CONVERT_TO_PDF",
+                "WATCH_FOLDER",
+            ):
                 action_payload = job.get("actionPayload") if isinstance(job.get("actionPayload"), dict) else {}
                 ts = time.strftime("%H:%M:%S")
                 print(f"[{ts}] ⚙️ 원격 PC 액션 수신 ➔ {job_type}")
@@ -3681,6 +4207,7 @@ def run_bridge_loop():
                 try:
                     if job_type == "PC_HEALTH":
                         res_data = execute_pc_health(watcher, rooms_count=len(_collect_pc_rooms(200)))
+                        res_data["watchFolders"] = list(folder_uploader.folders)
                         act_ok = True
                     elif job_type == "SAVE_LOCAL_FILE":
                         res_data = execute_save_local_file(action_payload, ssl_ctx=ssl_ctx)
@@ -3696,6 +4223,26 @@ def run_bridge_loop():
                             room_name=str(action_payload.get("roomName") or job.get("roomName") or ""),
                             limit=int(action_payload.get("limit") or 40),
                         )
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "EXCEL_APPEND":
+                        res_data = execute_excel_append(action_payload)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "READ_LOCAL_DOC":
+                        res_data = execute_read_local_doc(action_payload)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "ZIP_AND_SEND":
+                        res_data = execute_zip_and_send(action_payload)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "CONVERT_TO_PDF":
+                        res_data = execute_convert_to_pdf(action_payload)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "WATCH_FOLDER":
+                        res_data = folder_uploader.manage(action_payload)
                         act_ok = bool(res_data.get("ok"))
                         act_err = str(res_data.get("error") or "")
                 except Exception as act_ex:
@@ -3850,6 +4397,13 @@ def _handle_cli_command(argv: list[str]) -> bool:
         rooms = [w["title"] for w in list_chat_windows()]
         print(json.dumps({"ready": ready, "detail": detail, "openRooms": rooms}, ensure_ascii=False, indent=2))
         sys.exit(0 if ready else 1)
+
+    if "--read-doc" in argv:
+        idx = argv.index("--read-doc")
+        kw = argv[idx + 1] if idx + 1 < len(argv) else ""
+        res = execute_read_local_doc({"keyword": kw})
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(0 if res.get("ok") else 1)
 
     if "--health" in argv:
         info = execute_pc_health()

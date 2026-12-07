@@ -362,7 +362,7 @@ ${learningContext.promptContextText}
 
 위 입력을 분석하여 순수 JSON으로만 응답하세요 (마크다운 코드블록 금지):
 {
-  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "PC_HEALTH" | "READ_KAKAO_ROOM" | "GENERAL_ASSIST",
+  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "PC_HEALTH" | "READ_KAKAO_ROOM" | "READ_LOCAL_DOC" | "ZIP_AND_SEND" | "CONVERT_TO_PDF" | "WATCH_FOLDER" | "GENERAL_ASSIST",
   "targetName": "고객명, 카카오톡 대화방명 또는 대상자",
   "targetPhone": "전화번호",
   "targetEmail": "수신자 이메일 주소",
@@ -394,6 +394,10 @@ ${learningContext.promptContextText}
 - 카톡 보내기/답장은 KAKAO_DISPATCH(특정 상대방 이름이 없으면 targetName="", 이름 뒤 '카톡'/'카톡방'/'님' 제거), 문자 발송은 SMS_DISPATCH, 할일 추가/상태 변경은 SHEET_WRITE.
 - 내 PC 상태·디스크 용량·프린터 목록·카톡 브리지 연결 상태 확인 요청은 actionType="PC_HEALTH".
 - 특정 카톡방의 최근 대화를 읽어 요약/정리해달라는 요청("조현화 방 대화 요약해줘", "OO 카톡 최근 내용 정리해줘")은 actionType="READ_KAKAO_ROOM", targetName="순수 대화방/상대방명".
+- 내 PC에 있는 엑셀/CSV/텍스트 파일 내용을 읽고 분석·질의하는 요청("내 PC 은행거래내역.xlsx에서 잔액 알려줘")은 actionType="READ_LOCAL_DOC", driveFileKeyword="파일명/키워드".
+- 내 PC의 여러 파일을 ZIP으로 압축해서 카톡으로 보내달라는 요청은 actionType="ZIP_AND_SEND", driveFileKeyword="파일 키워드", targetName="순수 대화방/상대방명".
+- 내 PC의 엑셀/워드/HTML 파일을 PDF로 변환해 저장하거나 카톡으로 보내달라는 요청은 actionType="CONVERT_TO_PDF", driveFileKeyword="파일명/키워드", targetName="카톡방명(없으면 '')".
+- 내 PC 스캔/특정 폴더 감시 등록·해제·목록 조회 요청은 actionType="WATCH_FOLDER", driveFolderKeyword="폴더 경로(목록 조회면 '')".
 - 모든 시트 검색·조회는 SHEET_QUERY (파투 시트 전용).`;
 
       const aiRes = await callAiCaller(planningPrompt, {
@@ -1649,6 +1653,136 @@ ${sampleDataTexts.join("\n\n---\n\n")}
           status: "FAILED",
           error: readRes.error || readRes.resultData?.error,
         };
+      }
+    } else if (plan.actionType === "READ_LOCAL_DOC") {
+      // (9) 내 PC 로컬 엑셀(.xlsx/.csv)/텍스트 파일 원격 조회 → AI 분석 응답 (READ_LOCAL_DOC)
+      const kw = String(plan.driveFileKeyword || (plan.queryKeywords || [])[0] || "").trim();
+      const docRes = await enqueueAndAwaitPcActionJob({
+        userEmail: cleanEmail,
+        phoneNumber: cleanPhone,
+        jobType: "READ_LOCAL_DOC",
+        actionPayload: { keyword: kw, folderHint: String(plan.driveFolderKeyword || ""), maxRows: 80 },
+        timeoutMs: 14_000,
+      });
+
+      if (docRes.ok && docRes.resultData?.content) {
+        const d = docRes.resultData;
+        let aiAnswer = "";
+        try {
+          const ansRes = await callAiCaller(
+            `사용자가 내 PC 파일 '${d.fileName}' (${d.relPath || ""})에 대해 다음과 같이 질문했습니다:\n"${command}"\n\n[파일 내용 (상위 ${d.rowCount || 0}행)]\n${String(d.content).slice(0, 7500)}\n\n위 데이터를 근거로 정확하고 보기 좋게 한국어로 답변해 주세요.`,
+            { model: FAST_COPILOT_MODEL, temperature: 0.1, maxOutputTokens: 700 }
+          );
+          aiAnswer = unwrapAiCallerText(ansRes);
+        } catch {}
+        plan.explanation =
+          `📊 내 PC 문서 '${d.fileName}' AI 분석 결과\n` +
+          (d.relPath ? `• 위치: ${d.relPath}\n\n` : "\n") +
+          (aiAnswer || String(d.content).slice(0, 800));
+        plan.spokenResult = `내 PC의 ${d.fileName} 파일을 분석했습니다.`;
+        executionDetails = { type: "READ_LOCAL_DOC", status: "SUCCESS", fileName: d.fileName, relPath: d.relPath };
+      } else {
+        isSuccess = false;
+        plan.explanation = `⚠️ 내 PC 문서 조회에 실패했습니다: ${docRes.error || docRes.resultData?.error || "파일을 찾지 못했습니다."}`;
+        plan.spokenResult = "내 PC에서 해당 문서를 읽지 못했습니다.";
+        executionDetails = { type: "READ_LOCAL_DOC", status: "FAILED", error: docRes.error };
+      }
+    } else if (plan.actionType === "ZIP_AND_SEND" || plan.actionType === "CONVERT_TO_PDF") {
+      // (10) 복수 파일 ZIP 압축 카톡 발송 / Office→PDF 변환 후 카톡 발송 (실제 카톡방 AI 의미 매칭 포함)
+      let targetRoom = String(plan.targetName || plan.queryTargetEntity || "")
+        .replace(/(?:카카오톡방|카카오톡|카톡방|카톡|대화방|톡방)(?:으로|에|한테)?$/i, "")
+        .replace(/\s*님$/i, "")
+        .trim();
+
+      const syncedRooms = getUserPcKakaoRooms(cleanEmail, cleanPhone);
+      if (syncedRooms.length > 0 && targetRoom) {
+        const exact = syncedRooms.find((r) => r.name.trim().toLowerCase() === targetRoom.toLowerCase());
+        if (!exact) {
+          try {
+            const rRes = await callAiCaller(
+              `사용자 명령: "${command}"\n추정 대상: "${targetRoom}"\n실제 PC 카톡방/친구 목록: ${JSON.stringify(
+                syncedRooms.slice(0, 100).map((r) => r.name)
+              )}\n가장 일치하는 실제 이름 1개를 순수 JSON으로 반환하세요: {"matchedRoomName": ""}`,
+              { model: FAST_COPILOT_MODEL, temperature: 0.0, maxOutputTokens: 120 }
+            );
+            const matched = String(unwrapAiCallerJson(rRes)?.matchedRoomName || "").trim();
+            if (matched && syncedRooms.some((r) => r.name === matched)) targetRoom = matched;
+          } catch {}
+        }
+      }
+
+      const kw = String(plan.driveFileKeyword || (plan.queryKeywords || [])[0] || "").trim();
+      const jobType = plan.actionType === "ZIP_AND_SEND" ? "ZIP_AND_SEND" : "CONVERT_TO_PDF";
+      const actRes = await enqueueAndAwaitPcActionJob({
+        userEmail: cleanEmail,
+        phoneNumber: cleanPhone,
+        jobType,
+        actionPayload:
+          jobType === "ZIP_AND_SEND"
+            ? {
+                searchKeywords: [kw, ...(plan.queryKeywords || [])].filter(Boolean).slice(0, 5),
+                folderHint: String(plan.driveFolderKeyword || ""),
+                roomName: targetRoom,
+                zipName: `${kw || "파투_증빙모음"}.zip`,
+                message: String(plan.messageText || ""),
+              }
+            : {
+                keyword: kw,
+                roomName: targetRoom,
+                message: String(plan.messageText || ""),
+              },
+        timeoutMs: 25_000,
+      });
+
+      if (actRes.ok && actRes.resultData) {
+        const d = actRes.resultData;
+        if (jobType === "ZIP_AND_SEND") {
+          plan.explanation = `📦 내 PC에서 파일 ${d.fileCount || 0}개를 '${d.zipName}'으로 압축해 [${d.sentToRoom || targetRoom}] 카톡방으로 발송 완료했습니다!`;
+          plan.spokenResult = `${d.fileCount || 0}개 파일을 압축해 ${targetRoom}님께 카톡으로 전송했습니다.`;
+        } else {
+          plan.explanation = targetRoom
+            ? `📄 '${d.pdfName}' PDF 변환 및 [${targetRoom}] 카톡방 발송을 완료했습니다!`
+            : `📄 '${d.pdfName}' PDF 변환 및 저장을 완료했습니다! (${d.savedPath || ""})`;
+          plan.spokenResult = `${d.pdfName || "파일"} PDF 변환 작업이 완료되었습니다.`;
+        }
+        executionDetails = { type: jobType, status: "SUCCESS", data: d };
+      } else {
+        isSuccess = false;
+        plan.explanation = `⚠️ ${jobType} 실행에 실패했습니다: ${actRes.error || actRes.resultData?.error || "내 PC 브리지 상태를 확인해 주세요."}`;
+        plan.spokenResult = "요청하신 PC 문서 작업에 실패했습니다.";
+        executionDetails = { type: jobType, status: "FAILED", error: actRes.error };
+      }
+    } else if (plan.actionType === "WATCH_FOLDER") {
+      // (11) 내 PC 스캔/드롭 폴더 감시 등록·해제·목록 조회 (WATCH_FOLDER)
+      const folderPath = String(plan.driveFolderKeyword || "").trim();
+      const op = /(해제|삭제|제거|중지)/.test(command)
+        ? "remove"
+        : folderPath
+        ? "add"
+        : "list";
+      const wfRes = await enqueueAndAwaitPcActionJob({
+        userEmail: cleanEmail,
+        phoneNumber: cleanPhone,
+        jobType: "WATCH_FOLDER",
+        actionPayload: { op, folderPath },
+        timeoutMs: 10_000,
+      });
+
+      if (wfRes.ok && wfRes.resultData) {
+        const list: string[] = Array.isArray(wfRes.resultData.folders) ? wfRes.resultData.folders : [];
+        plan.explanation =
+          `📂 내 PC 자동 적재 감시 폴더 (${list.length}개)\n` +
+          (list.length > 0
+            ? list.map((f, i) => `${i + 1}. ${f}`).join("\n")
+            : "• 등록된 감시 폴더가 없습니다. (예: '바탕화면\\스캔 폴더 감시 등록해줘')") +
+          `\n\n감시 폴더에 스캔·문서 파일이 들어오면 자동으로 파투에 업로드됩니다.`;
+        plan.spokenResult = `내 PC 감시 폴더 설정이 완료되었습니다. 현재 ${list.length}개 폴더를 감시 중입니다.`;
+        executionDetails = { type: "WATCH_FOLDER", status: "SUCCESS", folders: list };
+      } else {
+        isSuccess = false;
+        plan.explanation = `⚠️ 감시 폴더 설정 실패: ${wfRes.error || wfRes.resultData?.error || ""}`;
+        plan.spokenResult = "감시 폴더 설정에 실패했습니다.";
+        executionDetails = { type: "WATCH_FOLDER", status: "FAILED", error: wfRes.error };
       }
     } else {
       // 일반 지원

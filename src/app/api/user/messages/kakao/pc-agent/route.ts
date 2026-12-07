@@ -454,7 +454,17 @@ export async function POST(req: NextRequest) {
           { status: 401 }
         );
       }
-      const allowedTypes = new Set(["PC_HEALTH", "SAVE_LOCAL_FILE", "PRINT_FILE", "READ_KAKAO_ROOM"]);
+      const allowedTypes = new Set([
+        "PC_HEALTH",
+        "SAVE_LOCAL_FILE",
+        "PRINT_FILE",
+        "READ_KAKAO_ROOM",
+        "EXCEL_APPEND",
+        "READ_LOCAL_DOC",
+        "ZIP_AND_SEND",
+        "CONVERT_TO_PDF",
+        "WATCH_FOLDER",
+      ]);
       const jobType = String(body.jobType || "").trim().toUpperCase();
       if (!allowedTypes.has(jobType)) {
         return NextResponse.json(

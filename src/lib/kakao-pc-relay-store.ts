@@ -38,7 +38,12 @@ export type PcActionJobType =
   | "PC_HEALTH"
   | "SAVE_LOCAL_FILE"
   | "PRINT_FILE"
-  | "READ_KAKAO_ROOM";
+  | "READ_KAKAO_ROOM"
+  | "EXCEL_APPEND"
+  | "READ_LOCAL_DOC"
+  | "ZIP_AND_SEND"
+  | "CONVERT_TO_PDF"
+  | "WATCH_FOLDER";
 
 export interface KakaoPcDispatchJob {
   jobId: string;
