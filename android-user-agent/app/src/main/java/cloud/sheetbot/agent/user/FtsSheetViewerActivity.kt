@@ -65,6 +65,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         const val EXTRA_SHEET_NAME = "extra_sheet_name"
         const val EXTRA_TOKEN = "extra_token"
         const val EXTRA_PROJECT_ID = "extra_project_id"
+        const val EXTRA_BUSINESS_ID = "extra_business_id"
         const val EXTRA_PHONE_NUMBER = "extra_phone_number"
         const val EXTRA_AUTO_OPEN_INGEST = "extra_auto_open_ingest"
         const val EXTRA_INITIAL_APPROVAL_FILTER = "extra_initial_approval_filter"
@@ -77,6 +78,9 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     private lateinit var btnToggleViewMode: TextView
     private lateinit var btnRefreshSheet: TextView
     private lateinit var btnOpenFtsWeb: TextView
+    private lateinit var layoutBusinessBar: LinearLayout
+    private lateinit var viewBusinessDivider: View
+    private lateinit var layoutBusinessTabs: LinearLayout
     private lateinit var layoutProjectTabs: LinearLayout
     private lateinit var layoutSheetTabs: LinearLayout
     private lateinit var etSearchRows: EditText
@@ -105,9 +109,11 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     private var currentSheetName: String = ""
     private var currentToken: String = ""
     private var currentProjectId: String = ""
+    private var currentBusinessId: String = ""
     private var currentPhoneNumber: String = ""
     private var currentProjectName: String = "시트봇 연동 장부"
 
+    private var allBusinesses: List<FileToSheetClient.FtsBusinessUnitInfo> = emptyList()
     private var allProjects: List<FileToSheetClient.FtsWorkspaceProjectInfo> = emptyList()
     private var currentHeaders: List<String> = emptyList()
     private var allRows: List<JSONObject> = emptyList()
@@ -153,8 +159,16 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             ?: FileToSheetClient.resolveSheetSpec(currentSheetType)?.sheetName
             ?: ""
         currentToken = intent.getStringExtra(EXTRA_TOKEN).orEmpty()
-        currentProjectId = intent.getStringExtra(EXTRA_PROJECT_ID)?.takeIf { it.isNotBlank() }
+        val explicitProjectId = intent.getStringExtra(EXTRA_PROJECT_ID)?.trim().orEmpty()
+        val explicitBusinessId = intent.getStringExtra(EXTRA_BUSINESS_ID)?.trim().orEmpty()
+        currentProjectId = explicitProjectId.takeIf { it.isNotBlank() }
             ?: prefs.ftsProjectId.orEmpty()
+        // 특정 프로젝트로 직접 진입한 경우가 아니면 마지막으로 선택한 사업장을 복원
+        currentBusinessId = when {
+            explicitBusinessId.isNotBlank() -> explicitBusinessId
+            explicitProjectId.isNotBlank() || currentSheetName.isNotBlank() -> ""
+            else -> prefs.ftsSelectedBusinessId.orEmpty()
+        }
         currentPhoneNumber = intent.getStringExtra(EXTRA_PHONE_NUMBER)?.takeIf { it.isNotBlank() }
             ?: prefs.ftsPhoneNumber?.replace("[^0-9]".toRegex(), "").orEmpty()
         autoOpenIngestPending = intent.getBooleanExtra(EXTRA_AUTO_OPEN_INGEST, false)
@@ -176,6 +190,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         loadWorkspaceData(
             targetProjectId = currentProjectId.takeIf { it.isNotBlank() },
             targetSheetName = currentSheetName.takeIf { it.isNotBlank() },
+            targetBusinessId = currentBusinessId.takeIf { it.isNotBlank() },
             allowAutoEnsure = true
         )
     }
@@ -215,6 +230,9 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         btnToggleViewMode = findViewById(R.id.btnToggleViewMode)
         btnRefreshSheet = findViewById(R.id.btnRefreshSheet)
         btnOpenFtsWeb = findViewById(R.id.btnOpenFtsWeb)
+        layoutBusinessBar = findViewById(R.id.layoutBusinessBar)
+        viewBusinessDivider = findViewById(R.id.viewBusinessDivider)
+        layoutBusinessTabs = findViewById(R.id.layoutBusinessTabs)
         layoutProjectTabs = findViewById(R.id.layoutProjectTabs)
         layoutSheetTabs = findViewById(R.id.layoutSheetTabs)
         etSearchRows = findViewById(R.id.etSearchRows)
@@ -302,6 +320,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             loadWorkspaceData(
                 targetProjectId = currentProjectId.takeIf { it.isNotBlank() },
                 targetSheetName = currentSheetName.takeIf { it.isNotBlank() },
+                targetBusinessId = currentBusinessId.takeIf { it.isNotBlank() },
                 forceRefresh = true
             )
         }
@@ -387,13 +406,14 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     }
 
     /**
-     * 📂 전체 프로젝트 목록 및 선택된 프로젝트/시트 데이터 로드
+     * 📂 전체 프로젝트 목록 및 선택된 사업장/프로젝트/시트 데이터 로드
      */
     private fun loadWorkspaceData(
         targetProjectId: String?,
         targetSheetName: String?,
         forceRefresh: Boolean = false,
-        allowAutoEnsure: Boolean = false
+        allowAutoEnsure: Boolean = false,
+        targetBusinessId: String? = currentBusinessId.takeIf { it.isNotBlank() }
     ) {
         loadJob?.cancel()
         val displayProj = currentProjectName.ifBlank { "파일투시트" }
@@ -417,7 +437,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     phoneNumber = currentPhoneNumber,
                     targetProjectId = targetProjectId,
                     targetSheetName = targetSheetName,
-                    forceRefresh = forceRefresh
+                    forceRefresh = forceRefresh,
+                    targetBusinessId = targetBusinessId
                 )
 
                 // 🛡️ 카드 대장 최초 진입 시(allowAutoEnsure=true) 요청한 특정 대장(예: 부재중전화대장, 모바일명함발송대장 등)이
@@ -461,7 +482,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                             phoneNumber = currentPhoneNumber,
                             targetProjectId = ensuredProjectId,
                             targetSheetName = ensuredSheetName,
-                            forceRefresh = true
+                            forceRefresh = true,
+                            targetBusinessId = targetBusinessId
                         )
                     }
                 }
@@ -470,7 +492,10 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     CardInlineLoadingHelper.hide(layoutViewerInlineLoading)
                     hideCenterLoading()
 
+                    allBusinesses = wsRes.businesses
                     allProjects = wsRes.projects
+                    currentBusinessId = wsRes.activeBusinessId
+                    prefs.ftsSelectedBusinessId = currentBusinessId
                     currentProjectId = wsRes.activeProjectId
                     currentProjectName = wsRes.activeProjectName
                     currentSheetName = wsRes.activeSheetName
@@ -480,10 +505,10 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                     // 최신 항목이 위에 오도록 역순 정렬 (_rawRowIndex는 보존됨)
                     allRows = wsRes.rows.reversed()
 
-                    tvViewerTitle.text = "📊 ${currentSheetName.ifBlank { currentProjectName }}"
-                    tvViewerSubtitle.text = "📁 $currentProjectName • 총 ${allRows.size}건 (프로젝트 ${allProjects.size}개)"
+                    updateHeaderTitles()
                     updateIngestButtonForCurrentSheet()
 
+                    renderBusinessTabs()
                     renderProjectTabs()
                     renderSheetTabs()
                     updateApprovalFilterChipStyles()
@@ -562,13 +587,178 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 🏢 현재 선택된 사업장 스코프에 속하는 프로젝트 목록을 반환합니다.
+     */
+    private fun getVisibleProjects(): List<FileToSheetClient.FtsWorkspaceProjectInfo> {
+        if (currentBusinessId.isBlank() || currentBusinessId == FileToSheetClient.ALL_BUSINESS_ID) {
+            return allProjects
+        }
+        return allProjects.filter { it.businessId == currentBusinessId }
+    }
+
+    private fun getBusinessNameById(businessId: String): String {
+        if (businessId == FileToSheetClient.ALL_BUSINESS_ID) return "전체 사업장"
+        return allBusinesses.firstOrNull { it.uuid == businessId }?.businessName ?: "기본 사업장"
+    }
+
+    private fun updateHeaderTitles() {
+        val visibleProjects = getVisibleProjects()
+        val bizName = getBusinessNameById(currentBusinessId)
+        if (currentProjectId.isBlank()) {
+            tvViewerTitle.text = "🏢 $bizName"
+            tvViewerSubtitle.text = "등록된 프로젝트 0개 • 다른 사업장을 선택하거나 프로젝트를 추가해 보세요."
+        } else {
+            tvViewerTitle.text = "📊 ${currentSheetName.ifBlank { currentProjectName }}"
+            tvViewerSubtitle.text = "🏢 $bizName › 📁 $currentProjectName • 총 ${allRows.size}건 (프로젝트 ${visibleProjects.size}개)"
+        }
+    }
+
+    private fun renderBusinessTabs() {
+        layoutBusinessTabs.removeAllViews()
+        if (allBusinesses.isEmpty()) {
+            layoutBusinessBar.visibility = View.GONE
+            viewBusinessDivider.visibility = View.GONE
+            return
+        }
+
+        layoutBusinessBar.visibility = View.VISIBLE
+        viewBusinessDivider.visibility = View.VISIBLE
+
+        var selectedChip: View? = null
+
+        fun addBusinessChip(bizUuid: String, label: String, isSelected: Boolean) {
+            val chip = TextView(this).apply {
+                text = label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#312E81"))
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setSingleLine(true)
+                maxLines = 1
+                minHeight = dp(32)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(99).toFloat()
+                    setColor(Color.parseColor(if (isSelected) "#4F46E5" else "#FFFFFF"))
+                    setStroke(dp(1), Color.parseColor(if (isSelected) "#4338CA" else "#C7D2FE"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(8) }
+                setOnClickListener {
+                    if (currentBusinessId != bizUuid) {
+                        handleBusinessSelectionChanged(bizUuid)
+                    }
+                }
+            }
+            if (isSelected) selectedChip = chip
+            layoutBusinessTabs.addView(chip)
+        }
+
+        // 등록된 각 사업장 칩 렌더링 (기본 사업장 + 추가 사업장)
+        for (biz in allBusinesses) {
+            val projCount = allProjects.count { it.businessId == biz.uuid }
+            val isSelected = currentBusinessId == biz.uuid
+            val label = "🏢 ${biz.businessName} ($projCount)"
+            addBusinessChip(biz.uuid, label, isSelected)
+        }
+
+        // 사업장이 2개 이상이면 전체 보기 옵션도 함께 제공
+        if (allBusinesses.size > 1) {
+            val isAllSelected = currentBusinessId == FileToSheetClient.ALL_BUSINESS_ID
+            addBusinessChip(
+                FileToSheetClient.ALL_BUSINESS_ID,
+                "🌐 전체 (${allProjects.size})",
+                isAllSelected
+            )
+        }
+
+        // 선택된 사업장 칩이 화면 가로 중앙에 위치하도록 자동 스크롤
+        selectedChip?.let { target ->
+            val scrollView = findViewById<HorizontalScrollView>(R.id.scrollBusinessTabs)
+            scrollView?.post {
+                val targetX = (target.left - (scrollView.width - target.width) / 2).coerceAtLeast(0)
+                scrollView.smoothScrollTo(targetX, 0)
+            }
+        }
+    }
+
+    private fun handleBusinessSelectionChanged(nextBusinessId: String) {
+        currentBusinessId = nextBusinessId
+        prefs.ftsSelectedBusinessId = nextBusinessId
+        val visibleProjects = getVisibleProjects()
+        val firstProj = visibleProjects.firstOrNull()
+
+        if (firstProj != null) {
+            currentProjectId = firstProj.id
+            currentProjectName = firstProj.name
+            val firstSheet = firstProj.sheets.firstOrNull()?.name.orEmpty()
+            currentSheetName = firstSheet
+            tvViewerTitle.text = "📊 ${firstSheet.ifBlank { firstProj.name }}"
+            tvViewerSubtitle.text = "⏳ [${getBusinessNameById(nextBusinessId)} › ${firstProj.name}] 데이터를 불러오는 중..."
+            updateIngestButtonForCurrentSheet()
+            renderBusinessTabs()
+            renderProjectTabs()
+            renderSheetTabs()
+            loadWorkspaceData(
+                targetProjectId = firstProj.id,
+                targetSheetName = firstSheet,
+                targetBusinessId = nextBusinessId,
+                forceRefresh = false
+            )
+        } else {
+            // 선택한 사업장에 소속 프로젝트가 없는 경우 빈 상태 표시
+            loadJob?.cancel()
+            CardInlineLoadingHelper.hide(layoutViewerInlineLoading)
+            hideCenterLoading()
+            currentProjectId = ""
+            currentProjectName = ""
+            currentSheetName = ""
+            currentHeaders = emptyList()
+            allRows = emptyList()
+            currentOriginalFiles = emptyList()
+            updateHeaderTitles()
+            updateIngestButtonForCurrentSheet()
+            renderBusinessTabs()
+            renderProjectTabs()
+            renderSheetTabs()
+            updateApprovalFilterChipStyles()
+            applyFilters()
+        }
+    }
+
     private fun renderProjectTabs() {
         layoutProjectTabs.removeAllViews()
+        val visibleProjects = getVisibleProjects()
+        if (visibleProjects.isEmpty()) {
+            val emptyChip = TextView(this).apply {
+                text = "소속 프로젝트 없음"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(Color.parseColor("#64748B"))
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                minHeight = dp(32)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(99).toFloat()
+                    setColor(Color.parseColor("#F8FAFC"))
+                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                }
+            }
+            layoutProjectTabs.addView(emptyChip)
+            return
+        }
+
+        val showBizPrefix = currentBusinessId == FileToSheetClient.ALL_BUSINESS_ID && allBusinesses.size > 1
         var selectedChip: View? = null
-        for (proj in allProjects) {
+        for (proj in visibleProjects) {
             val isSelected = proj.id == currentProjectId
             val pendingBadge = if (proj.pendingCount > 0) " • 대기 ${proj.pendingCount}" else ""
-            val label = "📁 ${proj.name} (${proj.sheets.size}시트$pendingBadge)"
+            val bizPrefix = if (showBizPrefix) "[${getBusinessNameById(proj.businessId)}] " else ""
+            val label = "${bizPrefix}📁 ${proj.name} (${proj.sheets.size}시트$pendingBadge)"
             val chip = TextView(this).apply {
                 text = label
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -597,11 +787,16 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                         currentSheetName = firstSheet
                         // 터치 즉시 탭 선택 하이라이트 및 상단 타이틀/적재버튼 갱신
                         tvViewerTitle.text = "📊 ${firstSheet.ifBlank { proj.name }}"
-                        tvViewerSubtitle.text = "⏳ [${proj.name}] 시트 데이터를 불러오는 중..."
+                        tvViewerSubtitle.text = "⏳ [${getBusinessNameById(currentBusinessId)} › ${proj.name}] 시트 데이터를 불러오는 중..."
                         updateIngestButtonForCurrentSheet()
                         renderProjectTabs()
                         renderSheetTabs()
-                        loadWorkspaceData(targetProjectId = proj.id, targetSheetName = firstSheet, forceRefresh = false)
+                        loadWorkspaceData(
+                            targetProjectId = proj.id,
+                            targetSheetName = firstSheet,
+                            targetBusinessId = currentBusinessId.takeIf { it.isNotBlank() },
+                            forceRefresh = false
+                        )
                     }
                 }
             }
@@ -620,7 +815,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
     private fun renderSheetTabs() {
         layoutSheetTabs.removeAllViews()
-        val activeProj = allProjects.firstOrNull { it.id == currentProjectId }
+        val activeProj = getVisibleProjects().firstOrNull { it.id == currentProjectId }
         val sheetsToShow = activeProj?.sheets ?: emptyList()
 
         var selectedChip: View? = null
@@ -655,7 +850,12 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                         tvViewerSubtitle.text = "⏳ [$currentProjectName > ${sheet.name}] 데이터를 불러오는 중..."
                         updateIngestButtonForCurrentSheet()
                         renderSheetTabs()
-                        loadWorkspaceData(targetProjectId = currentProjectId, targetSheetName = sheet.name, forceRefresh = false)
+                        loadWorkspaceData(
+                            targetProjectId = currentProjectId,
+                            targetSheetName = sheet.name,
+                            targetBusinessId = currentBusinessId.takeIf { it.isNotBlank() },
+                            forceRefresh = false
+                        )
                     }
                 }
             }
@@ -739,7 +939,10 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             scrollTableVertical.visibility = View.GONE
             layoutEmptyState.visibility = View.VISIBLE
             val q = etSearchRows.text?.toString()?.trim().orEmpty()
-            if ((q.isNotEmpty() || currentApprovalFilter != "ALL") && allRows.isNotEmpty()) {
+            if (currentProjectId.isBlank()) {
+                tvEmptyTitle.text = "🏢 [${getBusinessNameById(currentBusinessId)}]에 등록된 프로젝트가 없습니다."
+                tvEmptySubtitle.text = "상단 사업장 탭에서 다른 사업장을 선택하거나 파투 웹에서 이 사업장에 프로젝트를 추가해 보세요."
+            } else if ((q.isNotEmpty() || currentApprovalFilter != "ALL") && allRows.isNotEmpty()) {
                 tvEmptyTitle.text = "조건에 일치하는 항목이 없습니다."
                 tvEmptySubtitle.text = "결재 상태 필터나 검색어를 변경해 보세요."
             } else {
@@ -1014,6 +1217,14 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     }
 
     private fun showIngestActionDialog() {
+        if (currentProjectId.isBlank()) {
+            Toast.makeText(
+                this,
+                "선택한 사업장(${getBusinessNameById(currentBusinessId)})에 등록된 프로젝트가 없습니다. 다른 사업장을 선택해 주세요.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         val category = resolveCurrentSheetCategory()
         val sheetLabel = currentSheetName.ifBlank { "현재 시트" }
         val projLabel = currentProjectName.ifBlank { "파일투시트" }
@@ -1991,6 +2202,9 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val webUrl = buildString {
             append(FileToSheetClient.FTS_OFFICIAL_DOMAIN)
             append("/?tab=table")
+            if (currentBusinessId.isNotBlank() && currentBusinessId != FileToSheetClient.ALL_BUSINESS_ID) {
+                append("&businessId=").append(Uri.encode(currentBusinessId))
+            }
             if (currentProjectId.isNotBlank()) {
                 append("&projectId=").append(Uri.encode(currentProjectId))
             }

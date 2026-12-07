@@ -2001,6 +2001,18 @@ object FileToSheetClient {
     // ⚡ 파일투시트(FileToSheet) 통합 워크스페이스 (전체 프로젝트 · 시트 · 승인/보류/반려 결재 · 파일 AI 적재)
     // =========================================================================
 
+    const val DEFAULT_BUSINESS_ID = "default"
+    const val ALL_BUSINESS_ID = "ALL"
+
+    data class FtsBusinessUnitInfo(
+        val uuid: String,
+        val businessName: String,
+        val bizNo: String = "",
+        val representative: String = "",
+        val businessType: String = "",
+        val isDefault: Boolean = false
+    )
+
     data class FtsWorkspaceSheetInfo(
         val id: String,
         val name: String,
@@ -2013,6 +2025,7 @@ object FileToSheetClient {
 
     data class FtsWorkspaceProjectInfo(
         val id: String,
+        val businessId: String = DEFAULT_BUSINESS_ID,
         val name: String,
         val category: String,
         val totalRows: Int,
@@ -2031,6 +2044,8 @@ object FileToSheetClient {
 
     data class FtsWorkspaceResponse(
         val success: Boolean,
+        val businesses: List<FtsBusinessUnitInfo> = emptyList(),
+        val activeBusinessId: String = DEFAULT_BUSINESS_ID,
         val projects: List<FtsWorkspaceProjectInfo> = emptyList(),
         val activeProjectId: String = "",
         val activeProjectName: String = "",
@@ -2065,25 +2080,194 @@ object FileToSheetClient {
     private var cachedWorkspaceRowsRaw: String? = null
     @Volatile
     private var cachedWorkspaceRowsTimestamp: Long = 0L
+    @Volatile
+    private var cachedBusinessUnits: List<FtsBusinessUnitInfo>? = null
+    @Volatile
+    private var cachedBusinessUnitsPhone: String = ""
+    @Volatile
+    private var cachedBusinessUnitsTimestamp: Long = 0L
     private const val WORKSPACE_CACHE_TTL_MS = 45_000L
 
     fun invalidateWorkspaceCache() {
         cachedWorkspaceRowsRaw = null
         cachedWorkspaceRowsTimestamp = 0L
+        cachedBusinessUnits = null
+        cachedBusinessUnitsPhone = ""
+        cachedBusinessUnitsTimestamp = 0L
+    }
+
+    private fun normalizeBusinessId(raw: String?): String {
+        val s = raw?.trim().orEmpty()
+        if (s.isBlank() || s.equals("null", ignoreCase = true) || s == DEFAULT_BUSINESS_ID) {
+            return DEFAULT_BUSINESS_ID
+        }
+        return s
+    }
+
+    private fun extractProjectBusinessId(originalFilesRaw: String?): String {
+        val raw = originalFilesRaw?.trim().orEmpty()
+        if (raw.isBlank() || !raw.startsWith("{")) return DEFAULT_BUSINESS_ID
+        return try {
+            val obj = JSONObject(raw)
+            normalizeBusinessId(obj.optString("businessId", ""))
+        } catch (_: Exception) {
+            DEFAULT_BUSINESS_ID
+        }
+    }
+
+    private fun defaultBusinessUnit(): FtsBusinessUnitInfo {
+        return FtsBusinessUnitInfo(
+            uuid = DEFAULT_BUSINESS_ID,
+            businessName = "기본 사업장",
+            bizNo = "",
+            representative = "",
+            businessType = "기본 워크스페이스",
+            isDefault = true
+        )
     }
 
     /**
-     * 📂 사용자의 전체 파투 프로젝트 목록 및 선택된 프로젝트/시트의 데이터(행, 헤더, 결재 통계, 원본 증빙)를 조회합니다.
+     * 🏢 회원의 등록된 사업장(사업자번호) 목록을 조회합니다. (항상 '기본 사업장'을 선두에 포함)
+     */
+    suspend fun fetchBusinessUnits(
+        phoneNumber: String,
+        forceRefresh: Boolean = false
+    ): List<FtsBusinessUnitInfo> = withContext(Dispatchers.IO) {
+        val cleanPhone = phoneNumber.replace("[^0-9]".toRegex(), "")
+        if (cleanPhone.isBlank()) {
+            return@withContext listOf(defaultBusinessUnit())
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val cached = cachedBusinessUnits
+        if (!forceRefresh &&
+            cached != null &&
+            cachedBusinessUnitsPhone == cleanPhone &&
+            (nowMs - cachedBusinessUnitsTimestamp) < WORKSPACE_CACHE_TTL_MS
+        ) {
+            return@withContext cached
+        }
+
+        val hosts = listOf(FTS_OFFICIAL_DOMAIN, FTS_TUNNEL_BASE, FTS_TUNNEL_BASE_LEGACY)
+        val resultList = mutableListOf(defaultBusinessUnit())
+        val seenUuids = mutableSetOf(DEFAULT_BUSINESS_ID)
+        var fetched = false
+
+        // 1순위: __user_data_proxy로 fts_business_units 테이블 직접 조회
+        for (host in hosts) {
+            try {
+                val queryArgs = JSONObject().apply {
+                    put("tableName", "fts_business_units")
+                    put("filters", JSONObject().apply { put("owner_phone", cleanPhone) })
+                    put("orderBy", "id")
+                    put("orderDirection", "ASC")
+                    put("limit", 200)
+                }
+                val mcpReq = JSONObject().apply {
+                    put("tool", "user_data_query")
+                    put("arguments", queryArgs)
+                }
+                val req = Request.Builder()
+                    .url("$host/__user_data_proxy")
+                    .header("Content-Type", "application/json")
+                    .post(mcpReq.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                client.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@use
+                    val rawStr = res.body?.string().orEmpty()
+                    val dataJson = parseMcpToolResultJson(rawStr)
+                    val rowsArr = dataJson?.optJSONArray("rows") ?: return@use
+                    for (i in 0 until rowsArr.length()) {
+                        val bObj = rowsArr.optJSONObject(i) ?: continue
+                        val deletedAt = bObj.optString("deleted_at", "").trim()
+                        if (deletedAt.isNotBlank() && !deletedAt.equals("null", ignoreCase = true)) continue
+                        if (bObj.has("is_active") && !bObj.isNull("is_active") && bObj.optInt("is_active", 1) != 1) continue
+                        val uuid = bObj.optString("uuid", "").trim()
+                        if (uuid.isBlank() || uuid.equals("null", ignoreCase = true) || seenUuids.contains(uuid)) continue
+                        seenUuids.add(uuid)
+                        val bizName = bObj.optString("business_name", "사업장").trim().ifBlank { "사업장" }
+                        val bizNo = bObj.optString("biz_no", "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
+                        val rep = bObj.optString("representative", "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
+                        val bizType = bObj.optString("business_type", "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
+                        resultList.add(
+                            FtsBusinessUnitInfo(
+                                uuid = uuid,
+                                businessName = bizName,
+                                bizNo = bizNo,
+                                representative = rep,
+                                businessType = bizType,
+                                isDefault = false
+                            )
+                        )
+                    }
+                    fetched = true
+                }
+                if (fetched) break
+            } catch (e: Exception) {
+                Log.w(TAG, "사업장 목록(__user_data_proxy) 조회 실패 ($host): ${e.message}")
+            }
+        }
+
+        // 2순위 보조: /api/businesses 엔드포인트 폴백
+        if (!fetched) {
+            for (host in hosts) {
+                try {
+                    val req = Request.Builder()
+                        .url("$host/api/businesses?phoneNumber=$cleanPhone")
+                        .get()
+                        .build()
+                    client.newCall(req).execute().use { res ->
+                        if (!res.isSuccessful) return@use
+                        val rawStr = res.body?.string().orEmpty()
+                        val json = JSONObject(rawStr)
+                        if (!json.optBoolean("success", false)) return@use
+                        val arr = json.optJSONArray("businesses") ?: return@use
+                        for (i in 0 until arr.length()) {
+                            val bObj = arr.optJSONObject(i) ?: continue
+                            val uuid = bObj.optString("uuid", "").trim()
+                            if (uuid.isBlank() || seenUuids.contains(uuid)) continue
+                            seenUuids.add(uuid)
+                            resultList.add(
+                                FtsBusinessUnitInfo(
+                                    uuid = uuid,
+                                    businessName = bObj.optString("businessName", "사업장").trim().ifBlank { "사업장" },
+                                    bizNo = bObj.optString("bizNo", "").trim(),
+                                    representative = bObj.optString("representative", "").trim(),
+                                    businessType = bObj.optString("businessType", "").trim(),
+                                    isDefault = bObj.optBoolean("isDefault", false)
+                                )
+                            )
+                        }
+                        fetched = true
+                    }
+                    if (fetched) break
+                } catch (e: Exception) {
+                    Log.w(TAG, "사업장 목록(/api/businesses) 조회 실패 ($host): ${e.message}")
+                }
+            }
+        }
+
+        cachedBusinessUnits = resultList.toList()
+        cachedBusinessUnitsPhone = cleanPhone
+        cachedBusinessUnitsTimestamp = System.currentTimeMillis()
+        resultList.toList()
+    }
+
+    /**
+     * 📂 사용자의 전체 파투 프로젝트 목록 및 선택된 사업장/프로젝트/시트의 데이터(행, 헤더, 결재 통계, 원본 증빙)를 조회합니다.
      */
     suspend fun fetchAllWorkspaceProjects(
         phoneNumber: String,
         targetProjectId: String? = null,
         targetSheetName: String? = null,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        targetBusinessId: String? = null
     ): FtsWorkspaceResponse = withContext(Dispatchers.IO) {
         val cleanPhone = phoneNumber.replace("[^0-9]".toRegex(), "")
         val reqProjectId = targetProjectId?.trim().orEmpty()
         val reqSheetName = targetSheetName?.trim().orEmpty()
+        val reqBusinessId = targetBusinessId?.trim().orEmpty()
 
         val hosts = listOf(FTS_OFFICIAL_DOMAIN, FTS_TUNNEL_BASE, FTS_TUNNEL_BASE_LEGACY)
         var lastError: String? = null
@@ -2143,12 +2327,15 @@ object FileToSheetClient {
         val rowsArr = rowsArrToUse
         if (rowsArr != null) {
             try {
+                    val businessUnits = fetchBusinessUnits(cleanPhone, forceRefresh = forceRefresh).toMutableList()
 
                     val matchedProjectObjs = mutableListOf<JSONObject>()
                     for (i in 0 until rowsArr.length()) {
                         val pObj = rowsArr.optJSONObject(i) ?: continue
                         val cat = pObj.optString("category", "").trim()
                         if (cat == "trash_project") continue
+                        val deletedAt = pObj.optString("deleted_at", "").trim()
+                        if (deletedAt.isNotBlank() && !deletedAt.equals("null", ignoreCase = true)) continue
                         val rowPhone = pObj.optString("phone_number", "").replace("[^0-9]".toRegex(), "")
                         val rowId = pObj.opt("id")?.toString()?.trim().orEmpty()
                         if ((cleanPhone.isNotBlank() && rowPhone == cleanPhone) ||
@@ -2169,11 +2356,23 @@ object FileToSheetClient {
 
                     val projectInfoList = mutableListOf<FtsWorkspaceProjectInfo>()
                     val parsedSheetsByProjectId = mutableMapOf<String, org.json.JSONArray>()
+                    val projectBusinessIdMap = mutableMapOf<String, String>()
 
                     for (pObj in matchedProjectObjs) {
                         val pId = pObj.opt("id")?.toString()?.trim().orEmpty()
                         val pName = pObj.optString("project_name", "프로젝트").trim().ifBlank { "프로젝트 #$pId" }
                         val pCat = pObj.optString("category", "일반").trim()
+                        val pBizId = extractProjectBusinessId(pObj.optString("original_files", ""))
+                        projectBusinessIdMap[pId] = pBizId
+                        if (businessUnits.none { it.uuid == pBizId }) {
+                            businessUnits.add(
+                                FtsBusinessUnitInfo(
+                                    uuid = pBizId,
+                                    businessName = "사업장 ($pBizId)",
+                                    isDefault = false
+                                )
+                            )
+                        }
                         val sheetsRaw = pObj.optString("sheets_data", "[]")
                         val sheetsArr = try {
                             org.json.JSONArray(sheetsRaw)
@@ -2234,6 +2433,7 @@ object FileToSheetClient {
                         projectInfoList.add(
                             FtsWorkspaceProjectInfo(
                                 id = pId,
+                                businessId = pBizId,
                                 name = pName,
                                 category = pCat,
                                 totalRows = pTotalRows,
@@ -2246,15 +2446,51 @@ object FileToSheetClient {
                         )
                     }
 
-                    val activeProjObj = matchedProjectObjs.firstOrNull {
+                    // 🏢 활성 사업장 결정:
+                    // 1) 명시적 targetBusinessId ("ALL" 또는 등록된 사업장 ID)
+                    // 2) 미지정 시 명시적 targetProjectId의 소속 사업장
+                    // 3) 기본 사업장(DEFAULT_BUSINESS_ID)
+                    val explicitRequestedProj = if (reqProjectId.isNotBlank()) {
+                        matchedProjectObjs.firstOrNull { it.opt("id")?.toString()?.trim() == reqProjectId }
+                    } else null
+
+                    val resolvedBusinessId = when {
+                        reqBusinessId == ALL_BUSINESS_ID -> ALL_BUSINESS_ID
+                        reqBusinessId.isNotBlank() && businessUnits.any { it.uuid == reqBusinessId } -> reqBusinessId
+                        explicitRequestedProj != null -> {
+                            val pid = explicitRequestedProj.opt("id")?.toString()?.trim().orEmpty()
+                            projectBusinessIdMap[pid] ?: DEFAULT_BUSINESS_ID
+                        }
+                        else -> DEFAULT_BUSINESS_ID
+                    }
+
+                    // 선택된 사업장 스코프 내 프로젝트 목록 필터링
+                    val scopedProjectObjs = if (resolvedBusinessId == ALL_BUSINESS_ID) {
+                        matchedProjectObjs
+                    } else {
+                        matchedProjectObjs.filter { pObj ->
+                            val pid = pObj.opt("id")?.toString()?.trim().orEmpty()
+                            (projectBusinessIdMap[pid] ?: DEFAULT_BUSINESS_ID) == resolvedBusinessId
+                        }
+                    }
+
+                    val activeProjObj = scopedProjectObjs.firstOrNull {
                         reqProjectId.isNotBlank() && it.opt("id")?.toString()?.trim() == reqProjectId
-                    } ?: matchedProjectObjs.firstOrNull()
+                    } ?: scopedProjectObjs.firstOrNull()
 
                     if (activeProjObj == null) {
                         return@withContext FtsWorkspaceResponse(
                             success = true,
-                            projects = emptyList(),
-                            error = "연동된 파일투시트 프로젝트가 없습니다."
+                            businesses = businessUnits,
+                            activeBusinessId = resolvedBusinessId,
+                            projects = projectInfoList,
+                            activeProjectId = "",
+                            activeProjectName = "",
+                            activeSheetName = "",
+                            headers = emptyList(),
+                            rows = emptyList(),
+                            originalFiles = emptyList(),
+                            error = if (projectInfoList.isEmpty()) "연동된 파일투시트 프로젝트가 없습니다." else null
                         )
                     }
 
@@ -2336,6 +2572,8 @@ object FileToSheetClient {
 
                     return@withContext FtsWorkspaceResponse(
                         success = true,
+                        businesses = businessUnits,
+                        activeBusinessId = resolvedBusinessId,
                         projects = projectInfoList,
                         activeProjectId = activePId,
                         activeProjectName = activePName,

@@ -189,6 +189,11 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString("fts_project_id", null)
         set(value) = prefs.edit().putString("fts_project_id", value).apply()
 
+    // 🏢 통합 워크스페이스에서 마지막으로 선택한 사업장 ID ("default", "ALL", 또는 "biz_...")
+    var ftsSelectedBusinessId: String?
+        get() = prefs.getString("fts_selected_business_id", null)
+        set(value) = prefs.edit().putString("fts_selected_business_id", value).apply()
+
     val isFtsPaired: Boolean
         get() = (!ftsToken.isNullOrBlank() && !ftsEndpoint.isNullOrBlank()) || !ftsPhoneNumber.isNullOrBlank()
 
