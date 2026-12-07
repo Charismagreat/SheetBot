@@ -34,21 +34,23 @@ export async function appendOutboundKakaoToFtsSheet(params: {
     const roomLabel = params.roomName || params.recipientName || "대화방";
     const recipientLabel = params.recipientName || params.roomName || "상대방";
 
-    // AI 비서 발송 시 통합 지문 캐시에 선등록하여, 1~2초 뒤 PC 카톡 로컬 DB 감시(kakao_native)가 동일 메시지를 중복 적재하지 않도록 차단
-    isDuplicateAndRegisterKakaoMessage({
-      userKey: resolvedPhone,
-      roomName: roomLabel,
-      senderName: recipientLabel,
-      message: params.message,
-    });
-    if (cleanEmail) {
+    const registerDedupeOnSuccess = () => {
+      // 실제 파투 시트 저장이 성공한 뒤에만 통합 지문 캐시에 등록 (저장 실패 시 PC 브리지 kakao_native가 안전망으로 기록)
       isDuplicateAndRegisterKakaoMessage({
-        userKey: cleanEmail,
+        userKey: resolvedPhone,
         roomName: roomLabel,
         senderName: recipientLabel,
         message: params.message,
       });
-    }
+      if (cleanEmail) {
+        isDuplicateAndRegisterKakaoMessage({
+          userKey: cleanEmail,
+          roomName: roomLabel,
+          senderName: recipientLabel,
+          message: params.message,
+        });
+      }
+    };
 
     const ftsHeaders = [
       "일련번호",
@@ -71,7 +73,7 @@ export async function appendOutboundKakaoToFtsSheet(params: {
       try {
         let inboxToken = "";
         const ensureCtrl = new AbortController();
-        const ensureTimer = setTimeout(() => ensureCtrl.abort(), 4500);
+        const ensureTimer = setTimeout(() => ensureCtrl.abort(), 7500);
         const ensureRes = await fetch(`${baseUrl}/api/inbox/ensure-sheet`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -94,7 +96,7 @@ export async function appendOutboundKakaoToFtsSheet(params: {
 
         if (inboxToken) {
           const rowCtrl = new AbortController();
-          const rowTimer = setTimeout(() => rowCtrl.abort(), 4500);
+          const rowTimer = setTimeout(() => rowCtrl.abort(), 7500);
           const rowRes = await fetch(`${baseUrl}/api/inbox/${encodeURIComponent(inboxToken)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -106,10 +108,13 @@ export async function appendOutboundKakaoToFtsSheet(params: {
             signal: rowCtrl.signal,
           });
           clearTimeout(rowTimer);
-          if (rowRes.ok) return true;
+          if (rowRes.ok) {
+            registerDedupeOnSuccess();
+            return true;
+          }
         } else {
           const copilotCtrl = new AbortController();
-          const copilotTimer = setTimeout(() => copilotCtrl.abort(), 4000);
+          const copilotTimer = setTimeout(() => copilotCtrl.abort(), 7500);
           const res = await fetch(`${baseUrl}/api/inbox/copilot`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -122,7 +127,10 @@ export async function appendOutboundKakaoToFtsSheet(params: {
             signal: copilotCtrl.signal,
           });
           clearTimeout(copilotTimer);
-          if (res.ok) return true;
+          if (res.ok) {
+            registerDedupeOnSuccess();
+            return true;
+          }
         }
       } catch {
         // try next endpoint

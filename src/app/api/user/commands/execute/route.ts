@@ -1281,9 +1281,20 @@ ${sampleDataTexts.join("\n\n---\n\n")}
       }
 
       if (kakaoRows.length > 0) {
+        const isOutboundOrSystemRow = (rowObj: Record<string, any>) => {
+          const senderField = String(rowObj["채팅방/발신자"] || rowObj["발신자"] || "");
+          const msgField = String(rowObj["메시지내용"] || rowObj["메시지 내용"] || rowObj["내용"] || "");
+          return (
+            senderField.includes("📤") ||
+            senderField.includes("나 ➔") ||
+            msgField.includes("시트봇 모바일 에이전트") ||
+            msgField.includes("자동 발송 완료")
+          );
+        };
         const matchedRow = targetRoomOrPerson
-          ? kakaoRows.find((r) => JSON.stringify(r.row || {}).includes(targetRoomOrPerson))
-          : kakaoRows[0];
+          ? kakaoRows.find((r) => !isOutboundOrSystemRow(r.row || {}) && JSON.stringify(r.row || {}).includes(targetRoomOrPerson)) ||
+            kakaoRows.find((r) => JSON.stringify(r.row || {}).includes(targetRoomOrPerson))
+          : kakaoRows.find((r) => !isOutboundOrSystemRow(r.row || {})) || kakaoRows[0];
 
         if (matchedRow && matchedRow.row) {
           const rowObj = matchedRow.row;
@@ -1295,13 +1306,20 @@ ${sampleDataTexts.join("\n\n---\n\n")}
               rowObj["발신자"] ||
               targetRoomOrPerson ||
               ""
-          ).trim();
+          )
+            .replace(/^📤\s*\[?나\s*➔\s*/i, "")
+            .replace(/\]$/, "")
+            .trim();
           const senderCandidate = String(
             rowObj["발신자"] || rowObj["보낸사람"] || roomCandidate || ""
           ).trim();
-          const msgCandidate = String(
+          const rawMsgCandidate = String(
             rowObj["메시지내용"] || rowObj["메시지 내용"] || rowObj["내용"] || rowObj["메시지"] || ""
           ).trim();
+          // 시스템 자동 연결 태그 및 발신 시스템 로그 제거
+          const msgCandidate = isOutboundOrSystemRow(rowObj)
+            ? ""
+            : rawMsgCandidate.replace(/\s*🔗\s*\[[^\]]*자동\s*연결\]/g, "").trim();
           const timeCandidate = String(
             rowObj["수신일시"] || rowObj["수신 일시"] || rowObj["일시"] || ""
           ).trim();
@@ -1309,7 +1327,7 @@ ${sampleDataTexts.join("\n\n---\n\n")}
           if (roomCandidate) resolvedRoomName = roomCandidate;
           if (!targetRoomOrPerson && senderCandidate) targetRoomOrPerson = senderCandidate;
           if (msgCandidate) lastInboundMessage = msgCandidate;
-          if (timeCandidate) lastInboundTime = timeCandidate;
+          if (timeCandidate && msgCandidate) lastInboundTime = timeCandidate;
         }
       }
 
@@ -1529,12 +1547,9 @@ ${sampleDataTexts.join("\n\n---\n\n")}
 
       if (attachedFileName) {
         plan.explanation =
-          `💛 [${resolvedRoomName}] 카카오톡 파일 + 메시지 발송이 준비되었습니다.\n` +
+          `💛 [${resolvedRoomName}] 파일 + 메시지 발송이 준비되었습니다.\n` +
           (aiRoomMatchNote ? `• 🎯 ${aiRoomMatchNote}\n` : "") +
-          `• 📎 AI 선정 파일: ${attachedFileName}${attachedFileRelDir ? ` (${attachedFileRelDir})` : ""}\n` +
-          (attachedFileReason ? `• 🤖 AI 선택 이유: ${attachedFileReason}\n` : "") +
-          `• 💬 함께 보낼 문구: "${suggestedReply}"\n` +
-          `아래 카드에서 [방식 B: 내 PC 카톡으로 자동 발송]을 누르면 파일과 문구가 함께 전송됩니다.`;
+          `• 📎 ${attachedFileName} · 아래 파란 버튼으로 바로 발송하세요.`;
         plan.spokenResult = `내 PC에서 ${attachedFileName} 파일을 찾았습니다. ${resolvedRoomName} 카톡방으로 보낼 준비가 완료되었습니다.`;
       } else {
         plan.explanation =

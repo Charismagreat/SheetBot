@@ -373,6 +373,9 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
 
       if (remoteResult.ok) {
         const pcLabel = remoteResult.pcName || pcStatus.pcName || "내 PC";
+        const loggedMessage = reqFileName
+          ? `[📎 첨부파일: ${reqFileName}] ${message}`.trim()
+          : message;
         const [ftsSynced] = await Promise.all([
           appendOutboundKakaoToSheet(
             userEmail,
@@ -380,8 +383,10 @@ ${message || "맥락에 맞게 정중하고 간결하게 답장 작성"}
             req,
             roomName,
             recipientName,
-            message,
-            `🖥️ 내 PC(${pcLabel}) 카카오톡 무포커스 자동발송`
+            loggedMessage,
+            hasAttachments
+              ? `🖥️ 내 PC(${pcLabel}) 카톡 파일+메시지 자동발송`
+              : `🖥️ 내 PC(${pcLabel}) 카카오톡 무포커스 자동발송`
           ),
           recordAiCopilotActivity({
             userEmail: userEmail || "anonymous",

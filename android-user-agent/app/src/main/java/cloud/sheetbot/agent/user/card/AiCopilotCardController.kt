@@ -2000,18 +2000,28 @@ class AiCopilotCardController(
                 )
             }
         }
-        cardView.addView(btnMobileSend)
 
         val hasAttachedFile = dispatch.attachedFileName.isNotBlank() &&
             (dispatch.attachedFilePath.isNotBlank() || dispatch.attachedFileUrl.isNotBlank())
+
         if (hasAttachedFile) {
-            val attBadge = TextView(activity).apply {
-                val folderSuffix = if (dispatch.attachedFileRelDir.isNotBlank()) "\n📁 ${dispatch.attachedFileRelDir}" else ""
+            // 파일 첨부 시 방식 A는 파일이 빠지므로 보조 문구로 명확히 구분
+            btnMobileSend.text = "📱 방식 A: 문자만 내 폰으로 즉시 답장 (파일 제외)"
+        }
+
+        val attBadge: TextView? = if (hasAttachedFile) {
+            TextView(activity).apply {
+                val shortDir = dispatch.attachedFileRelDir
+                    .replace("\\", "/")
+                    .trimEnd('/')
+                    .substringAfterLast('/', dispatch.attachedFileRelDir)
+                val folderSuffix = if (shortDir.isNotBlank()) " · 📁 $shortDir" else ""
                 val reasonSuffix = if (dispatch.attachedFileReason.isNotBlank()) "\n🤖 ${dispatch.attachedFileReason}" else ""
-                text = "📎 AI 선정 첨부파일: ${dispatch.attachedFileName}$folderSuffix$reasonSuffix"
+                text = "📎 ${dispatch.attachedFileName}$folderSuffix$reasonSuffix"
                 setTextColor(Color.parseColor("#92400E"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 typeface = Typeface.DEFAULT_BOLD
+                setLineSpacing(dpToPx(2).toFloat(), 1.0f)
                 setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#FEF3C7"))
@@ -2025,8 +2035,7 @@ class AiCopilotCardController(
                     bottomMargin = dpToPx(8)
                 }
             }
-            cardView.addView(attBadge)
-        }
+        } else null
 
         // 방식 B 버튼: 내 개인/사무실 PC 카카오톡 무포커스 브릿지(sheetbot_pc_kakao_agent.py)로 자동 발송
         val pcDisplayLabel = if (dispatch.pcAgentOnline && dispatch.pcName.isNotBlank()) {
@@ -2036,22 +2045,26 @@ class AiCopilotCardController(
         }
         val btnPcBridgeSend = Button(activity).apply {
             text = if (hasAttachedFile) {
-                "📎 방식 B: $pcDisplayLabel 카톡으로 파일+메시지 자동 발송"
+                "📎 방식 B: $pcDisplayLabel 카톡으로\n파일 + 메시지 자동 발송"
             } else {
-                "🖥️ 방식 B: $pcDisplayLabel 카톡으로 무포커스 자동 발송 (과거대화 가능)"
+                "🖥️ 방식 B: $pcDisplayLabel 카톡으로 무포커스 자동 발송"
             }
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = false
+            setLineSpacing(dpToPx(2).toFloat(), 1.0f)
+            minHeight = dpToPx(48)
+            setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#2563EB"))
                 cornerRadius = dpToPx(8).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dpToPx(42)
+                LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dpToPx(6)
+                bottomMargin = dpToPx(8)
             }
         }
 
@@ -2069,15 +2082,16 @@ class AiCopilotCardController(
         val btnPcBridgeGuide = TextView(activity).apply {
             val codeTag = if (dispatch.pairingCode.isNotBlank()) " (코드: SB-${dispatch.pairingCode})" else ""
             text = if (dispatch.pcAgentOnline) {
-                "🟢 내 PC(${dispatch.pcName.ifBlank { "Windows PC" }}) 카톡 브리지 연결됨$codeTag · 설정 보기"
+                "🟢 내 PC(${dispatch.pcName.ifBlank { "Windows PC" }}) 브리지 연결됨$codeTag · 설정 보기"
             } else {
                 "🔗 내 PC 카톡 원격 연결 안내 및 원클릭 실행파일 받기$codeTag"
             }
-            setTextColor(Color.parseColor(if (dispatch.pcAgentOnline) "#34D399" else "#93C5FD"))
+            setTextColor(Color.parseColor(if (dispatch.pcAgentOnline) "#059669" else "#2563EB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(dpToPx(10), dpToPx(7), dpToPx(10), dpToPx(7))
+            setLineSpacing(dpToPx(2).toFloat(), 1.0f)
+            setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#FFFFFF"))
                 cornerRadius = dpToPx(8).toFloat()
@@ -2146,7 +2160,11 @@ class AiCopilotCardController(
                         addLogItem("내 PC 카톡 자동발송", "${dispatch.chatRoomName}: $replyMsg", true)
                     } else {
                         btnPcBridgeSend.isEnabled = true
-                        btnPcBridgeSend.text = "🖥️ 방식 B: $pcDisplayLabel 카톡으로 무포커스 자동 발송 (재시도)"
+                        btnPcBridgeSend.text = if (hasAttachedFile) {
+                            "📎 방식 B: $pcDisplayLabel 파일+메시지 재시도"
+                        } else {
+                            "🖥️ 방식 B: $pcDisplayLabel 카톡 자동 발송 (재시도)"
+                        }
                         tvStatus.text = res.error ?: "내 PC 카카오톡 발송에 실패했습니다."
                         tvStatus.setTextColor(Color.parseColor("#F87171"))
                         Toast.makeText(activity, res.error ?: "내 PC 카톡 전송 불가. 연결 안내를 확인하거나 방식 A를 이용해 주세요.", Toast.LENGTH_LONG).show()
@@ -2154,7 +2172,16 @@ class AiCopilotCardController(
                 }
             }
         }
-        cardView.addView(btnPcBridgeSend)
+
+        // 파일 첨부 시 방식 B(파일+메시지 발송)를 최상단 메인 버튼으로 배치하고 방식 A는 하단 보조로 이동
+        if (hasAttachedFile) {
+            if (attBadge != null) cardView.addView(attBadge)
+            cardView.addView(btnPcBridgeSend)
+            cardView.addView(btnMobileSend)
+        } else {
+            cardView.addView(btnMobileSend)
+            cardView.addView(btnPcBridgeSend)
+        }
         cardView.addView(btnPcBridgeGuide)
         cardView.addView(tvStatus)
 

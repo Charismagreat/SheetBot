@@ -9,6 +9,7 @@ import {
 
 export const FTS_INTERNAL_ENDPOINTS = [
   process.env.FILETOSHEET_INTERNAL_URL,
+  "http://127.0.0.1:4000",
   "http://127.0.0.1:4005",
   "http://127.0.0.1:3005",
   "http://127.0.0.1:3003",
