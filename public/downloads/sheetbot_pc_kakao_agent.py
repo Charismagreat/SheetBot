@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "2.5.0"
+AGENT_VERSION = "2.6.0"
 
 import base64
 import contextlib
@@ -3146,8 +3146,46 @@ def run_bridge_loop():
     watcher = KakaoNativeLiveWatcher(server_url, fts_server_url, email, phone, code, pc_name, ssl_ctx)
     watcher.start_background_thread()
 
+    def _collect_pc_rooms(limit: int = 100) -> list[dict]:
+        seen: set[str] = set()
+        out: list[dict] = []
+        # 1) 현재 열린 PC 카톡 대화창 우선
+        for w in list_chat_windows():
+            nm = str(w.get("title") or "").strip()
+            if nm and nm not in seen:
+                seen.add(nm)
+                out.append({"name": nm, "type": "열린방", "isOpen": True})
+        # 2) kakao_native 로컬 DB 전체 대화방 목록 (최근 대화순)
+        try:
+            acct = watcher.acct
+            if acct and getattr(acct, "rooms", None):
+                sorted_rooms = sorted(
+                    acct.rooms,
+                    key=lambda r: int(r.get("lastUpdatedAt") or r.get("lastLogId") or 0),
+                    reverse=True,
+                )
+                for r in sorted_rooms:
+                    if r.get("type") == "PlusChat":
+                        continue
+                    nm = str(r.get("name") or r.get("title") or "").strip()
+                    if not nm or nm in seen:
+                        continue
+                    seen.add(nm)
+                    out.append({
+                        "name": nm,
+                        "type": TYPE_KO.get(str(r.get("type") or ""), str(r.get("type") or "")),
+                        "isOpen": False,
+                    })
+                    if len(out) >= limit:
+                        break
+        except Exception:
+            pass
+        return out[:limit]
+
     last_ready_state = None
     consecutive_errors = 0
+    last_rooms_sync_ts = 0.0
+    last_rooms_sig = ""
 
     while True:
         try:
@@ -3189,6 +3227,36 @@ def run_bridge_loop():
             consecutive_errors = 0
             job = data.get("job")
             if not job:
+                # 5분 주기 또는 대화방 목록 변경 시 PC 카톡방 목록을 서버에 경량 동기화 (AI 의미 매칭용)
+                if ready and (time.time() - last_rooms_sync_ts >= 300.0 or not last_rooms_sig):
+                    try:
+                        pc_rooms = _collect_pc_rooms(100)
+                        sig = hashlib.md5(json.dumps(pc_rooms, ensure_ascii=False).encode("utf-8")).hexdigest()
+                        if pc_rooms and sig != last_rooms_sig:
+                            sync_payload = json.dumps({
+                                "action": "SYNC_ROOMS",
+                                "email": email,
+                                "phone": phone,
+                                "code": code,
+                                "pcName": pc_name,
+                                "rooms": pc_rooms,
+                            }).encode("utf-8")
+                            sreq = urllib.request.Request(
+                                f"{server_url}/api/user/messages/kakao/pc-agent",
+                                data=sync_payload,
+                                method="POST",
+                                headers={
+                                    "Content-Type": "application/json; charset=utf-8",
+                                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                                    "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
+                                },
+                            )
+                            with urllib.request.urlopen(sreq, timeout=8, context=ssl_ctx) as _:
+                                pass
+                            last_rooms_sig = sig
+                        last_rooms_sync_ts = time.time()
+                    except Exception:
+                        last_rooms_sync_ts = time.time()
                 if time.time() - last_update_check_ts >= AUTO_UPDATE_INTERVAL_SEC:
                     last_update_check_ts = time.time()
                     check_and_apply_self_update(fts_server_url, server_url, ssl_ctx=ssl_ctx)
@@ -3205,7 +3273,8 @@ def run_bridge_loop():
                 print(f"[{ts}] 🔍 내 PC 로컬 파일 검색 요청 ➔ 키워드: {search_kws}")
                 try:
                     matched_files = search_local_files(search_kws, folder_hint=folder_hint, max_results=15)
-                    print(f"[{ts}] ✅ 로컬 파일 검색 완료: {len(matched_files)}건 발견")
+                    pc_rooms_now = _collect_pc_rooms(100)
+                    print(f"[{ts}] ✅ 로컬 파일 검색 완료: {len(matched_files)}건 (카톡방 {len(pc_rooms_now)}개 동시 전달)")
                     report_payload = json.dumps({
                         "jobId": job_id,
                         "email": email,
@@ -3214,6 +3283,7 @@ def run_bridge_loop():
                         "pcName": pc_name,
                         "ok": True,
                         "matchedFiles": matched_files,
+                        "rooms": pc_rooms_now,
                     }).encode("utf-8")
                 except Exception as s_err:
                     print(f"[{ts}] ❌ 로컬 파일 검색 실패: {s_err}")

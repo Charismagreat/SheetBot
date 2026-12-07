@@ -9,6 +9,7 @@ import {
   getOrCreatePairingCode,
   getUserPcAgentStatus,
   recordPcAgentHeartbeat,
+  recordPcAgentRooms,
   resolveUserEmailFromAuth,
   waitForNextJobForUser,
 } from "@/lib/kakao-pc-relay-store";
@@ -439,6 +440,23 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // -0.5. PC 카톡 브리지(v2.6+)가 동기화한 실제 PC 카카오톡 대화방 목록 캐싱 (AI 의미 매칭용)
+    if (action === "SYNC_ROOMS" && Array.isArray(body.rooms)) {
+      const savedCount = resolvedEmail
+        ? recordPcAgentRooms({
+            userEmail: resolvedEmail,
+            phoneNumber: phone,
+            pcName: String(pcName || "내 PC"),
+            rooms: body.rooms,
+          })
+        : 0;
+      return NextResponse.json({
+        ok: true,
+        action: "SYNC_ROOMS",
+        savedCount,
+      });
+    }
+
     // 0. PC 카톡 브리지(kakao_native)가 감지한 삭제 메시지/첨부파일 -> 시트 원본 보존 + G열 '삭제됨' 상태 표시
     if (action === "MARK_DELETED" && Array.isArray(deletedMessages)) {
       if (resolvedEmail) {
@@ -537,6 +555,14 @@ export async function POST(req: NextRequest) {
         pcName,
         kakaoReady: Boolean(ok),
       });
+      if (Array.isArray(body.rooms) && body.rooms.length > 0) {
+        recordPcAgentRooms({
+          userEmail: resolvedEmail,
+          phoneNumber: phone,
+          pcName: String(pcName || "내 PC"),
+          rooms: body.rooms,
+        });
+      }
     }
 
     const updated = completePcKakaoJob({

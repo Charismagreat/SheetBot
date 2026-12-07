@@ -4,6 +4,12 @@ import os from "os";
 import crypto from "crypto";
 import { EventEmitter } from "events";
 
+export interface KakaoPcRoomInfo {
+  name: string;
+  type?: string;
+  isOpen?: boolean;
+}
+
 export interface KakaoPcAgentStatus {
   userEmail: string;
   pairingCode: string;
@@ -12,6 +18,8 @@ export interface KakaoPcAgentStatus {
   kakaoDetail?: string;
   lastSeenAt: number;
   version?: string;
+  rooms?: KakaoPcRoomInfo[];
+  roomsUpdatedAt?: number;
 }
 
 export interface LocalFileCandidate {
@@ -242,6 +250,7 @@ export function recordPcAgentHeartbeat(params: {
   const email = normalizeRelayUserIdentifier(params.userEmail, params.phoneNumber);
   const pairingCode = getOrCreatePairingCode(email, params.phoneNumber);
 
+  const prev = rt.data.agentsByEmail[email];
   const status: KakaoPcAgentStatus = {
     userEmail: email,
     pairingCode,
@@ -250,12 +259,74 @@ export function recordPcAgentHeartbeat(params: {
     kakaoDetail: params.kakaoDetail || "",
     lastSeenAt: Date.now(),
     version: params.version || "1.0.0",
+    rooms: prev?.rooms,
+    roomsUpdatedAt: prev?.roomsUpdatedAt,
   };
 
   rt.data.agentsByEmail[email] = status;
   rt.data.emailByPairingCode[pairingCode] = email;
   saveToDisk(rt);
   return status;
+}
+
+/**
+ * 이용자 PC 카톡 브리지(v2.6+)가 동기화한 실제 PC 카카오톡 대화방 목록 저장 (AI 의미 기반 매칭용)
+ */
+export function recordPcAgentRooms(params: {
+  userEmail: string;
+  phoneNumber?: string;
+  pcName?: string;
+  rooms: KakaoPcRoomInfo[];
+}): number {
+  const rt = getRuntime();
+  loadFromDisk(rt);
+  const email = normalizeRelayUserIdentifier(params.userEmail, params.phoneNumber);
+  if (!email) return 0;
+  const cleanRooms: KakaoPcRoomInfo[] = (params.rooms || [])
+    .filter((r) => r && typeof r.name === "string" && r.name.trim())
+    .slice(0, 120)
+    .map((r) => ({
+      name: r.name.trim(),
+      type: r.type ? String(r.type).trim() : undefined,
+      isOpen: Boolean(r.isOpen),
+    }));
+  const pairingCode = getOrCreatePairingCode(email, params.phoneNumber);
+  const prev = rt.data.agentsByEmail[email];
+  rt.data.agentsByEmail[email] = {
+    userEmail: email,
+    pairingCode: prev?.pairingCode || pairingCode,
+    pcName: (params.pcName || prev?.pcName || "내 Windows PC").trim(),
+    kakaoReady: prev?.kakaoReady ?? true,
+    kakaoDetail: prev?.kakaoDetail || "",
+    lastSeenAt: Date.now(),
+    version: prev?.version || "2.6.0",
+    rooms: cleanRooms,
+    roomsUpdatedAt: Date.now(),
+  };
+  saveToDisk(rt);
+  return cleanRooms.length;
+}
+
+/**
+ * 사용자의 PC 카카오톡에 동기화된 실제 대화방 목록 조회
+ */
+export function getUserPcKakaoRooms(
+  rawEmailOrPhone: string,
+  rawPhone?: string
+): KakaoPcRoomInfo[] {
+  const rt = getRuntime();
+  loadFromDisk(rt);
+  const keys = getCandidateIdentityKeys(rawEmailOrPhone, rawPhone);
+  let best: KakaoPcRoomInfo[] = [];
+  let bestTs = 0;
+  for (const k of keys) {
+    const ag = rt.data.agentsByEmail[k];
+    if (ag?.rooms && ag.rooms.length > 0 && (ag.roomsUpdatedAt || ag.lastSeenAt || 0) >= bestTs) {
+      best = ag.rooms;
+      bestTs = ag.roomsUpdatedAt || ag.lastSeenAt || 0;
+    }
+  }
+  return best;
 }
 
 /**

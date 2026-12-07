@@ -22,6 +22,7 @@ import {
   type LocalFileCandidate,
   enqueueAndAwaitPcFileSearchJob,
   getUserPcAgentStatus,
+  getUserPcKakaoRooms,
   rememberPendingKakaoAttachment,
 } from "@/lib/kakao-pc-relay-store";
 import {
@@ -1417,15 +1418,6 @@ ${sampleDataTexts.join("\n\n---\n\n")}
             if (/(찾지\s*못해|전송해\s*드리지\s*못했|파일을\s*찾을\s*수\s*없)/.test(suggestedReply)) {
               suggestedReply = `안녕하세요 ${targetRoomOrPerson}님, 요청하신 '${attachedFileName}' 파일 전달드립니다. 확인 부탁드립니다!`;
             }
-
-            // 기존 설치된 앱에서도 [방식 B] 클릭 시 바로 첨부 발송되도록 5분 캐시에 자동 바인딩
-            rememberPendingKakaoAttachment({
-              userEmail: cleanEmail,
-              phoneNumber: cleanPhone,
-              roomName: resolvedRoomName,
-              filePaths: [attachedFilePath],
-              fileName: attachedFileName,
-            });
           } else if (searchRes.error) {
             fileSearchNotice = `⚠️ 내 PC 파일 검색 안내: ${searchRes.error}`;
           }
@@ -1444,18 +1436,61 @@ ${sampleDataTexts.join("\n\n---\n\n")}
               attachedFileName = topDrive.name;
               attachedFileUrl = topDrive.webContentLink || topDrive.webViewLink || "";
               attachedFileReason = "구글 드라이브에서 검색된 파일";
-              if (attachedFileUrl) {
-                rememberPendingKakaoAttachment({
-                  userEmail: cleanEmail,
-                  phoneNumber: cleanPhone,
-                  roomName: resolvedRoomName,
-                  fileUrls: [attachedFileUrl],
-                  fileName: attachedFileName,
-                });
-              }
             }
           } catch {}
         }
+      }
+
+      // 실제 PC 카카오톡 대화방 목록 기반 AI 의미 매칭 (예: "조현화" -> "조현화 팀장님" 등)
+      let aiRoomMatchNote = "";
+      const syncedPcRooms = getUserPcKakaoRooms(cleanEmail, cleanPhone);
+      if (syncedPcRooms.length > 0 && resolvedRoomName) {
+        const exactHit = syncedPcRooms.find(
+          (r) => r.name.trim().toLowerCase() === resolvedRoomName.trim().toLowerCase()
+        );
+        if (!exactHit) {
+          try {
+            const roomListSummary = syncedPcRooms.slice(0, 60).map((r) => ({
+              name: r.name,
+              type: r.type || "",
+            }));
+            const roomMatchPrompt = [
+              `사용자 명령: "${command}"`,
+              `추정 대상 이름: "${resolvedRoomName}"`,
+              `사용자의 실제 PC 카카오톡 대화방 목록:`,
+              JSON.stringify(roomListSummary),
+              `위 실제 PC 카카오톡 대화방 목록 중 사용자가 지칭한 대상과 가장 정확히 일치하는 방 1개를 고르세요.`,
+              `확실히 일치하는 방이 목록에 없으면 matchedRoomName을 ""로 반환하세요. 순수 JSON으로만 응답하세요:`,
+              `{ "matchedRoomName": "실제 방 이름 또는 빈 문자열", "reason": "매칭 이유 1줄" }`,
+            ].join("\n");
+            const aiRoomRes = await callAiCaller(roomMatchPrompt, {
+              model: FAST_COPILOT_MODEL,
+              temperature: 0.0,
+              maxOutputTokens: 160,
+            });
+            const parsedRoom = unwrapAiCallerJson(aiRoomRes);
+            const matchedName = String(parsedRoom?.matchedRoomName || "").trim();
+            if (matchedName && syncedPcRooms.some((r) => r.name === matchedName)) {
+              aiRoomMatchNote =
+                matchedName !== resolvedRoomName
+                  ? `실제 카톡방 '${matchedName}' 자동 매칭${parsedRoom?.reason ? ` (${String(parsedRoom.reason).trim()})` : ""}`
+                  : "";
+              resolvedRoomName = matchedName;
+            }
+          } catch {}
+        }
+      }
+
+      // 최종 확정된 resolvedRoomName 기준으로 첨부파일 5분 바인딩 등록
+      if (attachedFilePath || attachedFileUrl) {
+        rememberPendingKakaoAttachment({
+          userEmail: cleanEmail,
+          phoneNumber: cleanPhone,
+          roomName: resolvedRoomName,
+          filePaths: attachedFilePath ? [attachedFilePath] : undefined,
+          fileUrls: attachedFileUrl ? [attachedFileUrl] : undefined,
+          fileName: attachedFileName,
+        });
       }
 
       const safetyWarnings = evaluateKakaoSafetyGate(suggestedReply, lastInboundMessage);
@@ -1486,18 +1521,20 @@ ${sampleDataTexts.join("\n\n---\n\n")}
       if (attachedFileName) {
         plan.explanation =
           `💛 [${resolvedRoomName}] 카카오톡 파일 + 메시지 발송이 준비되었습니다.\n` +
+          (aiRoomMatchNote ? `• 🎯 ${aiRoomMatchNote}\n` : "") +
           `• 📎 AI 선정 파일: ${attachedFileName}${attachedFileRelDir ? ` (${attachedFileRelDir})` : ""}\n` +
           (attachedFileReason ? `• 🤖 AI 선택 이유: ${attachedFileReason}\n` : "") +
           `• 💬 함께 보낼 문구: "${suggestedReply}"\n` +
           `아래 카드에서 [방식 B: 내 PC 카톡으로 자동 발송]을 누르면 파일과 문구가 함께 전송됩니다.`;
-        plan.spokenResult = `내 PC에서 ${attachedFileName} 파일을 찾았습니다. ${targetRoomOrPerson}님 카톡방으로 보낼 준비가 완료되었습니다.`;
+        plan.spokenResult = `내 PC에서 ${attachedFileName} 파일을 찾았습니다. ${resolvedRoomName} 카톡방으로 보낼 준비가 완료되었습니다.`;
       } else {
         plan.explanation =
           `💛 [${resolvedRoomName}] 카카오톡 답장 초안이 준비되었습니다.\n` +
+          (aiRoomMatchNote ? `• 🎯 ${aiRoomMatchNote}\n` : "") +
           (fileSearchNotice ? `${fileSearchNotice}\n` : "") +
           `• 답장 초안: "${suggestedReply}"\n` +
           `아래 카드에서 내용을 확인·수정한 뒤 발송 방식(스마트폰 즉시 답장 / PC 카톡 자동 발송)을 선택해 주세요.`;
-        plan.spokenResult = `${targetRoomOrPerson}님에게 보낼 카카오톡 답장 초안을 준비했습니다. 확인 후 발송 버튼을 눌러주세요.`;
+        plan.spokenResult = `${resolvedRoomName}님에게 보낼 카카오톡 답장 초안을 준비했습니다. 확인 후 발송 버튼을 눌러주세요.`;
       }
 
       executionDetails = {
