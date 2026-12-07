@@ -4,7 +4,9 @@ import { apiFetch } from '@/lib/api';
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserEmail } from "@/lib/auth";
 import {
+  type PcActionJobType,
   completePcKakaoJob,
+  enqueueAndAwaitPcActionJob,
   enqueueAndAwaitUserPcKakaoJob,
   getOrCreatePairingCode,
   getUserPcAgentStatus,
@@ -350,6 +352,7 @@ export async function GET(req: NextRequest) {
             ...(job.fileName ? { fileName: job.fileName } : {}),
             ...(job.searchKeywords && job.searchKeywords.length > 0 ? { searchKeywords: job.searchKeywords } : {}),
             ...(job.folderHint ? { folderHint: job.folderHint } : {}),
+            ...(job.actionPayload ? { actionPayload: job.actionPayload } : {}),
           }
         : null,
     },
@@ -437,6 +440,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         action: "ENQUEUE_JOB",
         ...dispatchRes,
+      });
+    }
+
+    // -0.8. FileToSheet 등 인증된 외부 서비스의 범용 원격 PC 액션 실행 (PC_HEALTH / SAVE_LOCAL_FILE / PRINT_FILE / READ_KAKAO_ROOM)
+    if (action === "ENQUEUE_PC_ACTION") {
+      const expectedKey =
+        process.env.SHEETBOT_BRIDGE_API_KEY || "sbk_oBt5TTAivPNBfTTLYEMRT9wOoiGv7CAAjjbRzX0TWjU";
+      const providedKey = req.headers.get("x-sheetbot-bridge-key") || "";
+      if (!providedKey || providedKey !== expectedKey) {
+        return NextResponse.json(
+          { ok: false, error: "유효한 브리지 인증 키가 필요합니다." },
+          { status: 401 }
+        );
+      }
+      const allowedTypes = new Set(["PC_HEALTH", "SAVE_LOCAL_FILE", "PRINT_FILE", "READ_KAKAO_ROOM"]);
+      const jobType = String(body.jobType || "").trim().toUpperCase();
+      if (!allowedTypes.has(jobType)) {
+        return NextResponse.json(
+          { ok: false, error: `지원하지 않는 PC 액션 유형입니다: ${jobType}` },
+          { status: 400 }
+        );
+      }
+
+      const actRes = await enqueueAndAwaitPcActionJob({
+        userEmail: resolvedEmail || email || phone,
+        phoneNumber: phone,
+        jobType: jobType as Exclude<PcActionJobType, "SEND" | "SEARCH_LOCAL_FILES">,
+        actionPayload: body.actionPayload && typeof body.actionPayload === "object" ? body.actionPayload : {},
+        timeoutMs: typeof body.timeoutMs === "number" ? body.timeoutMs : 15_000,
+      });
+
+      return NextResponse.json({
+        action: "ENQUEUE_PC_ACTION",
+        jobType,
+        ...actRes,
       });
     }
 
@@ -573,6 +611,7 @@ export async function POST(req: NextRequest) {
       alreadyOpen: Boolean(alreadyOpen),
       draftPresent: Boolean(draftPresent),
       matchedFiles: Array.isArray(body.matchedFiles) ? body.matchedFiles : undefined,
+      resultData: body.resultData && typeof body.resultData === "object" ? body.resultData : undefined,
       error: String(error || ""),
       pcName: String(pcName || "내 PC"),
     });

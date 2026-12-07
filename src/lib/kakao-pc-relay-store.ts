@@ -32,9 +32,17 @@ export interface LocalFileCandidate {
   score?: number;
 }
 
+export type PcActionJobType =
+  | "SEND"
+  | "SEARCH_LOCAL_FILES"
+  | "PC_HEALTH"
+  | "SAVE_LOCAL_FILE"
+  | "PRINT_FILE"
+  | "READ_KAKAO_ROOM";
+
 export interface KakaoPcDispatchJob {
   jobId: string;
-  jobType?: "SEND" | "SEARCH_LOCAL_FILES";
+  jobType?: PcActionJobType;
   userEmail: string;
   aliasEmails?: string[];
   roomName: string;
@@ -46,6 +54,8 @@ export interface KakaoPcDispatchJob {
   searchKeywords?: string[];
   folderHint?: string;
   matchedFiles?: LocalFileCandidate[];
+  actionPayload?: Record<string, any>;
+  resultData?: Record<string, any>;
   status: "PENDING" | "CLAIMED" | "SENT" | "FAILED";
   confirmed?: boolean;
   alreadyOpen?: boolean;
@@ -530,6 +540,7 @@ export function completePcKakaoJob(params: {
   alreadyOpen?: boolean;
   draftPresent?: boolean;
   matchedFiles?: LocalFileCandidate[];
+  resultData?: Record<string, any>;
   error?: string;
   pcName?: string;
 }): KakaoPcDispatchJob | null {
@@ -556,6 +567,9 @@ export function completePcKakaoJob(params: {
   job.draftPresent = Boolean(params.draftPresent);
   if (Array.isArray(params.matchedFiles)) {
     job.matchedFiles = params.matchedFiles;
+  }
+  if (params.resultData && typeof params.resultData === "object") {
+    job.resultData = params.resultData;
   }
   job.error = params.error || "";
   job.pcName = params.pcName || job.pcName || "내 PC";
@@ -833,6 +847,125 @@ export async function enqueueAndAwaitPcFileSearchJob(params: {
         pcName: agentStatus.pcName,
         files: [],
         error: "PC 브리지 로컬 파일 검색 응답 시간이 초과되었습니다(브리지 v2.4 업데이트 필요).",
+      });
+    }, waitBudgetMs);
+  });
+}
+
+/**
+ * 범용 원격 PC 액션(PC_HEALTH / SAVE_LOCAL_FILE / PRINT_FILE / READ_KAKAO_ROOM 등) 실행 및 결과 대기
+ */
+export async function enqueueAndAwaitPcActionJob(params: {
+  userEmail: string;
+  phoneNumber?: string;
+  jobType: Exclude<PcActionJobType, "SEND" | "SEARCH_LOCAL_FILES">;
+  actionPayload?: Record<string, any>;
+  timeoutMs?: number;
+}): Promise<{
+  ok: boolean;
+  online: boolean;
+  pcName?: string;
+  resultData?: Record<string, any>;
+  error?: string;
+}> {
+  const rt = getRuntime();
+  loadFromDisk(rt);
+
+  const candidateKeys = getCandidateIdentityKeys(params.userEmail, params.phoneNumber);
+  const email = candidateKeys[0] || normalizeRelayUserIdentifier(params.userEmail, params.phoneNumber);
+  if (!email || !email.includes("@")) {
+    return { ok: false, online: false, error: "사용자 식별자가 없습니다." };
+  }
+
+  const agentStatus = getUserPcAgentStatus(params.userEmail, params.phoneNumber);
+  if (!agentStatus.online) {
+    return {
+      ok: false,
+      online: false,
+      error: "내 PC 카톡 브리지가 오프라인 상태입니다.",
+    };
+  }
+
+  const jobId = `pcact_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const now = Date.now();
+  const job: KakaoPcDispatchJob = {
+    jobId,
+    jobType: params.jobType,
+    userEmail: email,
+    aliasEmails: candidateKeys,
+    roomName: String(params.actionPayload?.roomName || ""),
+    recipientName: "",
+    message: "",
+    actionPayload: params.actionPayload || {},
+    status: "PENDING",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  rt.data.jobsById[jobId] = job;
+  saveToDisk(rt);
+
+  for (const k of candidateKeys) {
+    rt.emitter.emit(`job:new:${k}`, job);
+  }
+
+  const waitBudgetMs = params.timeoutMs ?? 15_000;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const doneEvent = `job:done:${jobId}`;
+
+    const cleanup = () => {
+      settled = true;
+      rt.emitter.removeListener(doneEvent, onDone);
+      clearInterval(pollTimer);
+      clearTimeout(timeoutTimer);
+    };
+
+    const checkDisk = () => {
+      if (settled) return;
+      loadFromDisk(rt);
+      const cur = rt.data.jobsById[jobId];
+      if (cur && (cur.status === "SENT" || cur.status === "FAILED")) {
+        cleanup();
+        resolve({
+          ok: cur.status === "SENT",
+          online: true,
+          pcName: cur.pcName || agentStatus.pcName,
+          resultData: cur.resultData,
+          error: cur.error,
+        });
+      }
+    };
+
+    const onDone = (finished: KakaoPcDispatchJob) => {
+      if (settled) return;
+      cleanup();
+      resolve({
+        ok: finished.status === "SENT",
+        online: true,
+        pcName: finished.pcName || agentStatus.pcName,
+        resultData: finished.resultData,
+        error: finished.error,
+      });
+    };
+
+    rt.emitter.on(doneEvent, onDone);
+    const pollTimer = setInterval(checkDisk, 300);
+    const timeoutTimer = setTimeout(() => {
+      if (settled) return;
+      loadFromDisk(rt);
+      const latest = rt.data.jobsById[jobId];
+      if (latest && (latest.status === "PENDING" || latest.status === "CLAIMED")) {
+        delete rt.data.jobsById[jobId];
+        saveToDisk(rt);
+      }
+      cleanup();
+      resolve({
+        ok: false,
+        online: true,
+        pcName: agentStatus.pcName,
+        error: `내 PC 브리지 [${params.jobType}] 응답 시간이 초과되었습니다(v2.8 이상 필요).`,
       });
     }, waitBudgetMs);
   });

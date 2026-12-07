@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "2.7.0"
+AGENT_VERSION = "2.8.0"
 
 import base64
 import contextlib
@@ -1113,6 +1113,327 @@ def search_local_files(
 
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
     return [item for _, _, item in scored[:max_results]]
+
+
+# ============================================================================
+# 1-B. Phase A 원격 PC 액션 (PC_HEALTH / SAVE_LOCAL_FILE / PRINT_FILE / READ_KAKAO_ROOM)
+# ============================================================================
+def _allowed_sandbox_roots() -> list[str]:
+    home = os.path.expanduser("~")
+    cands = [
+        os.path.join(home, "Documents"),
+        os.path.join(home, "OneDrive", "Documents"),
+        os.path.join(home, "Desktop"),
+        os.path.join(home, "OneDrive", "Desktop"),
+        os.path.join(home, "Downloads"),
+    ]
+    out: list[str] = []
+    for c in cands:
+        out.append(os.path.normcase(os.path.abspath(c)))
+    return out
+
+
+def _is_within_sandbox(target_path: str) -> bool:
+    norm = os.path.normcase(os.path.abspath(target_path))
+    for root in _allowed_sandbox_roots():
+        if norm == root or norm.startswith(root + os.sep):
+            return True
+    return False
+
+
+def _sanitize_rel_path(rel_dir: str) -> str:
+    parts = []
+    for seg in re.split(r"[\\/]+", str(rel_dir or "")):
+        s = re.sub(r'[<>:"|?*]', "_", seg).strip().strip(".")
+        if s and s not in (".", ".."):
+            parts.append(s[:60])
+    return os.path.join(*parts) if parts else ""
+
+
+def _list_windows_printers() -> tuple[list[str], str]:
+    printers: list[str] = []
+    default_printer = ""
+    if sys.platform != "win32":
+        return printers, default_printer
+    try:
+        ps_cmd = (
+            "Get-CimInstance Win32_Printer | "
+            "Select-Object Name, Default | ConvertTo-Json -Compress"
+        )
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            parsed = json.loads(proc.stdout.strip())
+            items = parsed if isinstance(parsed, list) else [parsed]
+            for it in items:
+                nm = str(it.get("Name") or "").strip()
+                if nm:
+                    printers.append(nm)
+                    if it.get("Default"):
+                        default_printer = nm
+    except Exception:
+        pass
+    return printers, default_printer
+
+
+def execute_pc_health(watcher=None, rooms_count: int = 0) -> dict:
+    """PC 상태·디스크·프린터·카톡 준비상태·브리지 버전 진단 정보 반환"""
+    ready, detail = check_kakao_ready()
+    home = os.path.expanduser("~")
+    disk_info = {}
+    try:
+        usage = shutil.disk_usage(home)
+        total_gb = round(usage.total / (1024 ** 3), 1)
+        free_gb = round(usage.free / (1024 ** 3), 1)
+        used_pct = round(((usage.total - usage.free) / max(1, usage.total)) * 100, 1)
+        disk_info = {"totalGb": total_gb, "freeGb": free_gb, "usedPercent": used_pct}
+    except Exception:
+        pass
+
+    printers, default_printer = _list_windows_printers()
+    open_rooms = [w["title"] for w in list_chat_windows()]
+    return {
+        "version": AGENT_VERSION,
+        "pcName": socket.gethostname() or "Windows-PC",
+        "pythonVersion": sys.version.split()[0],
+        "kakaoReady": ready,
+        "kakaoDetail": detail,
+        "openRoomsCount": len(open_rooms),
+        "openRooms": open_rooms[:15],
+        "syncedRoomsCount": rooms_count,
+        "disk": disk_info,
+        "defaultPrinter": default_printer,
+        "printers": printers[:15],
+        "checkedAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+def execute_save_local_file(payload: dict, ssl_ctx=None) -> dict:
+    """원격 파일 URL 또는 인라인 본문을 사용자 허용 폴더(기본: 문서\\파투보관함)에 안전 저장"""
+    home = os.path.expanduser("~")
+    base_root_key = str(payload.get("baseRoot") or "documents").lower().strip()
+    if base_root_key == "desktop":
+        base_dir = os.path.join(home, "OneDrive", "Desktop") if os.path.isdir(os.path.join(home, "OneDrive", "Desktop")) else os.path.join(home, "Desktop")
+    elif base_root_key == "downloads":
+        base_dir = os.path.join(home, "Downloads")
+    else:
+        docs_dir = os.path.join(home, "OneDrive", "Documents") if os.path.isdir(os.path.join(home, "OneDrive", "Documents")) else os.path.join(home, "Documents")
+        base_dir = os.path.join(docs_dir, "파투보관함")
+
+    sub_folder = _sanitize_rel_path(str(payload.get("subFolder") or ""))
+    target_dir = os.path.join(base_dir, sub_folder) if sub_folder else base_dir
+    if not _is_within_sandbox(target_dir):
+        return {"ok": False, "error": "허용된 사용자 폴더 범위 밖의 경로는 차단됩니다."}
+
+    raw_name = str(payload.get("fileName") or "").strip()
+    file_url = str(payload.get("fileUrl") or "").strip()
+    content_b64 = str(payload.get("contentBase64") or "").strip()
+    content_text = payload.get("contentText")
+
+    if not raw_name and file_url:
+        raw_name = os.path.basename(urllib.parse.unquote(urllib.parse.urlparse(file_url).path or ""))
+    safe_name = re.sub(r'[<>:"/\\|?*]', "_", raw_name).strip() or f"filetosheet_{int(time.time())}.dat"
+
+    data_bytes: bytes | None = None
+    if file_url:
+        req = urllib.request.Request(file_url, headers={"User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}"})
+        with urllib.request.urlopen(req, timeout=30, context=ssl_ctx) as resp:
+            data_bytes = resp.read()
+    elif content_b64:
+        data_bytes = base64.b64decode(content_b64)
+    elif content_text is not None:
+        data_bytes = str(content_text).encode("utf-8")
+
+    if data_bytes is None:
+        return {"ok": False, "error": "저장할 파일 URL 또는 본문이 없습니다."}
+
+    os.makedirs(target_dir, exist_ok=True)
+    dest = os.path.join(target_dir, safe_name)
+    # 기존 파일 덮어쓰기 방지: 중복 시 _1, _2 자동 부여
+    if os.path.exists(dest):
+        stem, ext = os.path.splitext(safe_name)
+        idx = 1
+        while os.path.exists(dest) and idx < 1000:
+            dest = os.path.join(target_dir, f"{stem}_{idx}{ext}")
+            idx += 1
+
+    with open(dest, "wb") as f:
+        f.write(data_bytes)
+
+    return {
+        "ok": True,
+        "savedPath": dest,
+        "relPath": os.path.relpath(dest, home),
+        "fileName": os.path.basename(dest),
+        "size": len(data_bytes),
+    }
+
+
+def execute_print_file(payload: dict, ssl_ctx=None) -> dict:
+    """원격 파일 URL, HTML 전표, 또는 허용 폴더 내 로컬 파일을 PC 기본/지정 프린터로 인쇄"""
+    if sys.platform != "win32":
+        return {"ok": False, "error": "Windows PC에서만 프린터 출력을 지원합니다."}
+
+    printer_name = str(payload.get("printerName") or "").strip()
+    file_url = str(payload.get("fileUrl") or "").strip()
+    html_content = str(payload.get("htmlContent") or "").strip()
+    local_path = str(payload.get("filePath") or "").strip()
+    file_name = re.sub(r'[<>:"/\\|?*]', "_", str(payload.get("fileName") or "print_slip")).strip() or "print_slip"
+
+    tmp_dir = None
+    target_path = ""
+    try:
+        if local_path:
+            ap = os.path.abspath(os.path.expanduser(local_path))
+            if not _is_within_sandbox(ap) or not os.path.isfile(ap):
+                return {"ok": False, "error": f"인쇄할 파일을 찾을 수 없거나 허용 폴더 밖입니다: {local_path}"}
+            target_path = ap
+        elif file_url:
+            tmp_dir, downloaded = _download_job_files([file_url], fallback_name=file_name, ssl_ctx=ssl_ctx)
+            if not downloaded:
+                return {"ok": False, "error": "인쇄할 원격 파일 다운로드 실패"}
+            target_path = downloaded[0]
+        elif html_content:
+            tmp_dir = tempfile.mkdtemp(prefix="fts_print_")
+            ext = ".html" if not file_name.lower().endswith((".html", ".htm")) else ""
+            target_path = os.path.join(tmp_dir, f"{file_name}{ext}")
+            with open(target_path, "w", encoding="utf-8") as f:
+                f.write(html_content)
+        else:
+            return {"ok": False, "error": "인쇄할 파일(fileUrl / htmlContent / filePath)이 없습니다."}
+
+        # HTML 파일은 Edge/Chrome headless로 PDF 변환 후 인쇄 시도 (실패 시 기본 Print verb 폴백)
+        print_target = target_path
+        if target_path.lower().endswith((".html", ".htm")):
+            pdf_out = os.path.splitext(target_path)[0] + ".pdf"
+            for browser_exe in (
+                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            ):
+                if os.path.isfile(browser_exe):
+                    try:
+                        subprocess.run(
+                            [
+                                browser_exe,
+                                "--headless",
+                                "--disable-gpu",
+                                f"--print-to-pdf={pdf_out}",
+                                f"file:///{target_path.replace(os.sep, '/')}",
+                            ],
+                            timeout=15,
+                            capture_output=True,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+                        )
+                        if os.path.isfile(pdf_out) and os.path.getsize(pdf_out) > 100:
+                            print_target = pdf_out
+                            break
+                    except Exception:
+                        pass
+
+        # PowerShell Start-Process -Verb Print / PrintTo 실행
+        if printer_name:
+            ps_script = (
+                f"Start-Process -FilePath '{print_target.replace(chr(39), chr(39)*2)}' "
+                f"-Verb PrintTo -ArgumentList '\"{printer_name}\"' -WindowStyle Hidden"
+            )
+        else:
+            ps_script = (
+                f"Start-Process -FilePath '{print_target.replace(chr(39), chr(39)*2)}' "
+                f"-Verb Print -WindowStyle Hidden"
+            )
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+        )
+        if proc.returncode != 0:
+            err_msg = (proc.stderr or proc.stdout or "프린터 스풀러 호출 실패").strip()[:200]
+            return {"ok": False, "error": err_msg}
+
+        # 스풀러가 파일을 읽을 시간을 잠깐 확보
+        if tmp_dir:
+            time.sleep(2.5)
+        return {
+            "ok": True,
+            "printedFile": os.path.basename(print_target),
+            "printerName": printer_name or "기본 프린터",
+        }
+    except Exception as e:
+        return {"ok": False, "error": f"인쇄 실행 오류: {e}"}
+    finally:
+        if tmp_dir:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def execute_read_kakao_room(watcher, room_name: str, limit: int = 40) -> dict:
+    """내 PC 카카오톡 로컬 DB(kakao_native)에서 특정 대화방의 최근 대화 내역을 읽어 반환"""
+    want = str(room_name or "").strip()
+    if not want:
+        return {"ok": False, "error": "조회할 대화방 이름이 비어 있습니다.", "messages": []}
+
+    if watcher is None or not watcher._ensure_initialized() or watcher.acct is None:
+        return {
+            "ok": False,
+            "error": "PC 카카오톡 로컬 DB 리더가 아직 초기화되지 않았습니다(PC 카톡 로그인 및 cryptography 필요).",
+            "messages": [],
+        }
+
+    acct = watcher.acct
+    target_room = None
+    want_low = want.lower()
+    for r in acct.rooms:
+        nm = str(r.get("name") or r.get("title") or "").strip()
+        if nm.lower() == want_low:
+            target_room = r
+            break
+    if not target_room:
+        for r in acct.rooms:
+            nm = str(r.get("name") or r.get("title") or "").strip()
+            if want_low in nm.lower() or nm.lower() in want_low:
+                target_room = r
+                break
+
+    if not target_room:
+        return {"ok": False, "error": f"PC 카카오톡 DB에서 '{want}' 대화방을 찾지 못했습니다.", "messages": []}
+
+    cid = target_room["id"]
+    if not acct.readable(cid):
+        acct.scan_rooms([cid], hex_only=True)
+    if not acct.readable(cid):
+        return {
+            "ok": False,
+            "roomName": target_room.get("name") or want,
+            "error": f"'{target_room.get('name') or want}' 대화방이 현재 PC 카카오톡에서 열려 있지 않아 복호화 키를 읽을 수 없습니다. (대화방을 한 번 열어두면 즉시 조회 가능합니다.)",
+            "messages": [],
+        }
+
+    rows = acct.read_recent(cid, max(5, min(int(limit or 40), 80)))
+    messages: list[dict] = []
+    for r in rows:
+        ev = watcher._format_message_row(r, target_room)
+        if ev:
+            messages.append({
+                "time": ev.get("sentAtStr") or "",
+                "sender": ev.get("senderName") or "",
+                "mine": bool(ev.get("mine")),
+                "message": ev.get("message") or "",
+            })
+
+    return {
+        "ok": True,
+        "roomName": target_room.get("name") or want,
+        "roomType": TYPE_KO.get(str(target_room.get("type") or ""), str(target_room.get("type") or "")),
+        "count": len(messages),
+        "messages": messages,
+    }
 
 
 # ============================================================================
@@ -3340,7 +3661,72 @@ def run_bridge_loop():
                             method="POST",
                             headers={
                                 "Content-Type": "application/json; charset=utf-8",
-                                "User-Agent": "SheetBot-PC-Kakao-Agent/2.4",
+                                "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                                "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
+                            },
+                        )
+                        with urllib.request.urlopen(report_req, timeout=10, context=ssl_ctx) as _:
+                            break
+                    except Exception:
+                        time.sleep(0.5)
+                continue
+
+            if job_type in ("PC_HEALTH", "SAVE_LOCAL_FILE", "PRINT_FILE", "READ_KAKAO_ROOM"):
+                action_payload = job.get("actionPayload") if isinstance(job.get("actionPayload"), dict) else {}
+                ts = time.strftime("%H:%M:%S")
+                print(f"[{ts}] ⚙️ 원격 PC 액션 수신 ➔ {job_type}")
+                res_data: dict = {}
+                act_ok = False
+                act_err = ""
+                try:
+                    if job_type == "PC_HEALTH":
+                        res_data = execute_pc_health(watcher, rooms_count=len(_collect_pc_rooms(200)))
+                        act_ok = True
+                    elif job_type == "SAVE_LOCAL_FILE":
+                        res_data = execute_save_local_file(action_payload, ssl_ctx=ssl_ctx)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "PRINT_FILE":
+                        res_data = execute_print_file(action_payload, ssl_ctx=ssl_ctx)
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                    elif job_type == "READ_KAKAO_ROOM":
+                        res_data = execute_read_kakao_room(
+                            watcher,
+                            room_name=str(action_payload.get("roomName") or job.get("roomName") or ""),
+                            limit=int(action_payload.get("limit") or 40),
+                        )
+                        act_ok = bool(res_data.get("ok"))
+                        act_err = str(res_data.get("error") or "")
+                except Exception as act_ex:
+                    act_ok = False
+                    act_err = str(act_ex)
+
+                if act_ok:
+                    print(f"[{ts}] ✅ 원격 PC 액션 [{job_type}] 완료!")
+                else:
+                    print(f"[{ts}] ❌ 원격 PC 액션 [{job_type}] 실패: {act_err}")
+
+                report_payload = json.dumps({
+                    "jobId": job_id,
+                    "email": email,
+                    "phone": phone,
+                    "code": code,
+                    "pcName": pc_name,
+                    "ok": act_ok,
+                    "resultData": res_data,
+                    "error": act_err,
+                }).encode("utf-8")
+
+                for _rep_try in range(4):
+                    try:
+                        report_req = urllib.request.Request(
+                            f"{server_url}/api/user/messages/kakao/pc-agent",
+                            data=report_payload,
+                            method="POST",
+                            headers={
+                                "Content-Type": "application/json; charset=utf-8",
+                                "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
                                 "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
                             },
                         )
@@ -3464,6 +3850,11 @@ def _handle_cli_command(argv: list[str]) -> bool:
         rooms = [w["title"] for w in list_chat_windows()]
         print(json.dumps({"ready": ready, "detail": detail, "openRooms": rooms}, ensure_ascii=False, indent=2))
         sys.exit(0 if ready else 1)
+
+    if "--health" in argv:
+        info = execute_pc_health()
+        print(json.dumps({"ok": True, **info}, ensure_ascii=False, indent=2))
+        sys.exit(0)
 
     if "--search-file" in argv:
         idx = argv.index("--search-file")

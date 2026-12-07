@@ -20,6 +20,7 @@ import {
 import { evaluateKakaoSafetyGate } from "@/app/api/user/messages/kakao/send/route";
 import {
   type LocalFileCandidate,
+  enqueueAndAwaitPcActionJob,
   enqueueAndAwaitPcFileSearchJob,
   getUserPcAgentStatus,
   getUserPcKakaoRooms,
@@ -361,7 +362,7 @@ ${learningContext.promptContextText}
 
 위 입력을 분석하여 순수 JSON으로만 응답하세요 (마크다운 코드블록 금지):
 {
-  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "GENERAL_ASSIST",
+  "actionType": "SHEET_QUERY" | "SHEET_WRITE" | "SMS_DISPATCH" | "KAKAO_DISPATCH" | "DRIVE_FILE_ACTION" | "PC_HEALTH" | "READ_KAKAO_ROOM" | "GENERAL_ASSIST",
   "targetName": "고객명, 카카오톡 대화방명 또는 대상자",
   "targetPhone": "전화번호",
   "targetEmail": "수신자 이메일 주소",
@@ -391,6 +392,8 @@ ${learningContext.promptContextText}
 - 사용자가 이메일/메일 발송을 명시하지 않은 단순 파일 조회("찾아서 보여줘")에서는 반드시 driveOperation="FETCH", targetEmail=""로 설정.
 - PC 폴더/구글 드라이브 파일 찾기/보여주기/요약은 반드시 DRIVE_FILE_ACTION.
 - 카톡 보내기/답장은 KAKAO_DISPATCH(특정 상대방 이름이 없으면 targetName="", 이름 뒤 '카톡'/'카톡방'/'님' 제거), 문자 발송은 SMS_DISPATCH, 할일 추가/상태 변경은 SHEET_WRITE.
+- 내 PC 상태·디스크 용량·프린터 목록·카톡 브리지 연결 상태 확인 요청은 actionType="PC_HEALTH".
+- 특정 카톡방의 최근 대화를 읽어 요약/정리해달라는 요청("조현화 방 대화 요약해줘", "OO 카톡 최근 내용 정리해줘")은 actionType="READ_KAKAO_ROOM", targetName="순수 대화방/상대방명".
 - 모든 시트 검색·조회는 SHEET_QUERY (파투 시트 전용).`;
 
       const aiRes = await callAiCaller(planningPrompt, {
@@ -1542,6 +1545,111 @@ ${sampleDataTexts.join("\n\n---\n\n")}
         status: "KAKAO_DISPATCH_READY",
         kakaoDispatch: kakaoDispatchData,
       };
+    } else if (plan.actionType === "PC_HEALTH") {
+      // (7) 내 PC 상태·디스크·프린터·브리지 헬스 체크 (PC_HEALTH)
+      const healthRes = await enqueueAndAwaitPcActionJob({
+        userEmail: cleanEmail,
+        phoneNumber: cleanPhone,
+        jobType: "PC_HEALTH",
+        actionPayload: {},
+        timeoutMs: 10_000,
+      });
+
+      if (healthRes.ok && healthRes.resultData) {
+        const d = healthRes.resultData;
+        const disk = d.disk || {};
+        const printers: string[] = Array.isArray(d.printers) ? d.printers : [];
+        plan.explanation =
+          `🖥️ 내 PC(${d.pcName || healthRes.pcName || "Windows PC"}) 실시간 상태 점검 결과\n` +
+          `• 브리지 버전: v${d.version || "2.8.0"} (Python ${d.pythonVersion || ""})\n` +
+          `• PC 카카오톡: ${d.kakaoReady ? "🟢 준비 완료" : "⚠️ 확인 필요"} (${d.kakaoDetail || ""})\n` +
+          `• 열린 대화방: ${d.openRoomsCount ?? 0}개 / 동기화 방·친구: ${d.syncedRoomsCount ?? 0}개\n` +
+          (disk.totalGb
+            ? `• 디스크 여유: ${disk.freeGb}GB / ${disk.totalGb}GB (사용률 ${disk.usedPercent}%)\n`
+            : "") +
+          `• 기본 프린터: ${d.defaultPrinter || "미지정"}${printers.length > 0 ? ` (총 ${printers.length}대: ${printers.slice(0, 4).join(", ")})` : ""}`;
+        plan.spokenResult = `내 PC ${d.pcName || ""} 브리지가 정상 연결되어 있습니다. 디스크 여유 공간은 ${disk.freeGb ?? "확인 불가"}기가바이트입니다.`;
+        executionDetails = { type: "PC_HEALTH", status: "SUCCESS", health: d };
+      } else {
+        isSuccess = false;
+        plan.explanation = `⚠️ 내 PC 상태 점검에 실패했습니다: ${healthRes.error || "PC 브리지 연결을 확인해 주세요."}`;
+        plan.spokenResult = "내 PC 브리지에 연결할 수 없어 상태 점검에 실패했습니다.";
+        executionDetails = { type: "PC_HEALTH", status: "FAILED", error: healthRes.error };
+      }
+    } else if (plan.actionType === "READ_KAKAO_ROOM") {
+      // (8) 특정 PC 카톡방 최근 대화 로컬 DB 조회 → AI 핵심 요약·할일 정리 (READ_KAKAO_ROOM)
+      let targetRoom = String(plan.targetName || plan.queryTargetEntity || "")
+        .replace(/(?:카카오톡방|카카오톡|카톡방|카톡|대화방|톡방)(?:에서|의|에)?$/i, "")
+        .replace(/\s*님$/i, "")
+        .trim();
+
+      // 실제 PC 카톡방 목록 기반 AI 의미 매칭
+      const syncedRooms = getUserPcKakaoRooms(cleanEmail, cleanPhone);
+      if (syncedRooms.length > 0 && targetRoom) {
+        const exact = syncedRooms.find((r) => r.name.trim().toLowerCase() === targetRoom.toLowerCase());
+        if (!exact) {
+          try {
+            const rRes = await callAiCaller(
+              `사용자 명령: "${command}"\n추정 방 이름: "${targetRoom}"\n실제 PC 카톡방 목록: ${JSON.stringify(
+                syncedRooms.slice(0, 100).map((r) => r.name)
+              )}\n가장 일치하는 실제 방 이름 1개를 순수 JSON으로 반환하세요: {"matchedRoomName": ""}`,
+              { model: FAST_COPILOT_MODEL, temperature: 0.0, maxOutputTokens: 120 }
+            );
+            const matched = String(unwrapAiCallerJson(rRes)?.matchedRoomName || "").trim();
+            if (matched && syncedRooms.some((r) => r.name === matched)) {
+              targetRoom = matched;
+            }
+          } catch {}
+        }
+      }
+
+      const readRes = await enqueueAndAwaitPcActionJob({
+        userEmail: cleanEmail,
+        phoneNumber: cleanPhone,
+        jobType: "READ_KAKAO_ROOM",
+        actionPayload: { roomName: targetRoom, limit: 40 },
+        timeoutMs: 12_000,
+      });
+
+      const msgs: Array<{ time: string; sender: string; mine: boolean; message: string }> =
+        Array.isArray(readRes.resultData?.messages) ? readRes.resultData!.messages : [];
+
+      if (readRes.ok && msgs.length > 0) {
+        const roomLabel = String(readRes.resultData?.roomName || targetRoom);
+        const transcript = msgs
+          .map((m) => `[${m.time}] ${m.mine ? "나" : m.sender}: ${m.message}`)
+          .join("\n")
+          .slice(0, 6000);
+
+        let aiSummary = "";
+        try {
+          const sumRes = await callAiCaller(
+            `다음은 카카오톡 대화방 '${roomLabel}'의 최근 대화 ${msgs.length}건입니다.\n사용자 요청: "${command}"\n\n[대화 내용]\n${transcript}\n\n핵심 내용 요약, 주요 결정사항, 해야 할 일(Action Items)을 한국어로 보기 좋게 불릿으로 정리해 주세요.`,
+            { model: FAST_COPILOT_MODEL, temperature: 0.2, maxOutputTokens: 600 }
+          );
+          aiSummary = unwrapAiCallerText(sumRes);
+        } catch {}
+
+        plan.explanation =
+          `💬 [${roomLabel}] 최근 대화 ${msgs.length}건 AI 요약\n\n` +
+          (aiSummary || transcript.slice(0, 800));
+        plan.spokenResult = `${roomLabel} 대화방의 최근 메시지 ${msgs.length}건을 요약했습니다.`;
+        executionDetails = {
+          type: "READ_KAKAO_ROOM",
+          status: "SUCCESS",
+          roomName: roomLabel,
+          messageCount: msgs.length,
+        };
+      } else {
+        isSuccess = false;
+        plan.explanation = `⚠️ [${targetRoom || "대화방"}] 대화를 불러오지 못했습니다: ${readRes.error || readRes.resultData?.error || "PC 카톡에서 해당 대화방을 한 번 열어둔 뒤 다시 시도해 주세요."}`;
+        plan.spokenResult = "대화방 내용을 불러오지 못했습니다. 안내 메시지를 확인해 주세요.";
+        executionDetails = {
+          type: "READ_KAKAO_ROOM",
+          status: "FAILED",
+          error: readRes.error || readRes.resultData?.error,
+        };
+      }
     } else {
       // 일반 지원
       executionDetails = {
