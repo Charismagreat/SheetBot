@@ -256,7 +256,7 @@
                 android:paddingHorizontal="4dp"
                 android:singleLine="true"
                 android:maxLines="1"
-                android:text="🚫 반려"
+                android:text="✕ 반려"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -271,6 +271,9 @@
         android:layout_height="140dp"
         android:background="#FFFFFF"
         android:padding="12dp"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false"
+        android:scrollbarStyle="insideOverlay"
         android:layout_marginBottom="10dp">
 
         <TextView

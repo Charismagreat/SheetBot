@@ -70,6 +70,11 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         const val EXTRA_AUTO_OPEN_INGEST = "extra_auto_open_ingest"
         const val EXTRA_INITIAL_APPROVAL_FILTER = "extra_initial_approval_filter"
         const val EXTRA_INITIAL_SEARCH_QUERY = "extra_initial_search_query"
+        const val EXTRA_LAUNCH_MODE = "extra_launch_mode"
+
+        const val MODE_ALL = "ALL"
+        const val MODE_APPROVAL = "APPROVAL"
+        const val MODE_INGEST = "INGEST"
     }
 
     private lateinit var prefs: PreferencesManager
@@ -121,6 +126,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     private var currentOriginalFiles: List<FileToSheetClient.FtsOriginalFileInfo> = emptyList()
 
     private var currentApprovalFilter: String = "ALL" // ALL, PENDING, APPROVED, HELD, REJECTED
+    private var launchMode: String = MODE_ALL // ALL, APPROVAL, INGEST
+    private var autoFocusPendingPending: Boolean = false
     private var isTableMode: Boolean = false
     private var autoOpenIngestPending: Boolean = false
     private var pendingUploadOcrType: String? = null
@@ -172,8 +179,18 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         currentPhoneNumber = intent.getStringExtra(EXTRA_PHONE_NUMBER)?.takeIf { it.isNotBlank() }
             ?: prefs.ftsPhoneNumber?.replace("[^0-9]".toRegex(), "").orEmpty()
         autoOpenIngestPending = intent.getBooleanExtra(EXTRA_AUTO_OPEN_INGEST, false)
+        launchMode = intent.getStringExtra(EXTRA_LAUNCH_MODE)?.takeIf { it.isNotBlank() }
+            ?: when {
+                autoOpenIngestPending -> MODE_INGEST
+                intent.getStringExtra(EXTRA_INITIAL_APPROVAL_FILTER) == "PENDING" -> MODE_APPROVAL
+                else -> MODE_ALL
+            }
+        autoFocusPendingPending = (launchMode == MODE_APPROVAL)
         intent.getStringExtra(EXTRA_INITIAL_APPROVAL_FILTER)?.takeIf { it.isNotBlank() }?.let {
             currentApprovalFilter = it
+        }
+        if (launchMode == MODE_APPROVAL && currentApprovalFilter == "ALL") {
+            currentApprovalFilter = "PENDING"
         }
 
         bindViews()
@@ -389,9 +406,9 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
 
         styleChip(chipFilterAll, currentApprovalFilter == "ALL", "#2563EB")
-        styleChip(chipFilterPending, currentApprovalFilter == "PENDING", "#475569")
+        styleChip(chipFilterPending, currentApprovalFilter == "PENDING", "#D97706")
         styleChip(chipFilterApproved, currentApprovalFilter == "APPROVED", "#059669")
-        styleChip(chipFilterHeld, currentApprovalFilter == "HELD", "#D97706")
+        styleChip(chipFilterHeld, currentApprovalFilter == "HELD", "#EA580C")
         styleChip(chipFilterRejected, currentApprovalFilter == "REJECTED", "#E11D48")
     }
 
@@ -418,13 +435,18 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         loadJob?.cancel()
         val displayProj = currentProjectName.ifBlank { "파일투시트" }
         val displaySheet = (targetSheetName ?: currentSheetName).ifBlank { "시트" }
-        showCenterLoading(
-            title = "⏳ [$displaySheet] 데이터를 불러오는 중...",
-            subtitle = "프로젝트: $displayProj • 최신 내역을 동기화하고 있습니다."
-        )
+        val (loadingTitle, loadingSub) = when {
+            autoOpenIngestPending || launchMode == MODE_INGEST ->
+                "📤 파일 적재 준비 중..." to "대상 프로젝트와 시트 컬럼 정보를 불러오고 있습니다."
+            autoFocusPendingPending || launchMode == MODE_APPROVAL ->
+                "✅ 결재 대기 내역 탐색 중..." to "결재가 필요한 프로젝트와 시트를 불러오고 있습니다."
+            else ->
+                "⏳ [$displaySheet] 데이터를 불러오는 중..." to "프로젝트: $displayProj • 최신 내역을 동기화하고 있습니다."
+        }
+        showCenterLoading(title = loadingTitle, subtitle = loadingSub)
         CardInlineLoadingHelper.show(
             container = layoutViewerInlineLoading,
-            message = "⚡ [$displayProj > $displaySheet] 데이터를 불러오는 중..."
+            message = "⚡ $loadingTitle"
         )
 
         loadJob = lifecycleScope.launch {
@@ -489,6 +511,34 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 }
 
                 if (wsRes.success && wsRes.projects.isNotEmpty()) {
+                    // ✅ 결재 관리 모드 최초 진입 시: 현재 열린 시트에 결재 대기건이 없으면 결재 대기건이 있는 프로젝트·시트로 자동 포커싱
+                    if (autoFocusPendingPending) {
+                        autoFocusPendingPending = false
+                        val activeHasPending = wsRes.rows.any {
+                            val st = optCleanString(it, "_approvalStatus").uppercase()
+                            st.isBlank() || st == "PENDING"
+                        }
+                        if (!activeHasPending) {
+                            val pendingProj = wsRes.projects.firstOrNull { it.pendingCount > 0 }
+                            val pendingSheet = pendingProj?.sheets?.firstOrNull { it.pendingCount > 0 }
+                                ?: pendingProj?.sheets?.firstOrNull()
+                            if (pendingProj != null && pendingSheet != null &&
+                                (pendingProj.id != wsRes.activeProjectId || pendingSheet.name != wsRes.activeSheetName)
+                            ) {
+                                val redirected = FileToSheetClient.fetchAllWorkspaceProjects(
+                                    phoneNumber = currentPhoneNumber,
+                                    targetProjectId = pendingProj.id,
+                                    targetSheetName = pendingSheet.name,
+                                    forceRefresh = false,
+                                    targetBusinessId = pendingProj.businessId.takeIf { it.isNotBlank() }
+                                )
+                                if (redirected.success && redirected.projects.isNotEmpty()) {
+                                    wsRes = redirected
+                                }
+                            }
+                        }
+                    }
+
                     CardInlineLoadingHelper.hide(layoutViewerInlineLoading)
                     hideCenterLoading()
 
@@ -579,11 +629,19 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             updateIngestButtonForCurrentSheet()
             updateApprovalFilterChipStyles()
             applyFilters()
+            if (autoOpenIngestPending) {
+                autoOpenIngestPending = false
+                showIngestActionDialog()
+            }
         } else {
             allRows = emptyList()
             updateIngestButtonForCurrentSheet()
             updateApprovalFilterChipStyles()
             applyFilters()
+            if (autoOpenIngestPending) {
+                autoOpenIngestPending = false
+                showIngestActionDialog()
+            }
         }
     }
 
@@ -605,12 +663,34 @@ class FtsSheetViewerActivity : AppCompatActivity() {
     private fun updateHeaderTitles() {
         val visibleProjects = getVisibleProjects()
         val bizName = getBusinessNameById(currentBusinessId)
+        val sheetLabel = currentSheetName.ifBlank { currentProjectName }
         if (currentProjectId.isBlank()) {
-            tvViewerTitle.text = "🏢 $bizName"
+            tvViewerTitle.text = when (launchMode) {
+                MODE_APPROVAL -> "✅ 결재 관리 · $bizName"
+                MODE_INGEST -> "📤 파일 적재 · $bizName"
+                else -> "🏢 $bizName"
+            }
             tvViewerSubtitle.text = "등록된 프로젝트 0개 • 다른 사업장을 선택하거나 프로젝트를 추가해 보세요."
         } else {
-            tvViewerTitle.text = "📊 ${currentSheetName.ifBlank { currentProjectName }}"
-            tvViewerSubtitle.text = "🏢 $bizName › 📁 $currentProjectName • 총 ${allRows.size}건 (프로젝트 ${visibleProjects.size}개)"
+            when (launchMode) {
+                MODE_APPROVAL -> {
+                    val sheetPending = allRows.count {
+                        val st = optCleanString(it, "_approvalStatus").uppercase()
+                        st.isBlank() || st == "PENDING"
+                    }
+                    val totalPending = allProjects.sumOf { it.pendingCount }
+                    tvViewerTitle.text = "✅ 결재 관리 · $sheetLabel"
+                    tvViewerSubtitle.text = "🏢 $bizName › 📁 $currentProjectName • 시트 대기 ${sheetPending}건 (전체 대기 ${totalPending}건)"
+                }
+                MODE_INGEST -> {
+                    tvViewerTitle.text = "📤 파일 적재 · $sheetLabel"
+                    tvViewerSubtitle.text = "🏢 $bizName › 📁 $currentProjectName • 총 ${allRows.size}건 (상단 버튼으로 즉시 적재)"
+                }
+                else -> {
+                    tvViewerTitle.text = "📊 $sheetLabel"
+                    tvViewerSubtitle.text = "🏢 $bizName › 📁 $currentProjectName • 총 ${allRows.size}건 (프로젝트 ${visibleProjects.size}개)"
+                }
+            }
         }
     }
 
@@ -662,7 +742,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         for (biz in allBusinesses) {
             val projCount = allProjects.count { it.businessId == biz.uuid }
             val isSelected = currentBusinessId == biz.uuid
-            val label = "🏢 ${biz.businessName} ($projCount)"
+            val label = "🏢 ${biz.businessName} (${projCount}프로젝트)"
             addBusinessChip(biz.uuid, label, isSelected)
         }
 
@@ -671,7 +751,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             val isAllSelected = currentBusinessId == FileToSheetClient.ALL_BUSINESS_ID
             addBusinessChip(
                 FileToSheetClient.ALL_BUSINESS_ID,
-                "🌐 전체 (${allProjects.size})",
+                "🌐 전체 (${allProjects.size}프로젝트)",
                 isAllSelected
             )
         }
@@ -732,7 +812,12 @@ class FtsSheetViewerActivity : AppCompatActivity() {
 
     private fun renderProjectTabs() {
         layoutProjectTabs.removeAllViews()
-        val visibleProjects = getVisibleProjects()
+        val rawProjects = getVisibleProjects()
+        val visibleProjects = if (launchMode == MODE_APPROVAL) {
+            rawProjects.sortedByDescending { it.pendingCount }
+        } else {
+            rawProjects
+        }
         if (visibleProjects.isEmpty()) {
             val emptyChip = TextView(this).apply {
                 text = "소속 프로젝트 없음"
@@ -1262,7 +1347,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val pathBadge = TextView(this).apply {
-            text = "📁 $projLabel › $sheetLabel"
+            val switchHint = if (allProjects.sumOf { it.sheets.size } > 1) "  ▾ 변경" else ""
+            text = "📁 $projLabel › $sheetLabel$switchHint"
             setTextColor(Color.parseColor("#0284C7"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             setTypeface(typeface, Typeface.BOLD)
@@ -1273,6 +1359,39 @@ class FtsSheetViewerActivity : AppCompatActivity() {
                 setStroke(dp(1), Color.parseColor("#CBD5E1"))
             }
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            if (allProjects.sumOf { it.sheets.size } > 1) {
+                setOnClickListener {
+                    // 적재 바텀시트 내에서 다른 프로젝트/시트로 즉시 전환 후 적재 시트 재오픈
+                    val choices = mutableListOf<Triple<String, String, String>>() // businessId, projectId, sheetName
+                    val labels = mutableListOf<String>()
+                    for (p in allProjects) {
+                        val bName = getBusinessNameById(p.businessId)
+                        for (s in p.sheets) {
+                            choices.add(Triple(p.businessId, p.id, s.name))
+                            val mark = if (p.id == currentProjectId && s.name == currentSheetName) " ✓" else ""
+                            labels.add("[$bName] ${p.name} › ${s.name}$mark")
+                        }
+                    }
+                    AlertDialog.Builder(this@FtsSheetViewerActivity)
+                        .setTitle("📤 적재할 대상 시트 선택")
+                        .setItems(labels.toTypedArray()) { _, which ->
+                            val (bId, pId, sName) = choices[which]
+                            dialog.dismiss()
+                            autoOpenIngestPending = true
+                            currentBusinessId = bId
+                            currentProjectId = pId
+                            currentSheetName = sName
+                            loadWorkspaceData(
+                                targetProjectId = pId,
+                                targetSheetName = sName,
+                                targetBusinessId = bId.takeIf { it.isNotBlank() },
+                                forceRefresh = false
+                            )
+                        }
+                        .setNegativeButton("취소", null)
+                        .show()
+                }
+            }
         }
         val closeBtn = TextView(this).apply {
             text = "✕"
@@ -2302,6 +2421,8 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val etReply = view.findViewById<EditText>(R.id.etQuickReplyMessage)
         val btnSendReply = view.findViewById<Button>(R.id.btnSendQuickReplyNow)
         val btnToggleDone = view.findViewById<Button>(R.id.btnActionToggleTaskDone)
+        // 시트 상세 뷰어에서는 '할 일 아님' 버튼 숨김 (공용 레이아웃 재사용 시 문맥 불일치 및 무동작 방지)
+        view.findViewById<View>(R.id.btnActionNotATask)?.visibility = View.GONE
 
         stopAndReleaseAudioPlayer()
         dialog.setOnDismissListener { stopAndReleaseAudioPlayer() }
@@ -2319,21 +2440,25 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             when (st) {
                 "APPROVED" -> {
                     tvStateBadge.text = "✅ 승인됨"
+                    tvStateBadge.setTextColor(Color.parseColor("#FFFFFF"))
                     tvStateBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
                     tvApprovalReasonInfo.text = if (reason.isNotBlank()) "✅ 결재 승인 완료 (메모: $reason)" else "✅ 현재 결재 상태: 승인 완료"
                 }
                 "HELD" -> {
                     tvStateBadge.text = "🟠 보류됨"
+                    tvStateBadge.setTextColor(Color.parseColor("#FFFFFF"))
                     tvStateBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D97706"))
                     tvApprovalReasonInfo.text = if (reason.isNotBlank()) "🟠 보류 사유: $reason" else "🟠 현재 결재 상태: 보류"
                 }
                 "REJECTED" -> {
-                    tvStateBadge.text = "🚫 반려됨"
+                    tvStateBadge.text = "✕ 반려됨"
+                    tvStateBadge.setTextColor(Color.parseColor("#FFFFFF"))
                     tvStateBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E11D48"))
-                    tvApprovalReasonInfo.text = if (reason.isNotBlank()) "🚫 반려 사유: $reason" else "🚫 현재 결재 상태: 반려"
+                    tvApprovalReasonInfo.text = if (reason.isNotBlank()) "✕ 반려 사유: $reason" else "✕ 현재 결재 상태: 반려"
                 }
                 else -> {
                     tvStateBadge.text = "⏳ 결재대기"
+                    tvStateBadge.setTextColor(Color.parseColor("#334155"))
                     tvStateBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#CBD5E1"))
                     tvApprovalReasonInfo.text = "⚖️ 모바일 결재 처리 (승인 / 보류 / 반려 즉시 반영)"
                 }
@@ -2357,6 +2482,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         tvTitle.text = summary.primaryTitle.ifBlank { "#${summary.serial} 상세 내역" }
 
         var targetName = summary.contactName.takeIf { it.isNotBlank() }
+            ?: summary.companyOrTitle.takeIf { it.isNotBlank() }
         var targetPhone = summary.phoneNumber.takeIf { it.isNotBlank() }
 
         if (targetPhone == null) {
@@ -2406,14 +2532,30 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             for (h in keysToDisplay) {
                 val v = optCleanString(rowObj, h)
                 if (v.isNotBlank()) {
-                    if (isNotEmpty()) append("\n\n")
+                    if (isNotEmpty()) append("\n")
                     append("• ").append(h).append(": ").append(v)
+                }
+            }
+            // 합계금액 컬럼이 비어 있고 수량·단가가 숫자인 경우 예상 합계 자동 표시
+            val hasExplicitTotal = listOf("합계금액", "총액", "합계", "결제금액", "공급가액", "금액")
+                .any { optCleanString(rowObj, it).isNotBlank() }
+            if (!hasExplicitTotal) {
+                val qtyRaw = optCleanString(rowObj, "수량").replace(",", "").replace(Regex("[^0-9.]"), "")
+                val priceRaw = optCleanString(rowObj, "단가").replace(",", "").replace(Regex("[^0-9.]"), "")
+                val qty = qtyRaw.toDoubleOrNull()
+                val price = priceRaw.toDoubleOrNull()
+                if (qty != null && price != null && qty > 0 && price > 0) {
+                    val total = (qty * price).toLong()
+                    val formattedTotal = java.text.NumberFormat.getNumberInstance(java.util.Locale.KOREA).format(total)
+                    if (isNotEmpty()) append("\n")
+                    append("• 합계(계산): ${formattedTotal}원")
                 }
             }
         }
 
         if (allFieldsText.isNotBlank()) {
             scrollDesc.visibility = View.VISIBLE
+            tvDesc.setLineSpacing(dp(5).toFloat(), 1.0f)
             tvDesc.text = allFieldsText
             tvDesc.setOnLongClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -2554,18 +2696,27 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
 
         if (targetPhone != null) {
+            val isMobileNumber = ContactHelper.isMobilePhoneNumber(targetPhone)
             btnCallNow.visibility = View.VISIBLE
             btnCallNow.text = "📞 바로 전화걸기"
+            (btnCallNow.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.marginEnd = if (isMobileNumber) dp(6) else 0
+                btnCallNow.layoutParams = lp
+            }
             btnCallNow.setOnClickListener {
                 dialog.dismiss()
                 openDialer(targetPhone)
             }
-            btnOpenSms.visibility = View.VISIBLE
-            btnOpenSms.text = "💬 문자 대화창 열기"
-            btnOpenSms.setOnClickListener {
-                val draft = etReply.text?.toString()?.trim()
-                dialog.dismiss()
-                openSmsConversation(targetPhone, draft)
+            if (isMobileNumber) {
+                btnOpenSms.visibility = View.VISIBLE
+                btnOpenSms.text = "💬 문자 대화창 열기"
+                btnOpenSms.setOnClickListener {
+                    val draft = etReply.text?.toString()?.trim()
+                    dialog.dismiss()
+                    openSmsConversation(targetPhone, draft)
+                }
+            } else {
+                btnOpenSms.visibility = View.GONE
             }
         } else {
             btnCallNow.visibility = View.GONE
@@ -2762,6 +2913,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         }
 
         btnToggleDone.text = "📋 이 항목 내용 전체 복사하기"
+        btnToggleDone.setTextColor(Color.parseColor("#1E293B"))
         btnToggleDone.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E2E8F0"))
         btnToggleDone.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -2787,6 +2939,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
         val secondarySubtitle: String,
         val bodyText: String,
         val contactName: String,
+        val companyOrTitle: String = "",
         val phoneNumber: String,
         val amountText: String,
         val extraPairs: List<Pair<String, String>>
@@ -2833,7 +2986,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             listOf("성함", "성명", "이름", "상대방", "상대방이름", "연락처이름", "고객명", "수신자명", "채팅방/발신자", "고객/가맹점명", "대표자", "공급받는자")
         )
         val companyOrTitle = pickFirst(
-            listOf("회사명", "상호", "기업명", "회사/상호", "직함", "직함/부서", "금융사/채널", "공급자")
+            listOf("거래처", "거래처명", "업체명", "상호", "상호명", "회사명", "기업명", "회사/상호", "공급자", "매입처", "매출처", "공급처", "직함", "직함/부서", "금융사/채널")
         )
         val phoneNumber = pickFirst(
             listOf("휴대폰", "발신번호", "전화번호", "연락처", "휴대전화", "유선전화")
@@ -2892,6 +3045,7 @@ class FtsSheetViewerActivity : AppCompatActivity() {
             secondarySubtitle = secondaryParts.joinToString("  •  "),
             bodyText = if (bodyText == primaryTitle) "" else bodyText,
             contactName = contactName,
+            companyOrTitle = companyOrTitle,
             phoneNumber = phoneNumber,
             amountText = amountText,
             extraPairs = extraPairs

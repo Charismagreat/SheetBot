@@ -94,10 +94,11 @@ class ServerStatusCardController(
         }
 
         // 5. ⚡ 파일투시트(FileToSheet) 통합 워크스페이스 카드 (전체 프로젝트 · 결재 · 파일 적재)
-        val openFtsWorkspace: (Boolean, String?) -> Unit = { autoOpenIngest, initialFilter ->
+        val openFtsWorkspace: (String, Boolean, String?) -> Unit = { launchMode, autoOpenIngest, initialFilter ->
             val intent = Intent(activity, FtsSheetViewerActivity::class.java).apply {
-                putExtra(FtsSheetViewerActivity.EXTRA_PROJECT_ID, prefs.ftsProjectId ?: "")
+                // 전체 대장/결재 관리/파일 적재 진입 시 마지막 선택 사업장 또는 결재 대기 프로젝트로 자동 포커싱되도록 고정 projectId 미전달
                 putExtra(FtsSheetViewerActivity.EXTRA_PHONE_NUMBER, prefs.ftsPhoneNumber ?: "")
+                putExtra(FtsSheetViewerActivity.EXTRA_LAUNCH_MODE, launchMode)
                 putExtra(FtsSheetViewerActivity.EXTRA_AUTO_OPEN_INGEST, autoOpenIngest)
                 if (!initialFilter.isNullOrBlank()) {
                     putExtra(FtsSheetViewerActivity.EXTRA_INITIAL_APPROVAL_FILTER, initialFilter)
@@ -105,11 +106,21 @@ class ServerStatusCardController(
             }
             activity.startActivity(intent)
         }
-        binding.cardFtsWorkspace.findViewWithTag<View>("layoutFtsWorkspaceHeader")?.setOnClickListener { openFtsWorkspace(false, null) }
-        binding.cardFtsWorkspace.setOnClickListener { openFtsWorkspace(false, null) }
-        binding.cardFtsWorkspace.findViewWithTag<View>("btnOpenFtsWorkspaceAll")?.setOnClickListener { openFtsWorkspace(false, "ALL") }
-        binding.cardFtsWorkspace.findViewWithTag<View>("btnOpenFtsWorkspacePending")?.setOnClickListener { openFtsWorkspace(false, "PENDING") }
-        binding.cardFtsWorkspace.findViewWithTag<View>("btnOpenFtsWorkspaceIngest")?.setOnClickListener { openFtsWorkspace(true, null) }
+        binding.cardFtsWorkspace.findViewWithTag<View>("layoutFtsWorkspaceHeader")?.setOnClickListener {
+            openFtsWorkspace(FtsSheetViewerActivity.MODE_ALL, false, null)
+        }
+        binding.cardFtsWorkspace.setOnClickListener {
+            openFtsWorkspace(FtsSheetViewerActivity.MODE_ALL, false, null)
+        }
+        binding.cardFtsWorkspace.findViewWithTag<View>("btnOpenFtsWorkspaceAll")?.setOnClickListener {
+            openFtsWorkspace(FtsSheetViewerActivity.MODE_ALL, false, "ALL")
+        }
+        binding.cardFtsWorkspace.findViewWithTag<View>("btnOpenFtsWorkspacePending")?.setOnClickListener {
+            openFtsWorkspace(FtsSheetViewerActivity.MODE_APPROVAL, false, "PENDING")
+        }
+        binding.cardFtsWorkspace.findViewWithTag<View>("btnOpenFtsWorkspaceIngest")?.setOnClickListener {
+            openFtsWorkspace(FtsSheetViewerActivity.MODE_INGEST, true, null)
+        }
     }
 
     fun startServerMonitorLoop() {
