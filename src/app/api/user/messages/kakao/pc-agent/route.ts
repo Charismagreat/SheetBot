@@ -324,7 +324,17 @@ export async function GET(req: NextRequest) {
   const pcName = url.searchParams.get("pcName") || "내 Windows PC";
   const kakaoReady = url.searchParams.get("kakaoReady") === "1";
   const kakaoDetail = url.searchParams.get("kakaoDetail") || "";
-  const waitMs = Number(url.searchParams.get("waitMs") || "8000");
+  const rawWaitParam = url.searchParams.get("waitMs");
+  const parsedWaitMs = rawWaitParam !== null ? Number(rawWaitParam) : NaN;
+  // WebSocket 유휴 폴링 트래픽 절감:
+  // - waitMs 미지정 또는 양수 요청: 45~55초 long-poll 적용 (새 작업 도착 시 즉시 깨움)
+  // - 구버전 PC 에이전트(v3.0.2 이하)는 waitMs=0 + timeout=10s로 요청하므로 7초만 hold하여 타임아웃 없이 즉시 ~6배 절감
+  const waitMs =
+    rawWaitParam === null || Number.isNaN(parsedWaitMs)
+      ? 45_000
+      : parsedWaitMs <= 0
+      ? 7_000
+      : Math.min(Math.max(parsedWaitMs, 45_000), 55_000);
 
   recordPcAgentHeartbeat({
     userEmail: effectiveEmail,
@@ -334,7 +344,7 @@ export async function GET(req: NextRequest) {
     kakaoDetail,
   });
 
-  const job = await waitForNextJobForUser(effectiveEmail, pcName, waitMs);
+  const job = await waitForNextJobForUser(effectiveEmail, pcName, waitMs, req.signal);
 
   return NextResponse.json(
     {

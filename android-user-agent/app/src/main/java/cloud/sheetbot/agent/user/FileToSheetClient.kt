@@ -1620,7 +1620,13 @@ object FileToSheetClient {
             append("&dailyLimit=").append(dailyLimit)
             append("&deviceModel=").append(java.net.URLEncoder.encode(deviceModel, "UTF-8"))
             if (userEmail.isNotBlank()) append("&userEmail=").append(java.net.URLEncoder.encode(userEmail, "UTF-8"))
+            append("&waitMs=45000")
         }
+
+        // 45초 Long-Polling 대기 대응 전용 클라이언트 (readTimeout 60초)
+        val longPollClient = client.newBuilder()
+            .readTimeout(60, TimeUnit.SECONDS)
+            .build()
 
         for ((idx, base) in getSaasOtpBaseHosts(prefs).withIndex()) {
             val url = "$base/api/saas/otp/pending?$query"
@@ -1632,7 +1638,7 @@ object FileToSheetClient {
                     .header("Connection", "close")
                     .get()
                     .build()
-                client.newCall(req).execute().use { res ->
+                longPollClient.newCall(req).execute().use { res ->
                     val bodyStr = res.body?.string() ?: ""
                     val json = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
                     if (res.isSuccessful && json.optBoolean("success", false)) {

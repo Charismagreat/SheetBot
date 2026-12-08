@@ -93,7 +93,7 @@ declare global {
 }
 
 const STORE_FILE_PATH = path.join(os.homedir(), ".egdesk", "sheetbot-kakao-pc-relay.json");
-const AGENT_ONLINE_TTL_MS = 45_000; // 45초 이내 하트비트/폴링 수신 시 온라인 판정
+const AGENT_ONLINE_TTL_MS = 90_000; // 90초 이내 하트비트/폴링 수신 시 온라인 판정 (45~55초 long-poll 대응)
 const JOB_RETENTION_MS = 30 * 60 * 1000; // 30분 지난 완료 작업 자동 정리
 
 function getRuntime(): GlobalRelayRuntime {
@@ -488,17 +488,18 @@ export function claimNextPendingJobForUser(
 export async function waitForNextJobForUser(
   rawEmailOrPhone: string,
   pcName: string,
-  waitMs: number = 12_000
+  waitMs: number = 45_000,
+  signal?: AbortSignal
 ): Promise<KakaoPcDispatchJob | null> {
   const candidateKeys = getCandidateIdentityKeys(rawEmailOrPhone);
   const email = candidateKeys[0] || normalizeRelayUserIdentifier(rawEmailOrPhone);
   const immediate = claimNextPendingJobForUser(email, pcName);
   if (immediate) return immediate;
 
-  if (waitMs <= 0) return null;
+  if (waitMs <= 0 || signal?.aborted) return null;
 
   const rt = getRuntime();
-  const clampedWait = Math.min(Math.max(waitMs, 1000), 20_000);
+  const clampedWait = Math.min(Math.max(waitMs, 1000), 55_000);
 
   return new Promise<KakaoPcDispatchJob | null>((resolve) => {
     let settled = false;
@@ -508,6 +509,9 @@ export async function waitForNextJobForUser(
       settled = true;
       for (const ek of eventKeys) {
         rt.emitter.removeListener(ek, onWake);
+      }
+      if (signal) {
+        signal.removeEventListener("abort", onAbort);
       }
       clearInterval(pollTimer);
       clearTimeout(timeoutTimer);
@@ -522,16 +526,31 @@ export async function waitForNextJobForUser(
       }
     };
 
+    const onAbort = () => {
+      if (settled) return;
+      cleanup();
+      resolve(null);
+    };
+
     for (const ek of eventKeys) {
       rt.emitter.on(ek, onWake);
     }
 
-    // 멀티 워커 환경을 대비한 400ms 디스크 체크 병행
-    const pollTimer = setInterval(onWake, 400);
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+
+    // 멀티 워커 환경을 대비한 1초 주기 디스크 체크 병행 (단일 워커에서는 emitter가 즉시 깨움)
+    const pollTimer = setInterval(onWake, 1000);
 
     const timeoutTimer = setTimeout(() => {
       if (settled) return;
       cleanup();
+      // 장기 대기 종료 시점에도 온라인 타임스탬프 갱신
+      const agent = rt.data.agentsByEmail[email];
+      if (agent) {
+        agent.lastSeenAt = Date.now();
+      }
       resolve(claimNextPendingJobForUser(email, pcName));
     }, clampedWait);
   });

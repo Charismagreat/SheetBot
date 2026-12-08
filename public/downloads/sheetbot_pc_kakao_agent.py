@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "3.0.2"
+AGENT_VERSION = "3.0.3"
 
 import base64
 import contextlib
@@ -4432,19 +4432,19 @@ def run_bridge_loop():
                 "pcName": pc_name,
                 "kakaoReady": "1" if ready else "0",
                 "kakaoDetail": detail,
-                "waitMs": "0",
+                "waitMs": "45000",
             })
             poll_url = f"{server_url}/api/user/messages/kakao/pc-agent?{query}"
             req = urllib.request.Request(
                 poll_url,
                 method="GET",
                 headers={
-                    "User-Agent": "SheetBot-PC-Kakao-Agent/2.0",
+                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
                     "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
                 },
             )
 
-            with urllib.request.urlopen(req, timeout=10, context=ssl_ctx) as resp:
+            with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 data = json.loads(raw)
 
@@ -4487,7 +4487,7 @@ def run_bridge_loop():
                 if time.time() - last_update_check_ts >= AUTO_UPDATE_INTERVAL_SEC:
                     last_update_check_ts = time.time()
                     check_and_apply_self_update(fts_server_url, server_url, ssl_ctx=ssl_ctx)
-                time.sleep(1.2)
+                time.sleep(0.3)
                 continue
 
             job_id = job.get("jobId", "")
