@@ -13,13 +13,18 @@
     "lucide-react": "^1.16.0",
     "next": "^16.4.5",
     "next-auth": "^4.24.11",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.5",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "0.35.5",
     "tailwind-merge": "^3.6.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    }
   },
   "devDependencies": {
     "@egdesk/next-api-plugin": "^1.5.232",
