@@ -2115,6 +2115,82 @@ object FileToSheetClient {
         }
     }
 
+    /**
+     * 다건 user_projects 조회 시 프록시/터널 계층에서 original_files가 "[]"로 축약되어
+     * businessId가 유실된 경우, 서버 API(/api/inbox/workspace)로 정확한 projectId -> businessId 매핑을 보강합니다.
+     */
+    private fun fetchProjectBusinessIdMapFromWorkspaceApi(
+        cleanPhone: String,
+        hosts: List<String>
+    ): Map<String, String> {
+        if (cleanPhone.isBlank()) return emptyMap()
+        val result = mutableMapOf<String, String>()
+        for (host in hosts) {
+            try {
+                val req = Request.Builder()
+                    .url("$host/api/inbox/workspace?phoneNumber=$cleanPhone")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@use
+                    val rawStr = res.body?.string().orEmpty()
+                    val json = JSONObject(rawStr)
+                    if (!json.optBoolean("success", false)) return@use
+                    val projectsArr = json.optJSONArray("projects") ?: return@use
+                    for (i in 0 until projectsArr.length()) {
+                        val pObj = projectsArr.optJSONObject(i) ?: continue
+                        val pid = pObj.opt("id")?.toString()?.trim().orEmpty()
+                        if (pid.isBlank()) continue
+                        val bizId = normalizeBusinessId(pObj.optString("businessId", ""))
+                        result[pid] = bizId
+                    }
+                    if (result.isNotEmpty()) return result
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "사업장 매핑 보강(/api/inbox/workspace) 실패 ($host): ${e.message}")
+            }
+        }
+        return result
+    }
+
+    /**
+     * 다건 조회에서 original_files가 "[]"로 축약된 단일 프로젝트를 단건 조회로 복원합니다.
+     */
+    private fun fetchSingleProjectRowById(
+        projectId: String,
+        hosts: List<String>
+    ): JSONObject? {
+        if (projectId.isBlank()) return null
+        for (host in hosts) {
+            try {
+                val queryArgs = JSONObject().apply {
+                    put("tableName", "user_projects")
+                    put("filters", JSONObject().apply { put("id", projectId) })
+                    put("limit", 1)
+                }
+                val mcpReq = JSONObject().apply {
+                    put("tool", "user_data_query")
+                    put("arguments", queryArgs)
+                }
+                val req = Request.Builder()
+                    .url("$host/__user_data_proxy")
+                    .header("Content-Type", "application/json")
+                    .post(mcpReq.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+                client.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@use
+                    val rawStr = res.body?.string().orEmpty()
+                    val dataJson = parseMcpToolResultJson(rawStr)
+                    val row = dataJson?.optJSONArray("rows")?.optJSONObject(0)
+                    if (row != null) return row
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "프로젝트 단건 복원 실패 ($projectId, $host): ${e.message}")
+            }
+        }
+        return null
+    }
+
     private fun defaultBusinessUnit(): FtsBusinessUnitInfo {
         return FtsBusinessUnitInfo(
             uuid = DEFAULT_BUSINESS_ID,
@@ -2358,11 +2434,34 @@ object FileToSheetClient {
                     val parsedSheetsByProjectId = mutableMapOf<String, org.json.JSONArray>()
                     val projectBusinessIdMap = mutableMapOf<String, String>()
 
+                    // 다건 조회 시 프록시/터널 계층에서 original_files가 "[]"로 축약되어 businessId가 유실된 경우 보강
+                    val hasCompactedOrigFiles = matchedProjectObjs.any { pObj ->
+                        pObj.optString("original_files", "").trim() == "[]"
+                    }
+                    val serverBusinessIdMap = if (hasCompactedOrigFiles && cleanPhone.isNotBlank()) {
+                        fetchProjectBusinessIdMapFromWorkspaceApi(cleanPhone, hosts)
+                    } else {
+                        emptyMap()
+                    }
+
                     for (pObj in matchedProjectObjs) {
                         val pId = pObj.opt("id")?.toString()?.trim().orEmpty()
                         val pName = pObj.optString("project_name", "프로젝트").trim().ifBlank { "프로젝트 #$pId" }
                         val pCat = pObj.optString("category", "일반").trim()
-                        val pBizId = extractProjectBusinessId(pObj.optString("original_files", ""))
+                        val origRawStr = pObj.optString("original_files", "")
+                        val pBizId = if (origRawStr.trim() == "[]" && serverBusinessIdMap.containsKey(pId)) {
+                            serverBusinessIdMap[pId] ?: DEFAULT_BUSINESS_ID
+                        } else if (origRawStr.trim() == "[]" && serverBusinessIdMap.isEmpty()) {
+                            // /api/inbox/workspace 폴백 실패 시 단건 조회로 businessId 복원
+                            val fullRow = fetchSingleProjectRowById(pId, hosts)
+                            if (fullRow != null) {
+                                extractProjectBusinessId(fullRow.optString("original_files", ""))
+                            } else {
+                                DEFAULT_BUSINESS_ID
+                            }
+                        } else {
+                            extractProjectBusinessId(origRawStr)
+                        }
                         projectBusinessIdMap[pId] = pBizId
                         if (businessUnits.none { it.uuid == pBizId }) {
                             businessUnits.add(
@@ -2496,7 +2595,20 @@ object FileToSheetClient {
 
                     val activePId = activeProjObj.opt("id")?.toString()?.trim().orEmpty()
                     val activePName = activeProjObj.optString("project_name", "프로젝트").trim()
-                    val activeSheetsArr = parsedSheetsByProjectId[activePId] ?: org.json.JSONArray()
+                    val hydratedActiveProjObj = if (activeProjObj.optString("original_files", "").trim() == "[]") {
+                        fetchSingleProjectRowById(activePId, hosts) ?: activeProjObj
+                    } else {
+                        activeProjObj
+                    }
+                    val activeSheetsArr = if (hydratedActiveProjObj !== activeProjObj) {
+                        try {
+                            org.json.JSONArray(hydratedActiveProjObj.optString("sheets_data", "[]"))
+                        } catch (_: Exception) {
+                            parsedSheetsByProjectId[activePId] ?: org.json.JSONArray()
+                        }
+                    } else {
+                        parsedSheetsByProjectId[activePId] ?: org.json.JSONArray()
+                    }
 
                     var activeSheetObj: JSONObject? = null
                     if (reqSheetName.isNotBlank()) {
@@ -2548,7 +2660,7 @@ object FileToSheetClient {
 
                     val origFilesList = mutableListOf<FtsOriginalFileInfo>()
                     try {
-                        val origRaw = activeProjObj.optString("original_files", "")
+                        val origRaw = hydratedActiveProjObj.optString("original_files", "")
                         if (origRaw.isNotBlank()) {
                             val origArr = if (origRaw.trim().startsWith("[")) {
                                 org.json.JSONArray(origRaw)
