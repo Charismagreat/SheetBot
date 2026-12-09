@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "3.0.3"
+AGENT_VERSION = "3.1.0"
 
 import base64
 import contextlib
@@ -26,6 +26,7 @@ import datetime as dt
 import glob
 import hashlib
 import hmac as _hmac
+import io
 import json
 import mimetypes
 import os
@@ -70,6 +71,177 @@ except ImportError:
         print("✅ cryptography 모듈 준비 완료!")
     except Exception as _crypto_err:
         print(f"⚠️ cryptography 자동 설치 생략 ({_crypto_err}) — 원격 발송 기능은 정상 작동합니다.")
+
+# Pillow 모듈 자동 확인 (이미지 자동 리사이즈·압축으로 업로드 용량 80~90% 절감용)
+HAS_PILLOW = False
+try:
+    from PIL import Image as _PILImage, ImageOps as _PILImageOps
+    HAS_PILLOW = True
+except ImportError:
+    try:
+        print("📦 [최초 1회] 카톡 이미지 자동 압축(용량 80~90% 절감)을 위해 Pillow 모듈을 자동 설치합니다...")
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "Pillow"], check=False, timeout=60)
+        from PIL import Image as _PILImage, ImageOps as _PILImageOps
+        HAS_PILLOW = True
+        print("✅ Pillow 이미지 압축 엔진 준비 완료!")
+    except Exception as _pil_err:
+        print(f"⚠️ Pillow 자동 설치 생략 ({_pil_err}) — 이미지 압축 없이 원본 업로드 모드로 작동합니다.")
+
+# ============================================================================
+# 0-B. 카카오톡 미디어 업로드 경량화·필터링·압축·예산 정책 (v3.1.0)
+# ============================================================================
+DEFAULT_MEDIA_POLICY: dict = {
+    "mediaMaxMb": 10,                  # 파일당 최대 용량 상한 (기존 20MB → 10MB)
+    "mediaSkipVideo": True,            # 동영상(.mp4 등) 업로드 제외
+    "mediaSkipGif": True,              # GIF 짤방/애니메이션 업로드 제외
+    "mediaMinImageKb": 15,             # 15KB 미만 소형 이미지(스티커/이모티콘) 제외
+    "mediaImageResize": True,          # 고해상도 이미지 자동 리사이즈·압축
+    "mediaImageMaxDim": 1600,          # 리사이즈 시 장변 최대 픽셀
+    "mediaImageQuality": 80,           # JPEG/WebP 압축 품질 (1~95)
+    "mediaImageFormat": "jpeg",        # "jpeg" 또는 "webp"
+    "mediaImageCompressMinKb": 120,    # 120KB 초과 이미지부터 압축 적용
+    "mediaDualUpload": False,          # False: 파투 1회 단일 바이너리 전송 (이중 업로드 제거)
+    "mediaSyncSheetbotLinkOnly": True, # 파투 저장 성공 시 시트봇에는 바이너리 없이 링크/메타만 전송
+    "mediaExcludeRooms": [],           # 첨부파일 업로드를 제외할 채팅방 이름/키워드 목록
+    "mediaIncludeRooms": [],           # 비어있지 않으면 이 목록에 일치하는 방만 첨부 업로드
+    "mediaSkipGroupChats": False,      # True 시 단체방(MultiChat) 첨부파일 업로드 제외
+    "mediaAllowedExts": [],            # 비어있지 않으면 지정 확장자만 업로드 (예: [".pdf", ".xlsx", ".jpg"])
+    "mediaMaxPerCycle": 5,             # 1회 워커 주기당 최대 처리 파일 수
+    "mediaUploadDelaySec": 1.2,        # 파일 간 업로드 대기 간격(초)
+    "mediaMaxHourlyMb": 100,           # 시간당 최대 업로드 전송량 상한(MB)
+    "mediaMaxDailyMb": 500,            # 일일 최대 업로드 전송량 상한(MB)
+}
+
+_VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".wmv", ".webm", ".m4v", ".flv", ".3gp"}
+_BLOCKED_SYSTEM_EXTS = {
+    ".exe", ".msi", ".dmg", ".pkg", ".apk", ".ipa", ".iso",
+    ".dll", ".sys", ".bat", ".cmd", ".ps1", ".tmp", ".crdownload", ".part",
+}
+_COMPRESSIBLE_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+
+
+def load_media_policy() -> dict:
+    """config.json에서 사용자 미디어 정책을 읽어 기본값과 병합합니다."""
+    policy = dict(DEFAULT_MEDIA_POLICY)
+    try:
+        cfg = load_saved_config()
+        for k in DEFAULT_MEDIA_POLICY:
+            if k in cfg and cfg[k] is not None:
+                policy[k] = cfg[k]
+    except Exception:
+        pass
+    # 안전 범위 보정
+    policy["mediaMaxMb"] = max(1, min(20, int(policy.get("mediaMaxMb") or 10)))
+    policy["mediaMinImageKb"] = max(0, int(policy.get("mediaMinImageKb") or 15))
+    policy["mediaImageMaxDim"] = max(640, min(4096, int(policy.get("mediaImageMaxDim") or 1600)))
+    policy["mediaImageQuality"] = max(40, min(95, int(policy.get("mediaImageQuality") or 80)))
+    policy["mediaImageCompressMinKb"] = max(20, int(policy.get("mediaImageCompressMinKb") or 120))
+    policy["mediaMaxPerCycle"] = max(1, min(20, int(policy.get("mediaMaxPerCycle") or 5)))
+    policy["mediaUploadDelaySec"] = max(0.0, min(30.0, float(policy.get("mediaUploadDelaySec") or 1.2)))
+    policy["mediaMaxHourlyMb"] = max(10, int(policy.get("mediaMaxHourlyMb") or 100))
+    policy["mediaMaxDailyMb"] = max(20, int(policy.get("mediaMaxDailyMb") or 500))
+    return policy
+
+
+def check_media_extension_allowed(file_name: str, policy: dict) -> tuple[bool, str]:
+    """파일 확장자가 업로드 정책상 허용되는지 검사합니다."""
+    ext = os.path.splitext((file_name or "").strip())[1].lower()
+    if ext in _BLOCKED_SYSTEM_EXTS:
+        return False, f"시스템/실행/임시 파일({ext}) 제외"
+    if policy.get("mediaSkipVideo", True) and ext in _VIDEO_EXTS:
+        return False, f"동영상({ext}) 제외 정책"
+    if policy.get("mediaSkipGif", True) and ext == ".gif":
+        return False, "GIF 짤방 제외 정책"
+    allowed = policy.get("mediaAllowedExts") or []
+    if isinstance(allowed, list) and len(allowed) > 0:
+        norm_allowed = {
+            (str(a).strip().lower() if str(a).strip().startswith(".") else "." + str(a).strip().lower())
+            for a in allowed
+            if str(a).strip()
+        }
+        if norm_allowed and ext not in norm_allowed:
+            return False, f"허용 확장자 외({ext or '없음'}) 제외"
+    return True, ""
+
+
+def check_room_allowed_for_media(room_name: str, policy: dict, room_type: str = "") -> tuple[bool, str]:
+    """채팅방 필터(단체방 제외 / 제외방 목록 / 허용방 목록)를 검사합니다."""
+    if policy.get("mediaSkipGroupChats") and room_type in ("MultiChat", "OpenMultiChat"):
+        return False, "단체방 첨부 제외 정책"
+    rlow = (room_name or "").strip().lower()
+    excludes = policy.get("mediaExcludeRooms") or []
+    if isinstance(excludes, list):
+        for kw in excludes:
+            k = str(kw or "").strip().lower()
+            if k and k in rlow:
+                return False, f"제외 채팅방 필터('{kw}')"
+    includes = policy.get("mediaIncludeRooms") or []
+    if isinstance(includes, list) and len(includes) > 0:
+        matched = any(str(kw or "").strip().lower() in rlow for kw in includes if str(kw or "").strip())
+        if not matched:
+            return False, "허용 채팅방 목록 미일치"
+    return True, ""
+
+
+def optimize_image_bytes(
+    data: bytes,
+    file_name: str,
+    mime_type: str,
+    policy: dict,
+) -> tuple[bytes, str, str, str]:
+    """
+    고해상도 이미지를 장변 max_dim(기본 1600px) 이하로 리사이즈하고 JPEG/WebP로 압축해
+    업로드 용량을 80~90% 절감합니다. 원본보다 작아진 경우에만 교체합니다.
+    """
+    if not HAS_PILLOW or not policy.get("mediaImageResize", True):
+        return data, file_name, mime_type, ""
+    ext = os.path.splitext((file_name or "").strip())[1].lower()
+    if ext not in _COMPRESSIBLE_IMAGE_EXTS:
+        return data, file_name, mime_type, ""
+    min_bytes = int(policy.get("mediaImageCompressMinKb", 120)) * 1024
+    if len(data) < min_bytes:
+        return data, file_name, mime_type, ""
+
+    try:
+        orig_len = len(data)
+        with _PILImage.open(io.BytesIO(data)) as img:
+            img = _PILImageOps.exif_transpose(img)
+            max_dim = int(policy.get("mediaImageMaxDim", 1600))
+            w, h = img.size
+            if max(w, h) > max_dim:
+                resample = getattr(getattr(_PILImage, "Resampling", _PILImage), "LANCZOS", 1)
+                img.thumbnail((max_dim, max_dim), resample)
+
+            target_fmt = str(policy.get("mediaImageFormat", "jpeg")).strip().lower()
+            quality = int(policy.get("mediaImageQuality", 80))
+            out_buf = io.BytesIO()
+
+            if target_fmt == "webp":
+                if img.mode not in ("RGB", "RGBA"):
+                    img = img.convert("RGB")
+                img.save(out_buf, format="WEBP", quality=quality, method=4)
+                new_ext, new_mime = ".webp", "image/webp"
+            else:
+                if img.mode in ("RGBA", "LA", "P"):
+                    bg = _PILImage.new("RGB", img.size, (255, 255, 255))
+                    rgba = img.convert("RGBA")
+                    bg.paste(rgba, mask=rgba.split()[-1])
+                    img = bg
+                elif img.mode != "RGB":
+                    img = img.convert("RGB")
+                img.save(out_buf, format="JPEG", quality=quality, optimize=True)
+                new_ext, new_mime = ".jpg", "image/jpeg"
+
+            compressed = out_buf.getvalue()
+            if compressed and len(compressed) < int(orig_len * 0.92):
+                stem = os.path.splitext(file_name)[0]
+                new_name = f"{stem}{new_ext}"
+                saved_pct = (1.0 - len(compressed) / orig_len) * 100.0
+                note = f"{orig_len // 1024}KB→{len(compressed) // 1024}KB (-{saved_pct:.0f}%)"
+                return compressed, new_name, new_mime, note
+    except Exception:
+        pass
+    return data, file_name, mime_type, ""
 
 # ============================================================================
 # 1. Win32 PC 카카오톡 무포커스 제어 엔진 (Puro-33/kakao-autoreply-win 기반)
@@ -1918,31 +2090,76 @@ class LocalFolderAutoUploader:
         if not self.phone or not self.fts_server_url:
             return False
         try:
+            policy = load_media_policy()
+            max_bytes = int(policy["mediaMaxMb"]) * 1024 * 1024
+            ok_ext, _ = check_media_extension_allowed(file_path.name, policy)
+            if not ok_ext:
+                return False
             data = file_path.read_bytes()
-            if not data or len(data) > 20 * 1024 * 1024:
+            if not data:
                 return False
             mime = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+            data, upload_name, mime, _note = optimize_image_bytes(data, file_path.name, mime, policy)
+            if len(data) > max_bytes:
+                return False
+            pairing_code = compute_fts_pairing_code(self.phone)
+            file_hash = hashlib.sha256(data).hexdigest()
+            endpoint = f"{self.fts_server_url}/api/staging/kakao-media"
+
+            # 사전 해시 중복 확인 (이미 존재 시 바이너리 전송 생략)
+            try:
+                chk_body = json.dumps({
+                    "action": "check_hash",
+                    "phoneNumber": self.phone,
+                    "pairingCode": pairing_code,
+                    "fileHash": file_hash,
+                    "bindIfFound": True,
+                    "fileName": upload_name,
+                    "roomName": f"PC폴더감시({file_path.parent.name})",
+                    "senderName": self.pc_name,
+                    "messageType": "파일",
+                    "direction": "수신",
+                    "sentAtStr": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+                    "pcName": self.pc_name,
+                }).encode("utf-8")
+                chk_req = urllib.request.Request(
+                    endpoint,
+                    data=chk_body,
+                    method="POST",
+                    headers={
+                        "Content-Type": "application/json; charset=utf-8",
+                        "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                    },
+                )
+                with urllib.request.urlopen(chk_req, timeout=15, context=self.ssl_ctx) as chk_resp:
+                    chk_res = json.loads(chk_resp.read().decode("utf-8", errors="replace"))
+                    if chk_res.get("success") and chk_res.get("exists"):
+                        return True
+            except Exception:
+                pass
+
             boundary = f"----FtsWatch{uuid.uuid4().hex[:12]}"
             parts: list[bytes] = []
             fields = {
-                "phone": self.phone,
+                "phoneNumber": self.phone,
+                "pairingCode": pairing_code,
                 "roomName": f"PC폴더감시({file_path.parent.name})",
                 "senderName": self.pc_name,
                 "messageType": "파일",
                 "direction": "수신",
-                "source": "WATCH_FOLDER",
-                "sentAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+                "sentAtStr": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
+                "pcName": self.pc_name,
             }
             for k, v in fields.items():
                 parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode("utf-8"))
             parts.append(
-                f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file_path.name}"\r\nContent-Type: {mime}\r\n\r\n'.encode("utf-8")
+                f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{upload_name}"\r\nContent-Type: {mime}\r\n\r\n'.encode("utf-8")
                 + data + b"\r\n"
             )
             parts.append(f"--{boundary}--\r\n".encode("utf-8"))
             body = b"".join(parts)
             req = urllib.request.Request(
-                f"{self.fts_server_url}/api/staging/kakao-media",
+                endpoint,
                 data=body,
                 method="POST",
                 headers={
@@ -1958,12 +2175,19 @@ class LocalFolderAutoUploader:
     def scan_once(self) -> None:
         if not self.folders:
             return
+        policy = load_media_policy()
+        max_per_cycle = int(policy.get("mediaMaxPerCycle", 5))
+        delay_sec = float(policy.get("mediaUploadDelaySec", 1.2))
+        now = time.time()
+        uploaded_this_cycle = 0
         dirty = False
         for folder in list(self.folders):
             if not os.path.isdir(folder):
                 continue
             try:
                 for entry in os.scandir(folder):
+                    if uploaded_this_cycle >= max_per_cycle:
+                        break
                     if not entry.is_file():
                         continue
                     p = Path(entry.path)
@@ -1974,11 +2198,19 @@ class LocalFolderAutoUploader:
                     key = os.path.normcase(str(p))
                     if self.seen.get(key) == sig:
                         continue
+                    # 최초 등록 시 폴더에 이미 쌓여 있던 오래된 파일(10분 이전)은 일괄 업로드하지 않고 기준점으로만 기록
+                    if key not in self.seen and (now - st.st_mtime) > 600:
+                        self.seen[key] = sig
+                        dirty = True
+                        continue
                     if self._upload_file_to_fts(p):
                         self.seen[key] = sig
                         dirty = True
+                        uploaded_this_cycle += 1
                         ts = time.strftime("%H:%M:%S")
                         print(f"[{ts}] 📂 [폴더감시→파투적재] {p.name} 업로드 완료!")
+                        if delay_sec > 0:
+                            time.sleep(delay_sec)
             except Exception:
                 continue
         if dirty:
@@ -3090,6 +3322,64 @@ class KakaoNativeLiveWatcher:
         self._uploaded_att_keys: set[str] = set()
         self._seen_local_files: dict[str, tuple[int, int]] = {}
         self._last_local_scan = 0.0
+        # v3.1.0: 미디어 경량화 정책 + SHA-256 영속 해시 캐시 + 시간당/일일 전송량 예산 추적
+        self.media_policy: dict = load_media_policy()
+        self._last_policy_reload: float = time.time()
+        self.hash_cache_path = app_home() / "uploaded_media_hashes.json"
+        self._uploaded_hashes: dict[str, dict] = self._load_hash_cache()
+        self._upload_history: list[tuple[float, int]] = []
+        self._last_budget_warn_ts: float = 0.0
+
+    def _get_media_policy(self) -> dict:
+        now = time.time()
+        if now - self._last_policy_reload >= 30.0:
+            self.media_policy = load_media_policy()
+            self._last_policy_reload = now
+        return self.media_policy
+
+    def _load_hash_cache(self) -> dict[str, dict]:
+        try:
+            if self.hash_cache_path.exists():
+                data = json.loads(self.hash_cache_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+        return {}
+
+    def _save_hash_cache(self) -> None:
+        try:
+            if len(self._uploaded_hashes) > 5000:
+                items = sorted(
+                    self._uploaded_hashes.items(),
+                    key=lambda kv: float((kv[1] or {}).get("ts") or 0),
+                )[-5000:]
+                self._uploaded_hashes = dict(items)
+            self.hash_cache_path.write_text(
+                json.dumps(self._uploaded_hashes, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def _check_upload_budget(self, next_bytes: int, policy: dict) -> tuple[bool, str]:
+        now = time.time()
+        cutoff_day = now - 86400
+        cutoff_hour = now - 3600
+        self._upload_history = [(ts, sz) for ts, sz in self._upload_history if ts >= cutoff_day]
+        day_bytes = sum(sz for _, sz in self._upload_history)
+        hour_bytes = sum(sz for ts, sz in self._upload_history if ts >= cutoff_hour)
+        max_hour = int(policy.get("mediaMaxHourlyMb", 100)) * 1024 * 1024
+        max_day = int(policy.get("mediaMaxDailyMb", 500)) * 1024 * 1024
+        if hour_bytes + next_bytes > max_hour:
+            return False, f"시간당 전송량 상한({policy.get('mediaMaxHourlyMb', 100)}MB) 도달"
+        if day_bytes + next_bytes > max_day:
+            return False, f"일일 전송량 상한({policy.get('mediaMaxDailyMb', 500)}MB) 도달"
+        return True, ""
+
+    def _record_upload_bytes(self, nbytes: int) -> None:
+        if nbytes > 0:
+            self._upload_history.append((time.time(), nbytes))
 
     def _load_cursor(self) -> dict[str, int]:
         try:
@@ -3360,11 +3650,15 @@ class KakaoNativeLiveWatcher:
                 )
 
     # ------------------------------------------------------------------
-    # 하이브리드 첨부 파일 자동 저장 (1차 URL 다운로드 + 2차 로컬 폴더 감시 + 자동 청크 분할 업로드)
+    # 하이브리드 첨부 파일 자동 저장 (이미지 압축 + 필터링 + 해시 중복 차단 + 단일 전송)
     # ------------------------------------------------------------------
-    MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024  # 20MB 상한
+    MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 기본 10MB 상한 (config.json mediaMaxMb로 조정 가능)
     CHUNKED_ATTACHMENT_THRESHOLD_BYTES = 700 * 1024  # 700KB 초과 시 자동 청크 업로드
     ATTACHMENT_CHUNK_RAW_BYTES = 450 * 1024  # 450KB 원본 (Base64 약 600KB)
+
+    def _max_attachment_bytes(self) -> int:
+        policy = self._get_media_policy()
+        return int(policy.get("mediaMaxMb", 10)) * 1024 * 1024
 
     @staticmethod
     def _build_multipart_form_data(
@@ -3421,10 +3715,23 @@ class KakaoNativeLiveWatcher:
                 pass
         return out
 
-    def _enqueue_attachment_if_any(self, r: sqlite3.Row, ev: dict) -> None:
+    def _enqueue_attachment_if_any(self, r: sqlite3.Row, ev: dict, room_type: str = "") -> None:
         typ = _int(r["type"], 1)
         if typ not in (2, 3, 5, 18, 27):
             return
+        policy = self._get_media_policy()
+
+        # 1. 채팅방 필터 사전 체크
+        room_ok, room_reason = check_room_allowed_for_media(ev.get("roomName") or "", policy, room_type=room_type)
+        if not room_ok:
+            return
+
+        # 2. 동영상 메시지 타입 사전 제외
+        if typ == 3 and policy.get("mediaSkipVideo", True):
+            ts = time.strftime("%H:%M:%S")
+            print(f"[{ts}] ⏭️ [첨부 스킵] [{ev['roomName']}] 동영상 제외 정책으로 업로드 생략")
+            return
+
         try:
             att = json.loads(r["attachement"] or "{}")
             if not isinstance(att, dict):
@@ -3456,10 +3763,23 @@ class KakaoNativeLiveWatcher:
                     default_ext = url_ext
             raw_name = f"kakao_{ev['logId']}{default_ext}"
 
-        size = _int(att.get("size") or att.get("s"), 0)
-        if size > self.MAX_ATTACHMENT_BYTES:
+        # 3. 확장자 블랙리스트/화이트리스트 사전 체크
+        ext_ok, ext_reason = check_media_extension_allowed(raw_name, policy)
+        if not ext_ok:
             ts = time.strftime("%H:%M:%S")
-            print(f"[{ts}] ⚠️ [첨부 스킵] [{ev['roomName']}] {raw_name} (20MB 초과: {size // (1024*1024)}MB)")
+            print(f"[{ts}] ⏭️ [첨부 스킵] [{ev['roomName']}] {raw_name} ({ext_reason})")
+            return
+
+        # 4. 크기 사전 체크 (압축 가능한 이미지는 원본 20MB까지 받아 압축 후 10MB 기준 재검증)
+        size = _int(att.get("size") or att.get("s"), 0)
+        ext_low = os.path.splitext(raw_name)[1].lower()
+        pre_limit = 20 * 1024 * 1024 if (ext_low in _COMPRESSIBLE_IMAGE_EXTS and HAS_PILLOW and policy.get("mediaImageResize", True)) else self._max_attachment_bytes()
+        if size > pre_limit:
+            ts = time.strftime("%H:%M:%S")
+            print(f"[{ts}] ⚠️ [첨부 스킵] [{ev['roomName']}] {raw_name} (용량 초과: {size // (1024*1024)}MB > {pre_limit // (1024*1024)}MB)")
+            return
+        min_img_bytes = int(policy.get("mediaMinImageKb", 15)) * 1024
+        if size > 0 and ext_low in _COMPRESSIBLE_IMAGE_EXTS and size < min_img_bytes:
             return
 
         msg_type_label = {2: "사진", 27: "사진 묶음", 3: "동영상", 5: "음성", 18: "파일"}.get(typ, "파일")
@@ -3477,6 +3797,9 @@ class KakaoNativeLiveWatcher:
         }
         with self._att_lock:
             self._attachment_queue.append(job)
+            # 폭주 시 큐 상한 100건 보호
+            if len(self._attachment_queue) > 100:
+                self._attachment_queue = self._attachment_queue[-100:]
 
     def _post_json_attachment(self, endpoint: str, payload_obj: dict, timeout: int = 30) -> dict:
         data = json.dumps(payload_obj).encode("utf-8")
@@ -3560,6 +3883,59 @@ class KakaoNativeLiveWatcher:
             timeout=60,
         )
 
+    def _check_fts_hash_and_bind(
+        self,
+        *,
+        file_hash: str,
+        log_id: int,
+        room_name: str,
+        sender_name: str,
+        file_name: str,
+        sent_at_str: str = "",
+        message_type: str = "파일",
+        direction: str = "수신",
+        media_index: int = 1,
+        media_total: int = 1,
+    ) -> dict | None:
+        """서버 /api/staging/kakao-media에 SHA-256 해시를 사전 질의해 기존 파일이 있으면 0바이트로 즉시 바인딩합니다."""
+        if not self.phone or not self.fts_server_url or not file_hash:
+            return None
+        endpoint = f"{self.fts_server_url}/api/staging/kakao-media"
+        payload = {
+            "action": "check_hash",
+            "phoneNumber": self.phone,
+            "pairingCode": compute_fts_pairing_code(self.phone),
+            "fileHash": file_hash,
+            "bindIfFound": True,
+            "roomName": room_name,
+            "senderName": sender_name,
+            "direction": direction,
+            "sentAtStr": sent_at_str,
+            "messageType": message_type,
+            "logId": str(log_id),
+            "pcName": self.pc_name,
+            "mediaIndex": str(media_index),
+            "mediaTotal": str(media_total),
+            "fileName": file_name,
+        }
+        try:
+            req = urllib.request.Request(
+                endpoint,
+                data=json.dumps(payload).encode("utf-8"),
+                method="POST",
+                headers={
+                    "Content-Type": "application/json; charset=utf-8",
+                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15, context=self.ssl_ctx) as resp:
+                res = json.loads(resp.read().decode("utf-8", errors="replace"))
+                if res.get("success") and res.get("exists"):
+                    return res
+        except Exception:
+            pass
+        return None
+
     def _upload_to_fts_kakao_media(
         self,
         *,
@@ -3574,10 +3950,12 @@ class KakaoNativeLiveWatcher:
         direction: str = "수신",
         media_index: int = 1,
         media_total: int = 1,
-    ) -> bool:
-        """파투(FileToSheet) /api/staging/kakao-media 20MB 자동 청크 분할 업로드"""
-        if not self.phone or not self.fts_server_url or not data or len(data) > self.MAX_ATTACHMENT_BYTES:
-            return False
+        compress_note: str = "",
+    ) -> tuple[bool, dict]:
+        """파투(FileToSheet) /api/staging/kakao-media 자동 청크 분할 업로드"""
+        max_bytes = self._max_attachment_bytes()
+        if not self.phone or not self.fts_server_url or not data or len(data) > max_bytes:
+            return False, {}
         pairing_code = compute_fts_pairing_code(self.phone)
         endpoint = f"{self.fts_server_url}/api/staging/kakao-media"
         common_fields = {
@@ -3605,7 +3983,7 @@ class KakaoNativeLiveWatcher:
                         method="POST",
                         headers={
                             "Content-Type": "application/json; charset=utf-8",
-                            "User-Agent": "SheetBot-PC-Kakao-Agent/2.2",
+                            "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
                         },
                     )
                     with urllib.request.urlopen(req, timeout=timeout, context=self.ssl_ctx) as resp:
@@ -3627,6 +4005,8 @@ class KakaoNativeLiveWatcher:
                 },
                 timeout=20,
             )
+            if init_res.get("skipped"):
+                return init_res
             upload_id = init_res.get("uploadId")
             if not init_res.get("success") or not upload_id:
                 raise RuntimeError(init_res.get("error") or "fts init failed")
@@ -3677,7 +4057,7 @@ class KakaoNativeLiveWatcher:
                         method="POST",
                         headers={
                             "Content-Type": ct_header,
-                            "User-Agent": "SheetBot-PC-Kakao-Agent/2.2",
+                            "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
                         },
                     )
                     with urllib.request.urlopen(req, timeout=30, context=self.ssl_ctx) as resp:
@@ -3690,16 +4070,51 @@ class KakaoNativeLiveWatcher:
                         raise
             if res and res.get("success"):
                 ts = time.strftime("%H:%M:%S")
+                if res.get("skipped"):
+                    print(f"[{ts}] ⏭️ [파투 정책 스킵] [{room_name}] {file_name} ({res.get('reason', '')})")
+                    return True, res
                 mode_tag = "청크분할" if use_chunked else "단일"
+                extra = f", 압축 {compress_note}" if compress_note else ""
+                dedup_tag = ", 해시재사용" if res.get("deduplicatedStorage") else ""
                 print(
-                    f"[{ts}] 📎 [파투 원본 저장({mode_tag})] [{room_name}] {file_name} "
-                    f"(파일ID: #{res.get('fileId')}, 처리: {res.get('action')})"
+                    f"[{ts}] 📎 [파투 저장({mode_tag}{dedup_tag})] [{room_name}] {file_name} "
+                    f"(파일ID: #{res.get('fileId')}, 처리: {res.get('action')}{extra})"
                 )
-                return True
+                return True, res
         except Exception as fts_err:
             ts = time.strftime("%H:%M:%S")
             print(f"[{ts}] ⚠️ [파투 원본 저장 경고] [{room_name}] {file_name}: {fts_err}")
-        return False
+        return False, {}
+
+    def _sync_sheetbot_link_only(
+        self,
+        *,
+        common_fields: dict[str, str],
+        file_url: str,
+        file_id: int | str | None,
+        file_hash: str,
+        file_size: int,
+    ) -> bool:
+        """이중 업로드 방지를 위해 파투 저장 성공 시 시트봇에는 바이너리 없이 파일 링크·메타만 경량 전송합니다."""
+        if not self.server_url or not file_url:
+            return False
+        abs_url = file_url if file_url.startswith(("http://", "https://")) else f"{self.fts_server_url}{file_url}"
+        endpoint = f"{self.server_url}/api/user/messages/kakao/attachment"
+        payload = {
+            "action": "link_only",
+            "skipBinary": True,
+            **common_fields,
+            "externalFileUrl": abs_url,
+            "ftsFileId": str(file_id or ""),
+            "fileHash": file_hash,
+            "fileSize": file_size,
+        }
+        try:
+            res = self._post_json_attachment(endpoint, payload, timeout=15)
+            return bool(res.get("ok") or res.get("success") or res.get("skipped"))
+        except Exception:
+            # 구버전 시트봇 서버가 link_only를 미지원하더라도 파투에 원본이 안전 저장되었으므로 무시
+            return False
 
     def _upload_attachment_bytes(
         self,
@@ -3717,14 +4132,83 @@ class KakaoNativeLiveWatcher:
         media_index: int = 1,
         media_total: int = 1,
     ) -> bool:
-        if not data or len(data) > self.MAX_ATTACHMENT_BYTES:
+        if not data:
             return False
-        dedupe_key = f"{log_id}:{file_name}:{len(data)}"
+        policy = self._get_media_policy()
+
+        # 1. 확장자 및 최소 이미지 크기(15KB 미만 짤방/이모티콘) 사전 차단
+        ext_ok, ext_reason = check_media_extension_allowed(file_name, policy)
+        if not ext_ok:
+            ts = time.strftime("%H:%M:%S")
+            print(f"[{ts}] ⏭️ [첨부 스킵] [{room_name}] {file_name} ({ext_reason})")
+            return True
+        ext_low = os.path.splitext(file_name)[1].lower()
+        min_img_bytes = int(policy.get("mediaMinImageKb", 15)) * 1024
+        if ext_low in _COMPRESSIBLE_IMAGE_EXTS and len(data) < min_img_bytes:
+            return True
+
+        # 2. 고해상도 이미지 자동 리사이즈·압축 (장변 1600px, JPEG/WebP 품질 80% → 80~90% 절감)
+        data, file_name, mime_type, compress_note = optimize_image_bytes(
+            data, file_name, mime_type or "application/octet-stream", policy
+        )
+
+        # 3. 압축 후 최종 용량 상한(기본 10MB) 검증
+        max_bytes = self._max_attachment_bytes()
+        if len(data) > max_bytes:
+            ts = time.strftime("%H:%M:%S")
+            print(
+                f"[{ts}] ⚠️ [첨부 스킵] [{room_name}] {file_name} "
+                f"(상한 {max_bytes // (1024*1024)}MB 초과: {len(data) / (1024*1024):.1f}MB)"
+            )
+            return True
+
+        # 4. SHA-256 해시 계산 및 메모리 중복 차단
+        file_hash = hashlib.sha256(data).hexdigest()
+        dedupe_key = f"{log_id}:{file_hash}"
         if dedupe_key in self._uploaded_att_keys:
             return True
 
-        # 1. 파투(FileToSheet) 직결 20MB 청크 업로드 (원본 증빙 + AI 요약)
-        fts_ok = self._upload_to_fts_kakao_media(
+        # 5. 서버 SHA-256 해시 사전 조회 (이미 서버에 존재하면 바이너리 0바이트 전송으로 즉시 행 바인딩!)
+        hash_hit = self._check_fts_hash_and_bind(
+            file_hash=file_hash,
+            log_id=log_id,
+            room_name=room_name,
+            sender_name=sender_name,
+            file_name=file_name,
+            sent_at_str=sent_at_str,
+            message_type=message_type,
+            direction=direction,
+            media_index=media_index,
+            media_total=media_total,
+        )
+        if hash_hit and hash_hit.get("exists"):
+            ts = time.strftime("%H:%M:%S")
+            print(
+                f"[{ts}] ♻️ [중복 해시 0B 바인딩] [{room_name}] {file_name} "
+                f"(기존 파일ID #{hash_hit.get('fileId')} 재사용 — 바이너리 전송 생략)"
+            )
+            self._uploaded_att_keys.add(dedupe_key)
+            self._uploaded_hashes[file_hash] = {
+                "fileId": hash_hit.get("fileId"),
+                "fileUrl": hash_hit.get("fileUrl"),
+                "fileName": file_name,
+                "ts": time.time(),
+            }
+            self._save_hash_cache()
+            return True
+
+        # 6. 시간당/일일 전송량 예산 체크 (폭주·1.6GB 대량 전송 원천 차단)
+        budget_ok, budget_reason = self._check_upload_budget(len(data), policy)
+        if not budget_ok:
+            now = time.time()
+            if now - self._last_budget_warn_ts >= 60.0:
+                self._last_budget_warn_ts = now
+                ts = time.strftime("%H:%M:%S")
+                print(f"[{ts}] 🛑 [업로드 속도/예산 보호] {budget_reason} — 신규 바이너리 업로드를 일시 보류합니다.")
+            return False
+
+        # 7. 파투(FileToSheet) 1회 단일 업로드 (원본 증빙 + AI 요약)
+        fts_ok, fts_res = self._upload_to_fts_kakao_media(
             log_id=log_id,
             room_name=room_name,
             sender_name=sender_name,
@@ -3736,10 +4220,11 @@ class KakaoNativeLiveWatcher:
             direction=direction,
             media_index=media_index,
             media_total=media_total,
+            compress_note=compress_note,
         )
+        if fts_ok and not fts_res.get("skipped") and not fts_res.get("deduplicatedStorage"):
+            self._record_upload_bytes(len(data))
 
-        # 2. 시트봇(SheetBot) 20MB 청크 업로드 (구글 드라이브 보관 + 구글 시트 E열 AI 요약 + I열 파일링크 + 할 일 연계)
-        endpoint = f"{self.server_url}/api/user/messages/kakao/attachment"
         common_fields = {
             "email": self.email,
             "phone": self.phone,
@@ -3758,77 +4243,100 @@ class KakaoNativeLiveWatcher:
             "skipFtsSync": "1" if fts_ok else "0",
         }
 
-        use_chunked = len(data) > self.CHUNKED_ATTACHMENT_THRESHOLD_BYTES
+        # 8. 파투·시트봇 이중 바이너리 업로드 제거 (기본: 파투 성공 시 시트봇엔 링크/메타만 경량 동기화)
+        dual_upload = bool(policy.get("mediaDualUpload", False))
         sb_ok = False
-        for attempt in range(3):
-            try:
-                if use_chunked:
-                    res = self._upload_attachment_chunked(
-                        endpoint, common_fields, file_name, mime_type or "application/octet-stream", data
-                    )
-                else:
-                    try:
-                        body_bytes, ct_header = self._build_multipart_form_data(
-                            fields=common_fields,
-                            file_field="file",
-                            filename=file_name,
-                            content_type=mime_type or "application/octet-stream",
-                            file_bytes=data,
+        if fts_ok and not dual_upload:
+            if policy.get("mediaSyncSheetbotLinkOnly", True) and fts_res.get("fileUrl"):
+                sb_ok = self._sync_sheetbot_link_only(
+                    common_fields=common_fields,
+                    file_url=str(fts_res.get("fileUrl") or ""),
+                    file_id=fts_res.get("fileId"),
+                    file_hash=file_hash,
+                    file_size=len(data),
+                )
+        else:
+            # 이중 업로드가 명시적으로 켜져 있거나 파투 업로드 실패 시에만 시트봇 바이너리 폴백 전송
+            endpoint = f"{self.server_url}/api/user/messages/kakao/attachment"
+            use_chunked = len(data) > self.CHUNKED_ATTACHMENT_THRESHOLD_BYTES
+            for attempt in range(3):
+                try:
+                    if use_chunked:
+                        res = self._upload_attachment_chunked(
+                            endpoint, common_fields, file_name, mime_type or "application/octet-stream", data
                         )
-                        req = urllib.request.Request(
-                            endpoint,
-                            data=body_bytes,
-                            method="POST",
-                            headers={
-                                "Content-Type": ct_header,
-                                "User-Agent": "SheetBot-PC-Kakao-Agent/2.2",
-                                "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
-                            },
-                        )
-                        with urllib.request.urlopen(req, timeout=30, context=self.ssl_ctx) as resp:
-                            res = json.loads(resp.read().decode("utf-8", errors="replace"))
-                    except urllib.error.HTTPError as http_err:
-                        if http_err.code == 413:
-                            use_chunked = True
-                            res = self._upload_attachment_chunked(
-                                endpoint, common_fields, file_name, mime_type or "application/octet-stream", data
+                    else:
+                        try:
+                            body_bytes, ct_header = self._build_multipart_form_data(
+                                fields=common_fields,
+                                file_field="file",
+                                filename=file_name,
+                                content_type=mime_type or "application/octet-stream",
+                                file_bytes=data,
                             )
-                        else:
-                            raise
+                            req = urllib.request.Request(
+                                endpoint,
+                                data=body_bytes,
+                                method="POST",
+                                headers={
+                                    "Content-Type": ct_header,
+                                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                                    "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
+                                },
+                            )
+                            with urllib.request.urlopen(req, timeout=30, context=self.ssl_ctx) as resp:
+                                res = json.loads(resp.read().decode("utf-8", errors="replace"))
+                        except urllib.error.HTTPError as http_err:
+                            if http_err.code == 413:
+                                use_chunked = True
+                                res = self._upload_attachment_chunked(
+                                    endpoint, common_fields, file_name, mime_type or "application/octet-stream", data
+                                )
+                            else:
+                                raise
 
-                if res.get("ok") or res.get("success"):
-                    sb_ok = True
-                    ts = time.strftime("%H:%M:%S")
-                    src_tag = "URL 자동저장" if source == "URL_DOWNLOAD" else "로컬폴더 자동저장"
-                    mode_tag = "청크분할" if use_chunked else "단일"
-                    print(
-                        f"[{ts}] 📎 [시트봇 {src_tag}({mode_tag})] [{room_name}] {file_name} -> 구글 드라이브 & 시트 링크 기록 완료"
-                    )
-                    break
-                if res.get("skipped"):
-                    sb_ok = True
-                    break
-            except Exception:
-                if attempt < 2:
-                    time.sleep(1.0 * (attempt + 1))
+                    if res.get("ok") or res.get("success"):
+                        sb_ok = True
+                        self._record_upload_bytes(len(data))
+                        ts = time.strftime("%H:%M:%S")
+                        src_tag = "URL 자동저장" if source == "URL_DOWNLOAD" else "로컬폴더 자동저장"
+                        mode_tag = "청크분할" if use_chunked else "단일"
+                        print(
+                            f"[{ts}] 📎 [시트봇 {src_tag}({mode_tag})] [{room_name}] {file_name} -> 구글 드라이브 & 시트 링크 기록 완료"
+                        )
+                        break
+                    if res.get("skipped"):
+                        sb_ok = True
+                        break
+                except Exception:
+                    if attempt < 2:
+                        time.sleep(1.0 * (attempt + 1))
 
         if fts_ok or sb_ok:
             self._uploaded_att_keys.add(dedupe_key)
+            self._uploaded_hashes[file_hash] = {
+                "fileId": fts_res.get("fileId"),
+                "fileUrl": fts_res.get("fileUrl"),
+                "fileName": file_name,
+                "ts": time.time(),
+            }
+            self._save_hash_cache()
             return True
         return False
 
-    def _download_url_bytes(self, url: str) -> tuple[bytes | None, str]:
+    def _download_url_bytes(self, url: str, allow_compress_headroom: bool = False) -> tuple[bytes | None, str]:
         try:
+            dl_limit = 20 * 1024 * 1024 if allow_compress_headroom else self._max_attachment_bytes()
             req = urllib.request.Request(
                 url,
                 headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) KakaoTalk"},
             )
             with urllib.request.urlopen(req, timeout=15, context=self.ssl_ctx) as resp:
                 ctype = (resp.headers.get("Content-Type") or "application/octet-stream").split(";")[0].strip().lower()
-                if ctype.startswith("text/html"):
+                if ctype.startswith("text/html") or ctype.startswith("video/") or ctype == "image/gif":
                     return None, ctype
                 clen = _int(resp.headers.get("Content-Length"), 0)
-                if clen > self.MAX_ATTACHMENT_BYTES:
+                if clen > dl_limit:
                     return None, ctype
                 chunks: list[bytes] = []
                 total = 0
@@ -3837,7 +4345,7 @@ class KakaoNativeLiveWatcher:
                     if not chunk:
                         break
                     total += len(chunk)
-                    if total > self.MAX_ATTACHMENT_BYTES:
+                    if total > dl_limit:
                         return None, ctype
                     chunks.append(chunk)
                 data = b"".join(chunks)
@@ -3846,19 +4354,25 @@ class KakaoNativeLiveWatcher:
             return None, "application/octet-stream"
 
     def _process_attachment_queue_once(self) -> None:
+        policy = self._get_media_policy()
+        max_per_cycle = int(policy.get("mediaMaxPerCycle", 5))
+        delay_sec = float(policy.get("mediaUploadDelaySec", 1.2))
+
         with self._att_lock:
-            jobs = list(self._attachment_queue)
-            self._attachment_queue.clear()
+            jobs = list(self._attachment_queue[:max_per_cycle])
+            del self._attachment_queue[:max_per_cycle]
 
         for job in jobs:
             uploaded_any = False
             urls = job.get("urls") or []
             base_name = job["fileName"]
             total_urls = max(1, len(urls))
+            ext_low = os.path.splitext(base_name)[1].lower()
+            can_compress = ext_low in _COMPRESSIBLE_IMAGE_EXTS and HAS_PILLOW and policy.get("mediaImageResize", True)
 
             # 1차 시도: attachement URL 직접 다운로드
             for idx, u in enumerate(urls):
-                data, ctype = self._download_url_bytes(u)
+                data, ctype = self._download_url_bytes(u, allow_compress_headroom=can_compress)
                 if not data:
                     continue
                 fname = base_name
@@ -3881,6 +4395,8 @@ class KakaoNativeLiveWatcher:
                     media_total=total_urls,
                 ):
                     uploaded_any = True
+                if delay_sec > 0:
+                    time.sleep(delay_sec)
 
             # 2차 보완: URL이 없거나 다운로드 실패한 파일(type==18 등)은 로컬 '카카오톡 받은 파일' 폴더 감시 대기열로 이관
             if not uploaded_any:
@@ -3930,8 +4446,10 @@ class KakaoNativeLiveWatcher:
                     st = p.stat()
                 except OSError:
                     continue
-                # 쓰기 완료된 1초 이상 경과 + 20MB 이하 파일만 대상
-                if st.st_size <= 0 or st.st_size > self.MAX_ATTACHMENT_BYTES:
+                # 쓰기 완료된 1초 이상 경과 + 상한 이하 파일만 대상 (압축 가능 이미지는 20MB까지 허용 후 리사이즈)
+                ext_low = p.suffix.lower()
+                local_limit = 20 * 1024 * 1024 if (ext_low in _COMPRESSIBLE_IMAGE_EXTS and HAS_PILLOW) else self._max_attachment_bytes()
+                if st.st_size <= 0 or st.st_size > local_limit:
                     continue
                 if now - st.st_mtime < 1.0:
                     continue
@@ -4003,7 +4521,7 @@ class KakaoNativeLiveWatcher:
             return
         self._rescan_changed_rooms()
         new_events: list[dict] = []
-        pending_att_rows: list[tuple[sqlite3.Row, dict]] = []
+        pending_att_rows: list[tuple[sqlite3.Row, dict, str]] = []
         cursor_dirty = False
 
         for room in self.acct.rooms:
@@ -4036,7 +4554,7 @@ class KakaoNativeLiveWatcher:
                 if ev:
                     new_events.append(ev)
                     self._track_message(cid, ev, _int(r["type"], 1))
-                    pending_att_rows.append((r, ev))
+                    pending_att_rows.append((r, ev, str(room.get("type") or "")))
 
             self._seen_sig[cid] = (sig, self.last_by_room.get(cid, 0))
 
@@ -4095,8 +4613,8 @@ class KakaoNativeLiveWatcher:
                 )
 
         # 메시지 행이 시트에 먼저 적재된 뒤 첨부 파일 업로드 워커로 전달 (I열 파일링크 100% 매칭)
-        for r, ev in pending_att_rows:
-            self._enqueue_attachment_if_any(r, ev)
+        for r, ev, r_type in pending_att_rows:
+            self._enqueue_attachment_if_any(r, ev, room_type=r_type)
 
     def start_background_thread(self) -> None:
         self._start_attachment_worker_thread()
@@ -4317,13 +4835,15 @@ def resolve_agent_settings() -> tuple[str, str, str, str, str]:
     if not code and clean_phone:
         code = compute_fts_pairing_code(clean_phone)
 
-    save_config({
+    merged_cfg = dict(cfg)
+    merged_cfg.update({
         "serverUrl": server_url,
         "ftsServerUrl": fts_server_url,
         "userEmail": email,
         "phoneNumber": clean_phone,
         "pairingCode": code,
     })
+    save_config(merged_cfg)
     return server_url.rstrip("/"), fts_server_url.rstrip("/"), email, clean_phone, code
 
 
@@ -4347,9 +4867,13 @@ def run_bridge_loop():
     ready, detail = check_kakao_ready()
     status_icon = "🟢 준비 완료" if ready else "🟡 대기 중 (PC 카카오톡 로그인/잠금해제 필요)"
     print(f"  • PC 카카오톡 : {status_icon} — {detail}")
+    _mp = load_media_policy()
+    _img_tag = f"장변 {_mp['mediaImageMaxDim']}px {_mp['mediaImageFormat'].upper()}({_mp['mediaImageQuality']}%)" if (HAS_PILLOW and _mp["mediaImageResize"]) else "원본"
+    _dual_tag = "양쪽 이중전송" if _mp["mediaDualUpload"] else "파투 단일전송(시트봇 링크동기화)"
     print("  • 기능 1: 스마트폰 [AI 비서 카드]에서 [내 PC 카톡 자동 발송] 시 무포커스 자동 전송")
     print("  • 기능 2: PC 카톡 열린 대화창의 실시간 대화·삭제 감지 자동 기록")
-    print("  • 기능 3: 사진·파일 원본 20MB 자동 청크 분할 업로드 (구글 시트 + 파투 동시 연동)\n")
+    print(f"  • 기능 3: 경량 미디어 업로드 (상한 {_mp['mediaMaxMb']}MB · 이미지 {_img_tag} · 동영상/GIF/15KB미만 제외 · 해시중복 0B · {_dual_tag})")
+    print(f"  • 폭주 방어: 주기당 최대 {_mp['mediaMaxPerCycle']}건({_mp['mediaUploadDelaySec']}초 간격) · 시간당 {_mp['mediaMaxHourlyMb']}MB / 일일 {_mp['mediaMaxDailyMb']}MB 상한\n")
 
     # 열린 대화창 실시간 감시 백그라운드 스레드 기동 (kakao_native)
     watcher = KakaoNativeLiveWatcher(server_url, fts_server_url, email, phone, code, pc_name, ssl_ctx)
@@ -4432,19 +4956,19 @@ def run_bridge_loop():
                 "pcName": pc_name,
                 "kakaoReady": "1" if ready else "0",
                 "kakaoDetail": detail,
-                "waitMs": "45000",
+                "waitMs": "0",
             })
             poll_url = f"{server_url}/api/user/messages/kakao/pc-agent?{query}"
             req = urllib.request.Request(
                 poll_url,
                 method="GET",
                 headers={
-                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                    "User-Agent": "SheetBot-PC-Kakao-Agent/2.0",
                     "Cookie": "__egdesk_tunnel_ctx=mcp-server-fxkud1:SheetBot",
                 },
             )
 
-            with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
+            with urllib.request.urlopen(req, timeout=10, context=ssl_ctx) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 data = json.loads(raw)
 
@@ -4487,7 +5011,7 @@ def run_bridge_loop():
                 if time.time() - last_update_check_ts >= AUTO_UPDATE_INTERVAL_SEC:
                     last_update_check_ts = time.time()
                     check_and_apply_self_update(fts_server_url, server_url, ssl_ctx=ssl_ctx)
-                time.sleep(0.3)
+                time.sleep(1.2)
                 continue
 
             job_id = job.get("jobId", "")

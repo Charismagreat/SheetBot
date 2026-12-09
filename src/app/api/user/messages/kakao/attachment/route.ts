@@ -28,7 +28,10 @@ import { extractAndCreateTasksFromMessage } from "@/lib/task-hub-helper";
 import { getKoreanTimeString } from "@/lib/date-utils";
 
 const KAKAO_ATTACHMENT_FOLDER_NAME = "[SheetBot] 카카오톡 첨부파일";
-const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024; // 20MB 상한 (청크 업로드로 터널 413 원천 차단)
+const MAX_ATTACHMENT_BYTES = Math.max(
+  1 * 1024 * 1024,
+  Number(process.env.KAKAO_MEDIA_MAX_BYTES || 10 * 1024 * 1024) || 10 * 1024 * 1024
+); // 기본 10MB 상한 (파투와 동일, 청크 업로드로 터널 413 원천 차단)
 const CHUNK_SESSION_TTL_MS = 5 * 60 * 1000; // 청크 업로드 세션 5분 TTL
 
 // 15초 중복 수신 방어 캐시 (Idempotency Guard)
@@ -385,6 +388,89 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // 0단계(v3.1.0): 이중 업로드 방지 경량 링크 동기화(link_only) — 바이너리 없이 파투 파일 링크만 구글 시트 I열에 기록
+      if (action === "link_only" || body?.skipBinary === true) {
+        const externalFileUrl = String(body?.externalFileUrl || body?.webViewLink || "").trim();
+        if (!externalFileUrl) {
+          return NextResponse.json(
+            { ok: false, error: "externalFileUrl이 필요합니다." },
+            { status: 400 }
+          );
+        }
+
+        const cleanEmail = await resolveLinkedGoogleEmailIfFts(cleanEmailAuth, phone);
+        const linkLogId = body.logId !== undefined && body.logId !== null ? String(body.logId).trim() : "";
+        const linkRoomName = String(body.roomName || body.room || "").trim();
+        const linkSenderName = String(body.senderName || body.sender || "").trim();
+        const linkSentAtStr = String(body.sentAtStr || "").trim();
+        const linkMessageType = String(body.messageType || "").trim();
+        const linkMediaIndex = Math.max(1, Number(body.mediaIndex || 1) || 1);
+        const linkMediaTotal = Math.max(1, Number(body.mediaTotal || 1) || 1);
+        const linkRawFileName = String(body.fileName || rawFileName).trim();
+        const linkMimeType = String(body.mimeType || mimeType).trim();
+        const linkSafeFileName = linkRawFileName.replace(/[/\\?%*:|"<>]/g, "_") || "kakao_attachment";
+        const linkExt = linkSafeFileName.split(".").pop()?.toLowerCase() || "bin";
+        const linkTypeLabel = inferKakaoMediaTypeLabel(linkExt, linkMimeType, linkMessageType);
+
+        recordPcAgentHeartbeat({
+          userEmail: cleanEmail,
+          phoneNumber: phone,
+          pcName,
+          kakaoReady: true,
+        });
+
+        const nowLink = Date.now();
+        const linkDedupeKey = `link:${cleanEmail}:${linkLogId || linkRoomName}:${linkSafeFileName}:${externalFileUrl}`;
+        const prevLink = recentKakaoAttachmentUploads.get(linkDedupeKey);
+        if (prevLink && nowLink - prevLink.timestamp < 15_000) {
+          return NextResponse.json({ ...prevLink.response, deduplicated: true });
+        }
+
+        const initialMediaMessage = formatKakaoMediaMessage({
+          messageType: linkTypeLabel,
+          fileName: linkSafeFileName,
+          mediaIndex: linkMediaIndex,
+          mediaTotal: linkMediaTotal,
+          analyzing: false,
+        });
+
+        const sheetRes = await attachDriveLinkToKakaoSheetRow({
+          userEmail: cleanEmail,
+          phoneNumber: phone,
+          logId: linkLogId,
+          roomName: linkRoomName,
+          senderName: linkSenderName,
+          fileName: linkSafeFileName,
+          mimeType: linkMimeType,
+          fileBase64: "",
+          webViewLink: externalFileUrl,
+          pcName,
+          sentAtStr: linkSentAtStr,
+          messageContent: initialMediaMessage,
+          mediaIndex: linkMediaIndex,
+          skipFtsSync: true,
+          req,
+        });
+
+        const linkResp = {
+          ok: true,
+          success: true,
+          mode: "link_only",
+          fileId: body?.ftsFileId ? String(body.ftsFileId) : null,
+          fileName: linkSafeFileName,
+          webViewLink: externalFileUrl,
+          sheetUpdated: sheetRes.updated,
+          sheetAppended: sheetRes.appended,
+        };
+
+        recentKakaoAttachmentUploads.set(linkDedupeKey, {
+          timestamp: nowLink,
+          response: linkResp,
+        });
+
+        return NextResponse.json(linkResp);
+      }
+
       // 3단계 청크 업로드 세션 처리 (init -> chunk -> commit)
       if (action === "init" || action === "chunk" || action === "commit") {
         const store = getUploadSessionStore();
@@ -393,8 +479,9 @@ export async function POST(req: NextRequest) {
         if (action === "init") {
           const totalSize = Number(body?.totalSize || 0);
           if (totalSize > MAX_ATTACHMENT_BYTES) {
+            const maxMb = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
             return NextResponse.json(
-              { ok: false, error: "첨부 파일 크기가 20MB 제한을 초과했습니다." },
+              { ok: false, error: `첨부 파일 크기가 ${maxMb}MB 제한을 초과했습니다.` },
               { status: 413 }
             );
           }
@@ -438,8 +525,9 @@ export async function POST(req: NextRequest) {
           const chunkBuf = Buffer.from(chunkBase64, "base64");
           if (sess.totalBytes + chunkBuf.length > MAX_ATTACHMENT_BYTES) {
             store.delete(uploadId);
+            const maxMb = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
             return NextResponse.json(
-              { ok: false, error: "첨부 파일 크기가 20MB 제한을 초과했습니다." },
+              { ok: false, error: `첨부 파일 크기가 ${maxMb}MB 제한을 초과했습니다.` },
               { status: 413 }
             );
           }
@@ -541,8 +629,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (buffer.length > MAX_ATTACHMENT_BYTES) {
+      const maxMb = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
       return NextResponse.json(
-        { ok: false, error: "첨부 파일 크기가 20MB 제한을 초과했습니다." },
+        { ok: false, error: `첨부 파일 크기가 ${maxMb}MB 제한을 초과했습니다.` },
         { status: 413 }
       );
     }
