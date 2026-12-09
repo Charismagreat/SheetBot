@@ -31,15 +31,45 @@ export interface PerfLogEntry {
 
 const SERVICE_NAME: PerfServiceName = 'sheetbot';
 let activeInFlight = 0;
+let lastPruneDateKey = '';
+
+function resolveSharedEgdeskRoot(): string {
+  const home = os.homedir();
+  // EGDesk 배포 런처가 homedir을 .../.egdesk/deployments/<App>/<ver> 로 오버라이드한 경우 상위 .egdesk 로 정규화
+  const m = home.match(/^(.*[\\/]\.egdesk)[\\/]deployments[\\/]/i);
+  if (m && m[1]) {
+    return m[1];
+  }
+  return path.join(home, '.egdesk');
+}
 
 export function getPerfLogDir(): string {
   const dir =
     process.env.EGDESK_PERF_LOG_DIR?.trim() ||
-    path.join(os.homedir(), '.egdesk', 'perf-logs');
+    path.join(resolveSharedEgdeskRoot(), 'perf-logs');
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
   return dir;
+}
+
+function pruneOldPerfLogs(retentionDays = 14): void {
+  try {
+    const todayKey = getKstDateKey();
+    if (lastPruneDateKey === todayKey) return;
+    lastPruneDateKey = todayKey;
+
+    const dir = getPerfLogDir();
+    const cutoffMs = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+    for (const file of fs.readdirSync(dir)) {
+      if (!file.endsWith('.jsonl')) continue;
+      const fullPath = path.join(dir, file);
+      try {
+        const stat = fs.statSync(fullPath);
+        if (stat.mtimeMs < cutoffMs) fs.unlinkSync(fullPath);
+      } catch {}
+    }
+  } catch {}
 }
 
 function getKstDateKey(date = new Date()): string {
@@ -54,6 +84,7 @@ function getKstTimestamp(date = new Date()): string {
 
 function appendPerfEntry(entry: PerfLogEntry): void {
   try {
+    pruneOldPerfLogs(14);
     const dir = getPerfLogDir();
     const filePath = path.join(dir, `${entry.service}-${getKstDateKey()}.jsonl`);
     const line = JSON.stringify(entry) + '\n';
