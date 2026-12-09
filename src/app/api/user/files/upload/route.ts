@@ -83,6 +83,104 @@ export async function POST(req: NextRequest) {
       autoRecordSheet = json.autoRecordSheet !== false;
       mimeType = json.mimeType || mimeType;
 
+      // ⚡ [link_only 경량 동기화] 파투(FileToSheet) 1회 단일 업로드 완료 후
+      //    구글 드라이브 재업로드·중복 OCR 없이 구글 시트 대장에 파투 파일 링크와 메타/OCR 결과만 기록
+      const isLinkOnly =
+        String(json.action || "").trim().toLowerCase() === "link_only" ||
+        json.skipBinary === true;
+      const externalFileUrl = String(json.externalFileUrl || json.fileUrl || "").trim();
+      if (isLinkOnly && externalFileUrl) {
+        const sessionEmail = await getCurrentUserEmail(req).catch(() => null);
+        const cleanEmail = (
+          (bodyEmail && bodyEmail.includes("@") ? bodyEmail : null) ||
+          sessionEmail ||
+          (headerEmail && headerEmail.includes("@") ? headerEmail : null) ||
+          ""
+        ).toLowerCase().trim();
+        if (!cleanEmail) {
+          return NextResponse.json({ success: false, error: "로그인이 필요합니다." }, { status: 401 });
+        }
+        try {
+          const callOptions = await getWorkspaceCallOptionsForEmail(cleanEmail);
+          const nowStr = getKoreanTimeString();
+          const ocrData = (json.ocrData && typeof json.ocrData === "object") ? json.ocrData : {};
+          const bindingKey =
+            ocrType === "RECEIPT"
+              ? ("RECEIPT" as const)
+              : ocrType === "BUSINESS_CARD"
+                ? ("BUSINESS_CARD" as const)
+                : ("FILE_UPLOAD" as const);
+          const sheetTitle =
+            ocrType === "RECEIPT"
+              ? "[SheetBot] 스마트 경비 영수증 대장"
+              : ocrType === "BUSINESS_CARD"
+                ? "[SheetBot] 스마트 명함 관리 대장"
+                : "[SheetBot] 파일 업로드 대장";
+
+          const resolved = await resolveUserSpreadsheet({
+            userEmail: cleanEmail,
+            sheetType: bindingKey,
+            defaultTitle: sheetTitle,
+            callOptions,
+          }).catch(() => null);
+          const spreadsheetId = resolved?.spreadsheetId;
+
+          if (spreadsheetId) {
+            const rowValues =
+              ocrType === "RECEIPT"
+                ? [
+                    String(ocrData["거래일자"] || ocrData.date || nowStr.slice(0, 10)),
+                    String(ocrData["상호"] || ocrData.merchant || rawFileName),
+                    String(ocrData["품목"] || ocrData.item || memo),
+                    String(ocrData["공급가액"] || ""),
+                    String(ocrData["부가가치세"] || ""),
+                    String(ocrData["합계금액"] || ocrData.amount || ""),
+                    String(ocrData["결제수단"] || ""),
+                    externalFileUrl,
+                    nowStr,
+                  ]
+                : ocrType === "BUSINESS_CARD"
+                  ? [
+                      nowStr,
+                      String(ocrData["성명"] || ocrData.name || ""),
+                      String(ocrData["직함"] || ocrData.title || ""),
+                      String(ocrData["회사명"] || ocrData.company || ""),
+                      String(ocrData["휴대폰"] || ocrData.mobile || ""),
+                      String(ocrData["이메일"] || ocrData.email || ""),
+                      String(ocrData["유선전화"] || ocrData.phone || ""),
+                      String(ocrData["회사주소"] || ocrData.address || ""),
+                      externalFileUrl,
+                    ]
+                  : [nowStr, ocrType || "GENERIC", rawFileName, externalFileUrl, memo, deviceId];
+
+            await callSheetsTool(
+              "sheets_append_values",
+              {
+                spreadsheetId,
+                range: "시트1!A:I",
+                values: [rowValues],
+                preferOAuth: true,
+              },
+              callOptions
+            );
+          }
+
+          return NextResponse.json({
+            success: true,
+            mode: "link_only",
+            fileName: rawFileName,
+            webViewLink: externalFileUrl,
+            spreadsheetId: spreadsheetId || null,
+            message: "파투 파일 링크가 구글 시트 대장에 경량 동기화되었습니다.",
+          });
+        } catch (linkErr: any) {
+          return NextResponse.json(
+            { success: false, error: linkErr?.message || "link_only 동기화 실패" },
+            { status: 500 }
+          );
+        }
+      }
+
       const rawBase64 = json.fileBase64 || json.base64 || json.imageBase64 || "";
       if (rawBase64) {
         const cleanBase64 = rawBase64.replace(/^data:[^;]+;base64,/, "");

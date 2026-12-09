@@ -100,7 +100,9 @@ data class FtsUploadResult(
     val endDate: String? = null,
     val error: String? = null,
     val httpStatusCode: Int = 0,
-    val isDnsOrTlsError: Boolean = false
+    val isDnsOrTlsError: Boolean = false,
+    val fileUrl: String? = null,
+    val fileId: String? = null
 )
 
 data class FtsWalletBalanceResult(
@@ -646,6 +648,45 @@ object FileToSheetClient {
         rowData: JSONObject? = null
     ): FtsUploadResult = withContext(Dispatchers.IO) {
         val devId = deviceId ?: "${Build.MANUFACTURER} ${Build.MODEL}"
+
+        // 📦 3.5MB 초과 대용량 파일(통화녹음·회의녹음·대용량 PDF 등)은
+        //    파투 자체 청크 업로드(/api/inbox/{token}/chunks)로 자동 분기 (터널 10MB 제한/타임아웃 원천 차단)
+        val chunkThresholdBytes = 3_500_000L
+        if (file.length() > chunkThresholdBytes && endpoint.contains("/api/inbox/")) {
+            val chunkRes = uploadFileChunkedToFts(
+                endpoint = endpoint,
+                file = file,
+                mimeType = mimeType,
+                memo = memo,
+                ocrType = ocrType,
+                devId = devId,
+                customFileName = customFileName,
+                contactName = contactName,
+                callTime = callTime,
+                rowData = rowData
+            )
+            if (chunkRes.success) return@withContext chunkRes
+            if (chunkRes.isDnsOrTlsError && !endpoint.contains("tunneling-service.onrender.com")) {
+                val fallbackUrl = getTunnelFallbackEndpoint(endpoint)
+                if (fallbackUrl.isNotBlank() && fallbackUrl != endpoint) {
+                    Log.w(TAG, "🔄 [FTS 청크 전송 DNS/TLS 터널 폴백] $endpoint -> $fallbackUrl")
+                    return@withContext uploadFileChunkedToFts(
+                        endpoint = fallbackUrl,
+                        file = file,
+                        mimeType = mimeType,
+                        memo = memo,
+                        ocrType = ocrType,
+                        devId = devId,
+                        customFileName = customFileName,
+                        contactName = contactName,
+                        callTime = callTime,
+                        rowData = rowData
+                    )
+                }
+            }
+            return@withContext chunkRes
+        }
+
         val primaryResult = doUploadFile(endpoint, file, mimeType, memo, ocrType, devId, customFileName, contactName, callTime, rowData)
         if (primaryResult.success) {
             return@withContext primaryResult
@@ -726,7 +767,11 @@ object FileToSheetClient {
                 val insertedCount = json.optInt("insertedCount", rowsCount)
                 val startDate = json.optString("startDate", "").takeIf { it.isNotBlank() }
                 val endDate = json.optString("endDate", "").takeIf { it.isNotBlank() }
-                Log.i(TAG, "🎉 [FTS 파일 전송 완료] $message (targetSheet: $targetSheet)")
+                val fileUrl = json.optString("fileUrl", "").takeIf { it.isNotBlank() }
+                    ?: json.optJSONArray("fileLinks")?.optString(0)?.takeIf { it.isNotBlank() }
+                val fileId = json.optString("fileId", "").takeIf { it.isNotBlank() }
+                    ?: json.optJSONArray("fileIds")?.optString(0)?.takeIf { it.isNotBlank() }
+                Log.i(TAG, "🎉 [FTS 파일 전송 완료] $message (targetSheet: $targetSheet, fileUrl: $fileUrl)")
                 return FtsUploadResult(
                     success = true,
                     message = message,
@@ -740,7 +785,9 @@ object FileToSheetClient {
                     insertedCount = insertedCount,
                     startDate = startDate,
                     endDate = endDate,
-                    httpStatusCode = response.code
+                    httpStatusCode = response.code,
+                    fileUrl = fileUrl,
+                    fileId = fileId
                 )
             } else {
                 val errMsg = json.optString("error", "HTTP ${response.code}")
@@ -756,6 +803,151 @@ object FileToSheetClient {
             return FtsUploadResult(
                 success = false,
                 error = e.localizedMessage ?: "네트워크 연결 실패",
+                isDnsOrTlsError = isDnsOrTlsFailure(e)
+            )
+        }
+    }
+
+    /**
+     * 📦 파투(FileToSheet) 자체 2MB 청크 업로드 엔진 (/api/inbox/{token}/chunks)
+     * - 3.5MB 초과 대용량 통화녹음·회의녹음·PDF를 SHA-256 무결성 검증과 함께 안정적으로 업로드
+     */
+    private fun uploadFileChunkedToFts(
+        endpoint: String,
+        file: File,
+        mimeType: String,
+        memo: String?,
+        ocrType: String?,
+        devId: String,
+        customFileName: String? = null,
+        contactName: String? = null,
+        callTime: String? = null,
+        rowData: JSONObject? = null
+    ): FtsUploadResult {
+        try {
+            val baseInboxUrl = endpoint.substringBefore("?").trimEnd('/')
+            val effectiveFileName = customFileName?.takeIf { it.isNotBlank() } ?: file.name
+            val totalSize = file.length()
+            Log.i(TAG, "📦 [FTS 청크 업로드 개시] $effectiveFileName (${totalSize / 1024} KB) -> $baseInboxUrl/chunks")
+
+            // 1단계: 청크 세션 초기화
+            val initBody = JSONObject().apply {
+                put("fileName", effectiveFileName)
+                put("totalSize", totalSize)
+                put("mimeType", mimeType)
+                if (!ocrType.isNullOrBlank()) put("ocrType", ocrType)
+                if (!contactName.isNullOrBlank()) put("contactName", contactName)
+                if (!callTime.isNullOrBlank()) put("callTime", callTime)
+                if (!memo.isNullOrBlank()) put("memo", memo)
+                put("deviceId", devId)
+            }
+            val initReq = Request.Builder()
+                .url("$baseInboxUrl/chunks")
+                .post(initBody.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            val initRes = client.newCall(initReq).execute()
+            val initStr = initRes.body?.string() ?: ""
+            val initJson = try { JSONObject(initStr) } catch (_: Exception) { JSONObject() }
+            if (!initRes.isSuccessful || !initJson.optBoolean("success", false)) {
+                val err = initJson.optString("error", "청크 초기화 실패 (HTTP ${initRes.code})")
+                return FtsUploadResult(success = false, error = err, httpStatusCode = initRes.code)
+            }
+
+            val uploadId = initJson.optString("uploadId", "")
+            val chunkSize = initJson.optInt("chunkSize", 2 * 1024 * 1024).coerceAtLeast(256 * 1024)
+            val totalChunks = initJson.optInt("totalChunks", Math.ceil(totalSize.toDouble() / chunkSize).toInt())
+            val octetType = "application/octet-stream".toMediaType()
+            val shaDigest = java.security.MessageDigest.getInstance("SHA-256")
+
+            // 2단계: 청크 파트 순차 전송 (파트당 최대 3회 재시도)
+            val buffer = ByteArray(chunkSize)
+            java.io.FileInputStream(file).use { fis ->
+                for (idx in 0 until totalChunks) {
+                    var filled = 0
+                    while (filled < chunkSize) {
+                        val n = fis.read(buffer, filled, chunkSize - filled)
+                        if (n <= 0) break
+                        filled += n
+                    }
+                    if (filled <= 0) break
+                    val chunkBytes = if (filled == chunkSize) buffer.copyOf() else buffer.copyOf(filled)
+                    shaDigest.reset()
+                    val chunkSha = shaDigest.digest(chunkBytes).joinToString("") { "%02x".format(it) }
+                    val partUrl = "$baseInboxUrl/chunks/$uploadId/parts/$idx"
+
+                    var partOk = false
+                    var lastPartErr = ""
+                    var lastPartCode = 0
+                    for (attempt in 1..3) {
+                        try {
+                            val req = Request.Builder()
+                                .url(partUrl)
+                                .put(chunkBytes.toRequestBody(octetType))
+                                .header("x-chunk-sha256", chunkSha)
+                                .build()
+                            val res = client.newCall(req).execute()
+                            lastPartCode = res.code
+                            val resJson = try { JSONObject(res.body?.string() ?: "") } catch (_: Exception) { JSONObject() }
+                            if (res.isSuccessful && resJson.optBoolean("success", false)) {
+                                partOk = true
+                                break
+                            }
+                            lastPartErr = resJson.optString("error", "HTTP ${res.code}")
+                        } catch (e: Exception) {
+                            lastPartErr = e.localizedMessage ?: "청크 전송 예외"
+                        }
+                        if (attempt < 3) Thread.sleep(500L * attempt * attempt)
+                    }
+                    if (!partOk) {
+                        return FtsUploadResult(
+                            success = false,
+                            error = "파투 청크 $idx 전송 실패: $lastPartErr",
+                            httpStatusCode = lastPartCode
+                        )
+                    }
+                }
+            }
+
+            // 3단계: 청크 병합 완료 및 인박스 Fast-Return 트리거
+            val compBody = JSONObject().apply {
+                if (rowData != null) put("rowData", rowData)
+            }
+            val compReq = Request.Builder()
+                .url("$baseInboxUrl/chunks/$uploadId/complete")
+                .post(compBody.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            val compRes = client.newCall(compReq).execute()
+            val compStr = compRes.body?.string() ?: ""
+            val compJson = try { JSONObject(compStr) } catch (_: Exception) { JSONObject() }
+            if (compRes.isSuccessful && compJson.optBoolean("success", false)) {
+                val fileUrl = compJson.optString("fileUrl", "").takeIf { it.isNotBlank() }
+                    ?: compJson.optJSONArray("fileLinks")?.optString(0)?.takeIf { it.isNotBlank() }
+                val fileId = compJson.optString("fileId", "").takeIf { it.isNotBlank() }
+                    ?: compJson.optJSONArray("fileIds")?.optString(0)?.takeIf { it.isNotBlank() }
+                Log.i(TAG, "🎉 [FTS 청크 업로드 완료] $effectiveFileName -> $fileUrl")
+                return FtsUploadResult(
+                    success = true,
+                    message = compJson.optString("message", "청크 업로드 완료"),
+                    targetSheet = compJson.optString("targetSheet", ""),
+                    projectId = compJson.optString("projectId", ""),
+                    token = compJson.optString("token", ""),
+                    data = compJson.optJSONObject("data"),
+                    rowsCount = compJson.optInt("rowsCount", 1),
+                    httpStatusCode = compRes.code,
+                    fileUrl = fileUrl,
+                    fileId = fileId
+                )
+            }
+            return FtsUploadResult(
+                success = false,
+                error = compJson.optString("error", "청크 완료 처리 실패 (HTTP ${compRes.code})"),
+                httpStatusCode = compRes.code
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "🚨 [FTS 청크 업로드 예외] ${e.message}", e)
+            return FtsUploadResult(
+                success = false,
+                error = e.localizedMessage ?: "청크 업로드 네트워크 오류",
                 isDnsOrTlsError = isDnsOrTlsFailure(e)
             )
         }

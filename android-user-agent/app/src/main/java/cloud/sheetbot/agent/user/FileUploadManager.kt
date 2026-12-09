@@ -152,7 +152,8 @@ object FileUploadManager {
                 } else {
                     FtsUploadResult(success = false, error = "파일투시트 전용 시트 토큰을 확보하지 못했습니다.")
                 }
-                if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
+                val isTokenOrSheetExpired = attempt.httpStatusCode == 401 || attempt.httpStatusCode == 404
+                if (!attempt.success && isTokenOrSheetExpired && !prefs.ftsPhoneNumber.isNullOrBlank()) {
                     val refreshed = resolveOrEnsureFtsSheet(prefs, effectiveOcrType, forceRefresh = true)
                     endpoint = refreshed.first
                     sheetName = refreshed.second
@@ -174,31 +175,46 @@ object FileUploadManager {
                 ftsResult = attempt
             }
 
-            // 🌟 B. 구글 스프레드시트 / 드라이브 보관함 전송 수행
+            // 🌟 B. 구글 스프레드시트 / 드라이브 연동
+            // - 파투 업로드 성공 시(BOTH 회원): 구글 드라이브 이중 업로드 생략, link_only로 파투 링크·OCR 결과만 시트에 경량 기록
+            // - 비파투 회원(!isFts) 또는 파투 업로드 실패 시에만 구글 드라이브로 원본 파일 폴백 업로드
             if (isGoogle) {
                 val userEmail = prefs.userEmail!!
-                val autoRecordSheet = if (ocrType.equals("RECEIPT", ignoreCase = true) || ocrType.equals("BUSINESS_CARD", ignoreCase = true)) {
-                    true
-                } else {
-                    prefs.isFileUploadSheetEnabled
-                }
                 val memo = customMemo ?: when (ocrType?.uppercase()) {
                     "RECEIPT" -> "스마트폰 시트봇 에이전트 영수증 AI 장부화"
                     "BUSINESS_CARD" -> "스마트폰 시트봇 에이전트 명함 AI 인맥화"
                     else -> "스마트폰 시트봇 에이전트 업로드"
                 }
 
-                Log.i(TAG, "🚀 [구글 드라이브/시트 업로드 시작] ${meta.fileName} -> $targetGoogleFolder (ocr: $ocrType)")
-                googleResult = ApiClient.uploadGenericFile(
-                    file = tempFile,
-                    fileName = meta.fileName,
-                    mimeType = meta.mimeType,
-                    userEmail = userEmail,
-                    folderName = targetGoogleFolder,
-                    memo = memo,
-                    autoRecordSheet = autoRecordSheet,
-                    ocrType = ocrType
-                )
+                val ftsFileUrl = ftsResult?.takeIf { it.success }?.fileUrl
+                if (ftsResult?.success == true && !ftsFileUrl.isNullOrBlank()) {
+                    Log.i(TAG, "⚡ [구글 시트 link_only 경량 동기화] ${meta.fileName} -> $ftsFileUrl (구글 드라이브 중복 업로드 생략)")
+                    googleResult = ApiClient.syncGenericFileLinkOnlyToSheetBot(
+                        userEmail = userEmail,
+                        fileName = meta.fileName,
+                        ocrType = ocrType,
+                        memo = memo,
+                        externalFileUrl = ftsFileUrl,
+                        ocrData = ftsResult?.data
+                    )
+                } else {
+                    val autoRecordSheet = if (ocrType.equals("RECEIPT", ignoreCase = true) || ocrType.equals("BUSINESS_CARD", ignoreCase = true)) {
+                        true
+                    } else {
+                        prefs.isFileUploadSheetEnabled
+                    }
+                    Log.i(TAG, "🚀 [구글 드라이브/시트 폴백 업로드 시작] ${meta.fileName} -> $targetGoogleFolder (ocr: $ocrType)")
+                    googleResult = ApiClient.uploadGenericFile(
+                        file = tempFile,
+                        fileName = meta.fileName,
+                        mimeType = meta.mimeType,
+                        userEmail = userEmail,
+                        folderName = targetGoogleFolder,
+                        memo = memo,
+                        autoRecordSheet = autoRecordSheet,
+                        ocrType = ocrType
+                    )
+                }
             }
         } finally {
             try {
