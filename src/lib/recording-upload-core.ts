@@ -293,13 +293,13 @@ export async function acceptRecordingUpload(input: RecordingUploadInput): Promis
     });
 
     const fileSizeMb = formatBytes(buffer.length);
-    const base64Audio = buffer.toString("base64");
     const savedTempFilePath = tempFilePath;
 
     // ★★★ [진정한 0.2초 Fast-Return 원칙] ★★★
     // 스마트폰 클라이언트에게 디스크 저장 즉시 HTTP 200 성공 응답을 반환하여
     // 모바일 단말기(OkHttpClient) 타임아웃 및 재전송 루프를 원천 차단합니다.
     // 구글 드라이브 업로드, 시트 대장 원자적 업서트, Gemini Batch AI 분석은 백그라운드에서 안전하게 진행됩니다.
+    // (대용량 base64 문자열을 RAM 클로저에 상주시키지 않고, 필요 시점에 디스크 tempFilePath에서 지연 읽기)
     void (async () => {
       try {
         await executeBackgroundFullPipeline({
@@ -310,7 +310,6 @@ export async function acceptRecordingUpload(input: RecordingUploadInput): Promis
           fileSizeMb,
           targetFolderName,
           tempFilePath: savedTempFilePath,
-          base64Audio,
           dedupeKey,
           channelCount,
         });
@@ -350,7 +349,6 @@ async function executeBackgroundFullPipeline(params: {
   fileSizeMb: string;
   targetFolderName: string;
   tempFilePath: string;
-  base64Audio: string;
   dedupeKey: string;
   channelCount: number;
 }) {
@@ -360,7 +358,6 @@ async function executeBackgroundFullPipeline(params: {
     fileSizeMb,
     targetFolderName,
     tempFilePath,
-    base64Audio,
     dedupeKey,
     channelCount,
   } = params;
@@ -420,7 +417,7 @@ async function executeBackgroundFullPipeline(params: {
       try {
         writeDebugLog(`Step 2: Uploading file to Google Drive: ${targetFileName}...`);
         const uploadRes = await uploadDriveFileWithBridge({
-          buffer: Buffer.from(base64Audio, "base64"),
+          buffer: fs.readFileSync(tempFilePath),
           fileName: targetFileName,
           folderId: targetFolderId || undefined,
           tempFilePath,
@@ -621,8 +618,11 @@ async function executeBackgroundFullPipeline(params: {
 
     // 5. 백그라운드 AI 음성 전사(STT) 및 3줄 요약 실행
     if (targetSpreadsheetId && !isAlreadyAnalyzed) {
+      const lazyBase64Audio = fs.existsSync(tempFilePath)
+        ? fs.readFileSync(tempFilePath).toString("base64")
+        : "";
       await triggerAiAudioAnalysis({
-        base64Audio,
+        base64Audio: lazyBase64Audio,
         fileName: targetFileName,
         spreadsheetId: targetSpreadsheetId,
         rowIndex: targetRowIndex,

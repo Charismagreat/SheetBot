@@ -990,7 +990,15 @@ object ApiClient {
         channelCount: Int = 2
     ): UploadRecordingResult = withContext(Dispatchers.IO) {
         val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
-        if (prefs?.isDestinationFileToSheet == true) {
+        val isFtsOnly = prefs?.isDestinationFileToSheet == true &&
+            (!prefs.isDestinationGoogleSheet || !prefs.hasGoogleAccount)
+        val shouldSyncFtsMetadata = prefs?.isDestinationFileToSheet == true && !isFtsOnly
+
+        // 🛡️ [이중 바이너리 업로드 차단]
+        // - 파투 전용(구글 미연동)일 때만 파투 서버로 오디오 원본 1회 업로드
+        // - BOTH 모드(구글 + 파투 동시 연동)일 때는 시트봇 청크 업로드 1회만 수행하고,
+        //   파투에는 대용량 오디오 재전송 없이 경량 JSON 메타데이터·링크만 동기화
+        if (isFtsOnly) {
             val ftsRes = FileToSheetClient.syncCardFileToFts(
                 cardIdOrType = "call_recording",
                 file = file,
@@ -1001,13 +1009,11 @@ object ApiClient {
                 contactName = contactName,
                 callTime = callTime
             )
-            if (!prefs.isDestinationGoogleSheet || !prefs.hasGoogleAccount) {
-                return@withContext UploadRecordingResult(
-                    success = ftsRes.success,
-                    fileName = fileName,
-                    error = ftsRes.error
-                )
-            }
+            return@withContext UploadRecordingResult(
+                success = ftsRes.success,
+                fileName = fileName,
+                error = ftsRes.error
+            )
         }
 
         // 1. [1순위] 통화 녹음 전용 청크 분할 업로드 (/api/user/recordings/chunks → 서버 재조립 후 녹음 파이프라인)
@@ -1024,6 +1030,28 @@ object ApiClient {
             )
             if (chunkResult.success) {
                 Log.i(TAG, "🎉 [통화 녹음 청크 업로드 성공] $fileName (channels=$channelCount) -> $folderName")
+                if (shouldSyncFtsMetadata) {
+                    val fileSizeKb = "${kotlin.math.max(1L, file.length() / 1024L)} KB"
+                    val driveHint = chunkResult.webViewLink?.takeIf { it.isNotBlank() }?.let { " | 드라이브: $it" } ?: ""
+                    val rowData = JSONObject().apply {
+                        put("통화일시", callTime)
+                        put("상대방", contactName)
+                        put("파일명", chunkResult.fileName ?: fileName)
+                        put("파일크기", fileSizeKb)
+                        put("요약내용", "시트봇 구글 드라이브 백업 및 AI 분석 접수 완료$driveHint")
+                        put("비고", "${Build.MANUFACTURER} ${Build.MODEL} (단일 업로드 경량 동기화)")
+                    }
+                    try {
+                        FileToSheetClient.syncCardRowToFts(
+                            cardIdOrType = "call_recording",
+                            rowData = rowData,
+                            fileName = chunkResult.fileName ?: fileName,
+                            memo = "$contactName ($callTime)"
+                        )
+                    } catch (ftsErr: Exception) {
+                        Log.w(TAG, "파투 통화녹음 경량 메타 동기화 경고(무시): ${ftsErr.message}")
+                    }
+                }
                 return@withContext UploadRecordingResult(
                     success = true,
                     fileId = chunkResult.fileId,
@@ -1077,11 +1105,35 @@ object ApiClient {
                 val resJson = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
                 if (response.isSuccessful && resJson.optBoolean("success", false)) {
                     Log.i(TAG, "🎉 [통화 녹음 업로드 성공] $fileName -> $folderName")
+                    val resWebLink = resJson.optString("webViewLink").takeIf { it.isNotBlank() }
+                    val resFileName = resJson.optString("fileName", fileName)
+                    if (shouldSyncFtsMetadata) {
+                        val fileSizeKb = "${kotlin.math.max(1L, file.length() / 1024L)} KB"
+                        val driveHint = resWebLink?.let { " | 드라이브: $it" } ?: ""
+                        val rowData = JSONObject().apply {
+                            put("통화일시", callTime)
+                            put("상대방", contactName)
+                            put("파일명", resFileName)
+                            put("파일크기", fileSizeKb)
+                            put("요약내용", "시트봇 구글 드라이브 백업 및 AI 분석 접수 완료$driveHint")
+                            put("비고", "${Build.MANUFACTURER} ${Build.MODEL} (단일 업로드 경량 동기화)")
+                        }
+                        try {
+                            FileToSheetClient.syncCardRowToFts(
+                                cardIdOrType = "call_recording",
+                                rowData = rowData,
+                                fileName = resFileName,
+                                memo = "$contactName ($callTime)"
+                            )
+                        } catch (ftsErr: Exception) {
+                            Log.w(TAG, "파투 통화녹음 경량 메타 동기화 경고(무시): ${ftsErr.message}")
+                        }
+                    }
                     return@withContext UploadRecordingResult(
                         success = true,
                         fileId = resJson.optString("fileId").takeIf { it.isNotBlank() },
-                        fileName = resJson.optString("fileName", fileName),
-                        webViewLink = resJson.optString("webViewLink").takeIf { it.isNotBlank() },
+                        fileName = resFileName,
+                        webViewLink = resWebLink,
                         spreadsheetUrl = resJson.optString("spreadsheetUrl").takeIf { it.isNotBlank() }
                     )
                 } else {
@@ -1109,7 +1161,12 @@ object ApiClient {
         folderName: String = "[SheetBot] 회의 녹음"
     ): UploadRecordingResult = withContext(Dispatchers.IO) {
         val prefs = try { PreferencesManager(SheetBotApp.appContext) } catch (_: Exception) { null }
-        if (prefs?.isDestinationFileToSheet == true) {
+        val isFtsOnly = prefs?.isDestinationFileToSheet == true &&
+            (!prefs.isDestinationGoogleSheet || !prefs.hasGoogleAccount)
+        val shouldSyncFtsMetadata = prefs?.isDestinationFileToSheet == true && !isFtsOnly
+
+        // 🛡️ [이중 바이너리 업로드 차단] 파투 전용일 때만 원본 오디오 업로드, BOTH 모드는 시트봇 업로드 후 경량 메타만 동기화
+        if (isFtsOnly) {
             val ftsRes = FileToSheetClient.syncCardFileToFts(
                 cardIdOrType = "meeting_recording",
                 file = file,
@@ -1120,13 +1177,11 @@ object ApiClient {
                 contactName = topic,
                 callTime = meetingTime
             )
-            if (!prefs.isDestinationGoogleSheet || !prefs.hasGoogleAccount) {
-                return@withContext UploadRecordingResult(
-                    success = ftsRes.success,
-                    fileName = fileName,
-                    error = ftsRes.error
-                )
-            }
+            return@withContext UploadRecordingResult(
+                success = ftsRes.success,
+                fileName = fileName,
+                error = ftsRes.error
+            )
         }
         val hosts = listOf(PRIMARY_HOST, SECONDARY_HOST, FALLBACK_HOST)
         val fileBytes = file.readBytes()
@@ -1155,11 +1210,34 @@ object ApiClient {
                 val resJson = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
                 if (response.isSuccessful && resJson.optBoolean("success", false)) {
                     Log.i(TAG, "🎉 [회의 녹음 업로드 성공] $fileName -> $folderName")
+                    val resWebLink = resJson.optString("webViewLink").takeIf { it.isNotBlank() }
+                    val resFileName = resJson.optString("fileName", fileName)
+                    if (shouldSyncFtsMetadata) {
+                        val driveHint = resWebLink?.let { " | 드라이브: $it" } ?: ""
+                        val rowData = JSONObject().apply {
+                            put("회의일시", meetingTime)
+                            put("회의제목", topic)
+                            put("파일명", resFileName)
+                            put("AI요약", "시트봇 구글 드라이브 백업 및 회의록 AI 분석 접수 완료$driveHint")
+                            put("주요결정사항", "")
+                            put("비고", "${Build.MANUFACTURER} ${Build.MODEL} (단일 업로드 경량 동기화)")
+                        }
+                        try {
+                            FileToSheetClient.syncCardRowToFts(
+                                cardIdOrType = "meeting_recording",
+                                rowData = rowData,
+                                fileName = resFileName,
+                                memo = "$topic ($meetingTime)"
+                            )
+                        } catch (ftsErr: Exception) {
+                            Log.w(TAG, "파투 회의녹음 경량 메타 동기화 경고(무시): ${ftsErr.message}")
+                        }
+                    }
                     return@withContext UploadRecordingResult(
                         success = true,
                         fileId = resJson.optString("fileId").takeIf { it.isNotBlank() },
-                        fileName = resJson.optString("fileName", fileName),
-                        webViewLink = resJson.optString("webViewLink").takeIf { it.isNotBlank() },
+                        fileName = resFileName,
+                        webViewLink = resWebLink,
                         spreadsheetUrl = resJson.optString("spreadsheetUrl").takeIf { it.isNotBlank() }
                     )
                 } else {

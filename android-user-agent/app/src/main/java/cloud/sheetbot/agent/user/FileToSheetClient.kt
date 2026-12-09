@@ -98,7 +98,9 @@ data class FtsUploadResult(
     val insertedCount: Int = 0,
     val startDate: String? = null,
     val endDate: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val httpStatusCode: Int = 0,
+    val isDnsOrTlsError: Boolean = false
 )
 
 data class FtsWalletBalanceResult(
@@ -649,11 +651,13 @@ object FileToSheetClient {
             return@withContext primaryResult
         }
 
-        // 파일 전송 실패 시 공용 터널로 1회 자동 재시도
-        if (!endpoint.contains("tunneling-service.onrender.com")) {
+        // 🛡️ 동일 터널 중복 폭주 방지:
+        // 이미 HTTP 응답(4xx/5xx 포함)을 받았거나 타임아웃(SocketTimeout 등)인 경우 동일 터널로
+        // 대용량 파일을 또 재전송하면 서버 부하가 2~4배 폭증하므로, DNS/TLS 장애 시에만 터널 폴백 허용
+        if (primaryResult.isDnsOrTlsError && !endpoint.contains("tunneling-service.onrender.com")) {
             val fallbackUrl = getTunnelFallbackEndpoint(endpoint)
             if (fallbackUrl.isNotBlank() && fallbackUrl != endpoint) {
-                Log.w(TAG, "🔄 [FTS 파일 전송 터널 폴백 시도] $endpoint -> $fallbackUrl")
+                Log.w(TAG, "🔄 [FTS 파일 전송 DNS/TLS 터널 폴백 시도] $endpoint -> $fallbackUrl")
                 return@withContext doUploadFile(fallbackUrl, file, mimeType, memo, ocrType, devId, customFileName, contactName, callTime, rowData)
             }
         }
@@ -735,21 +739,24 @@ object FileToSheetClient {
                     totalCount = totalCount,
                     insertedCount = insertedCount,
                     startDate = startDate,
-                    endDate = endDate
+                    endDate = endDate,
+                    httpStatusCode = response.code
                 )
             } else {
                 val errMsg = json.optString("error", "HTTP ${response.code}")
                 Log.w(TAG, "⚠️ [FTS 파일 전송 실패] $errMsg")
                 return FtsUploadResult(
                     success = false,
-                    error = errMsg
+                    error = errMsg,
+                    httpStatusCode = response.code
                 )
             }
         } catch (e: Exception) {
             Log.e(TAG, "🚨 [FTS 파일 전송 예외] ${e.message}", e)
             return FtsUploadResult(
                 success = false,
-                error = e.localizedMessage ?: "네트워크 연결 실패"
+                error = e.localizedMessage ?: "네트워크 연결 실패",
+                isDnsOrTlsError = isDnsOrTlsFailure(e)
             )
         }
     }
@@ -1030,9 +1037,11 @@ object FileToSheetClient {
                 callTime = callTime,
                 rowData = rowData
             )
-            if (!attempt.success && !prefs.ftsPhoneNumber.isNullOrBlank()) {
+            // 🛡️ 토큰 만료·시트 미존재(401/404)일 때만 시트 재조회 후 1회 재시도 (타임아웃/413/5xx 시 대용량 중복 폭주 차단)
+            val isTokenOrSheetExpired = attempt.httpStatusCode == 401 || attempt.httpStatusCode == 404
+            if (!attempt.success && isTokenOrSheetExpired && !prefs.ftsPhoneNumber.isNullOrBlank()) {
                 val refreshed = FileUploadManager.resolveOrEnsureFtsSheet(prefs, cardIdOrType, forceRefresh = true)
-                if (refreshed.first.isNotBlank()) {
+                if (refreshed.first.isNotBlank() && refreshed.first != endpoint) {
                     attempt = uploadFile(
                         endpoint = refreshed.first,
                         file = file,
