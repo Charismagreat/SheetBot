@@ -401,10 +401,9 @@ export async function POST(req: NextRequest) {
 
     // -1. FileToSheet 등 인증된 외부 서비스의 원격 PC 카톡 문자·파일 발송 작업 등록 (ENQUEUE_JOB)
     if (action === "ENQUEUE_JOB") {
-      const expectedKey =
-        process.env.SHEETBOT_BRIDGE_API_KEY || "sbk_oBt5TTAivPNBfTTLYEMRT9wOoiGv7CAAjjbRzX0TWjU";
+      const expectedKey = process.env.SHEETBOT_BRIDGE_API_KEY || "";
       const providedKey = req.headers.get("x-sheetbot-bridge-key") || "";
-      if (!providedKey || providedKey !== expectedKey) {
+      if (!expectedKey || !providedKey || providedKey !== expectedKey) {
         return NextResponse.json(
           { ok: false, error: "유효한 브리지 인증 키가 필요합니다." },
           { status: 401 }
@@ -455,10 +454,9 @@ export async function POST(req: NextRequest) {
 
     // -0.8. FileToSheet 등 인증된 외부 서비스의 범용 원격 PC 액션 실행 (PC_HEALTH / SAVE_LOCAL_FILE / PRINT_FILE / READ_KAKAO_ROOM)
     if (action === "ENQUEUE_PC_ACTION") {
-      const expectedKey =
-        process.env.SHEETBOT_BRIDGE_API_KEY || "sbk_oBt5TTAivPNBfTTLYEMRT9wOoiGv7CAAjjbRzX0TWjU";
+      const expectedKey = process.env.SHEETBOT_BRIDGE_API_KEY || "";
       const providedKey = req.headers.get("x-sheetbot-bridge-key") || "";
-      if (!providedKey || providedKey !== expectedKey) {
+      if (!expectedKey || !providedKey || providedKey !== expectedKey) {
         return NextResponse.json(
           { ok: false, error: "유효한 브리지 인증 키가 필요합니다." },
           { status: 401 }

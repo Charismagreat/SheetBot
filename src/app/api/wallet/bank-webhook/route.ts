@@ -406,7 +406,7 @@ export async function POST(request: Request) {
           const ftsWebhookSecret =
             process.env.FTS_DEPOSIT_WEBHOOK_SECRET ||
             process.env.SMS_CALLBACK_SECRET ||
-            "WJRjqfe560grevGDtrAzAOTSLoOT4LvcCdmrGgs6VMo";
+            "";
 
           const ftsRes = await fetch(ftsBaseUrl, {
             method: "POST",
