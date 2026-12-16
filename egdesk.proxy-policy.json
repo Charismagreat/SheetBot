@@ -1,0 +1,7 @@
+{
+  "allowedProxies": [
+    "__visitor_auth_proxy",
+    "__visitor_google_proxy"
+  ],
+  "enableUserDataSse": false
+}
