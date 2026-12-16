@@ -4,7 +4,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { insertRows } from "@/lib/egdesk-helpers";
 import { getKoreanTimeString } from "@/lib/date-utils";
 import * as crypto from "crypto";
-import { ALLOWED_SMS_PURPOSES, isAnyManagerOnline, notifySmsQueueJobAdded, safeEqual } from "@/lib/manager-devices";
+import {
+  ALLOWED_SMS_PURPOSES,
+  getManagerOnlineDiagnostics,
+  isAnyManagerOnline,
+  notifySmsQueueJobAdded,
+  safeEqual,
+} from "@/lib/manager-devices";
 
 function normalizePhoneNumber(phone: string): string {
   if (!phone) return "";
@@ -97,11 +103,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (!(await isAnyManagerOnline())) {
+      // 원인 파악용 진단 정보 (기기 수·마지막 접속 경과 초만 포함, 진단 실패 시에도 응답에는 영향 없음)
+      const diagnostics = await getManagerOnlineDiagnostics().catch(() => undefined);
+      console.warn("[SmsBridgeDispatch] NO_MANAGER_ONLINE", JSON.stringify(diagnostics || {}));
       return NextResponse.json(
         {
           success: false,
           code: "NO_MANAGER_ONLINE",
           error: "온라인 상태의 매니저 휴대폰이 없습니다.",
+          diagnostics,
         },
         { status: 503 }
       );

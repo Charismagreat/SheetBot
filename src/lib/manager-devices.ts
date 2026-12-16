@@ -293,6 +293,54 @@ export async function authenticateManagerDevice(req: NextRequest): Promise<Manag
   return null;
 }
 
+/**
+ * NO_MANAGER_ONLINE 응답에 담을 진단 정보 (개인정보 없이 개수·경과 시간만 반환)
+ * - 호출 측(FileToSheet 등)이 "기기 미등록"과 "마지막 접속이 오래됨"을 구분해 안내할 수 있도록 합니다.
+ */
+export async function getManagerOnlineDiagnostics(): Promise<{
+  activePollers: number;
+  managerDevices: { registered: number; lastSeenSecAgo: number | null };
+  agentMDevices: { registered: number; lastSeenSecAgo: number | null };
+  onlineWindowSec: { manager: number; agentM: number };
+}> {
+  const rt = getRuntime();
+  const nowMs = Date.now();
+  const toSecAgo = (ms: number): number | null =>
+    ms > 0 ? Math.max(0, Math.round((nowMs - ms) / 1000)) : null;
+
+  const managerRes = await queryTable(MANAGER_DEVICES_TABLE, {
+    filters: { status: "ACTIVE" },
+    limit: 50,
+  }).catch(() => ({ rows: [] as any[] }));
+  const managerRows = (managerRes.rows || []).filter((r: any) => !r.deleted_at);
+  const managerLastSeen = managerRows.reduce(
+    (max: number, r: any) => Math.max(max, getEffectiveLastSeenMs(String(r.id), r.last_seen_at)),
+    0
+  );
+
+  const agentRes = await queryTable("sheetbot_user_devices", {
+    filters: { pairing_mode: "android_agent", status: "CONNECTED" },
+    limit: 50,
+    orderBy: "id",
+    orderDirection: "DESC",
+  }).catch(() => ({ rows: [] as any[] }));
+  const agentRows = (agentRes.rows || []).filter((r: any) => !r.deleted_at);
+  const agentLastSeen = agentRows.reduce(
+    (max: number, r: any) => Math.max(max, getEffectiveLastSeenMs(String(r.id), r.last_connected_at)),
+    0
+  );
+
+  return {
+    activePollers: rt.activePollers.size,
+    managerDevices: { registered: managerRows.length, lastSeenSecAgo: toSecAgo(managerLastSeen) },
+    agentMDevices: { registered: agentRows.length, lastSeenSecAgo: toSecAgo(agentLastSeen) },
+    onlineWindowSec: {
+      manager: MANAGER_ONLINE_WINDOW_MS / 1000,
+      agentM: AGENT_M_ONLINE_WINDOW_MS / 1000,
+    },
+  };
+}
+
 /** 최근 폴링/하트비트한 활성 매니저 기기 또는 Agent M 기기가 1대라도 있는지 (메모리 우선 확인) */
 export async function isAnyManagerOnline(): Promise<boolean> {
   const rt = getRuntime();
