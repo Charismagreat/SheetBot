@@ -2361,38 +2361,30 @@ object FileToSheetClient {
     }
 
     /**
-     * 다건 조회에서 original_files가 "[]"로 축약된 단일 프로젝트를 단건 조회로 복원합니다.
+     * 다건 조회에서 original_files가 "[]"로 축약된 단일 프로젝트를 자체 API(/api/projects/[id]?mode=raw)로 복원합니다.
      */
     private fun fetchSingleProjectRowById(
         projectId: String,
         hosts: List<String>
     ): JSONObject? {
         if (projectId.isBlank()) return null
+        val encodedId = java.net.URLEncoder.encode(projectId.trim(), "UTF-8")
         for (host in hosts) {
             try {
-                val queryArgs = JSONObject().apply {
-                    put("tableName", "user_projects")
-                    put("filters", JSONObject().apply { put("id", projectId) })
-                    put("limit", 1)
-                }
-                val mcpReq = JSONObject().apply {
-                    put("tool", "user_data_query")
-                    put("arguments", queryArgs)
-                }
                 val req = Request.Builder()
-                    .url("$host/__user_data_proxy")
-                    .header("Content-Type", "application/json")
-                    .post(mcpReq.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .url("$host/api/projects/$encodedId?mode=raw")
+                    .get()
                     .build()
                 client.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) return@use
                     val rawStr = res.body?.string().orEmpty()
-                    val dataJson = parseMcpToolResultJson(rawStr)
-                    val row = dataJson?.optJSONArray("rows")?.optJSONObject(0)
+                    val json = JSONObject(rawStr)
+                    if (!json.optBoolean("success", false)) return@use
+                    val row = json.optJSONObject("row")
                     if (row != null) return row
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "프로젝트 단건 복원 실패 ($projectId, $host): ${e.message}")
+                Log.w(TAG, "프로젝트 단건 복원(/api/projects/$projectId) 실패 ($host): ${e.message}")
             }
         }
         return null
@@ -2436,51 +2428,32 @@ object FileToSheetClient {
         val seenUuids = mutableSetOf(DEFAULT_BUSINESS_ID)
         var fetched = false
 
-        // 1순위: __user_data_proxy로 fts_business_units 테이블 직접 조회
+        // 파투 인증 API(/api/businesses)로 사업장 목록 조회 (OkHttp 인터셉터가 x-fts-inbox-token 자동 첨부)
         for (host in hosts) {
             try {
-                val queryArgs = JSONObject().apply {
-                    put("tableName", "fts_business_units")
-                    put("filters", JSONObject().apply { put("owner_phone", cleanPhone) })
-                    put("orderBy", "id")
-                    put("orderDirection", "ASC")
-                    put("limit", 200)
-                }
-                val mcpReq = JSONObject().apply {
-                    put("tool", "user_data_query")
-                    put("arguments", queryArgs)
-                }
                 val req = Request.Builder()
-                    .url("$host/__user_data_proxy")
-                    .header("Content-Type", "application/json")
-                    .post(mcpReq.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .url("$host/api/businesses?phoneNumber=$cleanPhone")
+                    .get()
                     .build()
-
                 client.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) return@use
                     val rawStr = res.body?.string().orEmpty()
-                    val dataJson = parseMcpToolResultJson(rawStr)
-                    val rowsArr = dataJson?.optJSONArray("rows") ?: return@use
-                    for (i in 0 until rowsArr.length()) {
-                        val bObj = rowsArr.optJSONObject(i) ?: continue
-                        val deletedAt = bObj.optString("deleted_at", "").trim()
-                        if (deletedAt.isNotBlank() && !deletedAt.equals("null", ignoreCase = true)) continue
-                        if (bObj.has("is_active") && !bObj.isNull("is_active") && bObj.optInt("is_active", 1) != 1) continue
+                    val json = JSONObject(rawStr)
+                    if (!json.optBoolean("success", false)) return@use
+                    val arr = json.optJSONArray("businesses") ?: return@use
+                    for (i in 0 until arr.length()) {
+                        val bObj = arr.optJSONObject(i) ?: continue
                         val uuid = bObj.optString("uuid", "").trim()
-                        if (uuid.isBlank() || uuid.equals("null", ignoreCase = true) || seenUuids.contains(uuid)) continue
+                        if (uuid.isBlank() || seenUuids.contains(uuid)) continue
                         seenUuids.add(uuid)
-                        val bizName = bObj.optString("business_name", "사업장").trim().ifBlank { "사업장" }
-                        val bizNo = bObj.optString("biz_no", "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
-                        val rep = bObj.optString("representative", "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
-                        val bizType = bObj.optString("business_type", "").trim().takeUnless { it.equals("null", ignoreCase = true) }.orEmpty()
                         resultList.add(
                             FtsBusinessUnitInfo(
                                 uuid = uuid,
-                                businessName = bizName,
-                                bizNo = bizNo,
-                                representative = rep,
-                                businessType = bizType,
-                                isDefault = false
+                                businessName = bObj.optString("businessName", "사업장").trim().ifBlank { "사업장" },
+                                bizNo = bObj.optString("bizNo", "").trim(),
+                                representative = bObj.optString("representative", "").trim(),
+                                businessType = bObj.optString("businessType", "").trim(),
+                                isDefault = bObj.optBoolean("isDefault", false)
                             )
                         )
                     }
@@ -2488,46 +2461,7 @@ object FileToSheetClient {
                 }
                 if (fetched) break
             } catch (e: Exception) {
-                Log.w(TAG, "사업장 목록(__user_data_proxy) 조회 실패 ($host): ${e.message}")
-            }
-        }
-
-        // 2순위 보조: /api/businesses 엔드포인트 폴백
-        if (!fetched) {
-            for (host in hosts) {
-                try {
-                    val req = Request.Builder()
-                        .url("$host/api/businesses?phoneNumber=$cleanPhone")
-                        .get()
-                        .build()
-                    client.newCall(req).execute().use { res ->
-                        if (!res.isSuccessful) return@use
-                        val rawStr = res.body?.string().orEmpty()
-                        val json = JSONObject(rawStr)
-                        if (!json.optBoolean("success", false)) return@use
-                        val arr = json.optJSONArray("businesses") ?: return@use
-                        for (i in 0 until arr.length()) {
-                            val bObj = arr.optJSONObject(i) ?: continue
-                            val uuid = bObj.optString("uuid", "").trim()
-                            if (uuid.isBlank() || seenUuids.contains(uuid)) continue
-                            seenUuids.add(uuid)
-                            resultList.add(
-                                FtsBusinessUnitInfo(
-                                    uuid = uuid,
-                                    businessName = bObj.optString("businessName", "사업장").trim().ifBlank { "사업장" },
-                                    bizNo = bObj.optString("bizNo", "").trim(),
-                                    representative = bObj.optString("representative", "").trim(),
-                                    businessType = bObj.optString("businessType", "").trim(),
-                                    isDefault = bObj.optBoolean("isDefault", false)
-                                )
-                            )
-                        }
-                        fetched = true
-                    }
-                    if (fetched) break
-                } catch (e: Exception) {
-                    Log.w(TAG, "사업장 목록(/api/businesses) 조회 실패 ($host): ${e.message}")
-                }
+                Log.w(TAG, "사업장 목록(/api/businesses) 조회 실패 ($host): ${e.message}")
             }
         }
 
@@ -2565,23 +2499,16 @@ object FileToSheetClient {
         if (rowsArrToUse == null) {
             for (host in hosts) {
                 try {
-                    val queryArgs = JSONObject().apply {
-                        put("tableName", "user_projects")
-                        if (cleanPhone.isNotBlank()) {
-                            put("filters", JSONObject().apply { put("phone_number", cleanPhone) })
-                        } else if (reqProjectId.isNotBlank()) {
-                            put("filters", JSONObject().apply { put("id", reqProjectId) })
-                        }
-                        put("limit", 100)
-                    }
-                    val mcpReq = JSONObject().apply {
-                        put("tool", "user_data_query")
-                        put("arguments", queryArgs)
+                    val reqUrl = if (cleanPhone.isNotBlank()) {
+                        "$host/api/projects?mode=mobile_raw&phoneNumber=${java.net.URLEncoder.encode(cleanPhone, "UTF-8")}"
+                    } else if (reqProjectId.isNotBlank()) {
+                        "$host/api/projects/${java.net.URLEncoder.encode(reqProjectId, "UTF-8")}?mode=raw"
+                    } else {
+                        continue
                     }
                     val req = Request.Builder()
-                        .url("$host/__user_data_proxy")
-                        .header("Content-Type", "application/json")
-                        .post(mcpReq.toString().toRequestBody(JSON_MEDIA_TYPE))
+                        .url(reqUrl)
+                        .get()
                         .build()
 
                     client.newCall(req).execute().use { res ->
@@ -2590,8 +2517,16 @@ object FileToSheetClient {
                             lastError = "HTTP ${res.code}"
                             return@use
                         }
-                        val dataJson = parseMcpToolResultJson(rawStr)
-                        val rowsArr = dataJson?.optJSONArray("rows")
+                        val json = JSONObject(rawStr)
+                        if (!json.optBoolean("success", false)) {
+                            lastError = json.optString("error", "프로젝트 목록 조회 실패")
+                            return@use
+                        }
+                        val rowsArr = if (cleanPhone.isNotBlank()) {
+                            json.optJSONArray("rows")
+                        } else {
+                            json.optJSONObject("row")?.let { org.json.JSONArray().put(it) }
+                        }
                         if (rowsArr == null) {
                             lastError = "프로젝트 목록 응답 파싱 실패"
                             return@use
@@ -2925,119 +2860,37 @@ object FileToSheetClient {
         if (projectId.isBlank() || sheetName.isBlank()) return@withContext false
 
         val hosts = listOf(FTS_OFFICIAL_DOMAIN, FTS_TUNNEL_BASE, FTS_TUNNEL_BASE_LEGACY)
-        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.KOREA).apply {
-            timeZone = java.util.TimeZone.getTimeZone("Asia/Seoul")
-        }
-        val nowKst = sdf.format(java.util.Date())
+        val encodedId = java.net.URLEncoder.encode(projectId.trim(), "UTF-8")
 
         for (host in hosts) {
             try {
-                // 1. 대상 프로젝트 최신 데이터 조회
-                val queryReq = JSONObject().apply {
-                    put("tool", "user_data_query")
-                    put("arguments", JSONObject().apply {
-                        put("tableName", "user_projects")
-                        put("filters", JSONObject().apply { put("id", projectId) })
-                        put("limit", 1)
+                val payload = JSONObject().apply {
+                    put("action", "update_row_approval")
+                    put("sheetName", sheetName.trim())
+                    put("status", status)
+                    if (reason != null) put("reason", reason)
+                    if (actorPhone.isNotBlank()) put("actorPhone", actorPhone)
+                    put("rowIndices", org.json.JSONArray().apply {
+                        rowIndices.forEach { put(it) }
+                    })
+                    put("serialNumbers", org.json.JSONArray().apply {
+                        serialNumbers.map { it.trim() }.filter { it.isNotEmpty() }.forEach { put(it) }
                     })
                 }
-                val getRes = client.newCall(
-                    Request.Builder()
-                        .url("$host/__user_data_proxy")
-                        .header("Content-Type", "application/json")
-                        .post(queryReq.toString().toRequestBody(JSON_MEDIA_TYPE))
-                        .build()
-                ).execute()
+                val req = Request.Builder()
+                    .url("$host/api/projects/$encodedId")
+                    .header("Content-Type", "application/json")
+                    .patch(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
 
-                val getBody = getRes.body?.string().orEmpty()
-                getRes.close()
-                val projJson = parseMcpToolResultJson(getBody)
-                val projRow = projJson?.optJSONArray("rows")?.optJSONObject(0) ?: continue
-
-                val sheetsArr = org.json.JSONArray(projRow.optString("sheets_data", "[]"))
-                var targetSheet: JSONObject? = null
-                for (i in 0 until sheetsArr.length()) {
-                    val s = sheetsArr.optJSONObject(i) ?: continue
-                    if (s.optString("name", "").trim() == sheetName.trim()) {
-                        targetSheet = s
-                        break
+                client.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@use
+                    val rawStr = res.body?.string().orEmpty()
+                    val json = try { JSONObject(rawStr) } catch (_: Exception) { JSONObject() }
+                    if (json.optBoolean("success", false)) {
+                        invalidateWorkspaceCache()
+                        return@withContext true
                     }
-                }
-                if (targetSheet == null) continue
-
-                val rowsArr = targetSheet.optJSONArray("rows") ?: continue
-                val idxSet = rowIndices.toSet()
-                val serialSet = serialNumbers.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-                var changed = 0
-
-                for (i in 0 until rowsArr.length()) {
-                    val r = rowsArr.optJSONObject(i) ?: continue
-                    val rSerial = (r.optString("일련번호", "").ifBlank { r.optString("번호", "") }).trim()
-                    if (i in idxSet || (rSerial.isNotEmpty() && rSerial in serialSet)) {
-                        r.put("_approvalStatus", status)
-                        r.put("_approvalTimestamp", nowKst)
-                        if (actorPhone.isNotBlank()) r.put("_approvalActor", actorPhone)
-                        if (reason != null) r.put("_approvalReason", reason)
-                        changed++
-                    }
-                }
-
-                if (changed == 0) return@withContext false
-
-                // 2. user_projects 업데이트
-                val updateReq = JSONObject().apply {
-                    put("tool", "user_data_update")
-                    put("arguments", JSONObject().apply {
-                        put("tableName", "user_projects")
-                        put("updates", JSONObject().apply {
-                            put("sheets_data", sheetsArr.toString())
-                            put("updated_at", nowKst)
-                        })
-                        put("where", JSONObject().apply {
-                            put("ids", org.json.JSONArray().put(projectId.toIntOrNull() ?: projectId))
-                        })
-                    })
-                }
-                val updRes = client.newCall(
-                    Request.Builder()
-                        .url("$host/__user_data_proxy")
-                        .header("Content-Type", "application/json")
-                        .post(updateReq.toString().toRequestBody(JSON_MEDIA_TYPE))
-                        .build()
-                ).execute()
-                val updOk = updRes.isSuccessful
-                updRes.close()
-
-                if (updOk) {
-                    invalidateWorkspaceCache()
-                    // 3. 감사 로그(data_change_logs) 기록 (베스트 에포트)
-                    try {
-                        val logReq = JSONObject().apply {
-                            put("tool", "user_data_insert")
-                            put("arguments", JSONObject().apply {
-                                put("tableName", "data_change_logs")
-                                put("rows", org.json.JSONArray().put(JSONObject().apply {
-                                    put("project_id", projectId)
-                                    put("sheet_name", sheetName)
-                                    put("change_type", "update_approval_status")
-                                    put("target_row", serialSet.joinToString(",").ifBlank { idxSet.joinToString(",") })
-                                    put("column_name", "_approvalStatus")
-                                    put("after_value", if (!reason.isNullOrBlank()) "$status ($reason)" else status)
-                                    put("operator", actorPhone.ifBlank { "mobile_app" })
-                                    put("created_at", nowKst)
-                                }))
-                            })
-                        }
-                        client.newCall(
-                            Request.Builder()
-                                .url("$host/__user_data_proxy")
-                                .header("Content-Type", "application/json")
-                                .post(logReq.toString().toRequestBody(JSON_MEDIA_TYPE))
-                                .build()
-                        ).execute().close()
-                    } catch (_: Exception) {}
-
-                    return@withContext true
                 }
             } catch (_: Exception) {}
         }

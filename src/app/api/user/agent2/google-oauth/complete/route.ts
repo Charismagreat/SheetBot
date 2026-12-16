@@ -68,12 +68,17 @@ async function exchangeOneTimeCode(req: NextRequest, code: string, siteOrigin: s
     let lastError = "세션 교환에 실패했습니다.";
     for (const cfg of attemptConfigs) {
       try {
+        const apiKey =
+          process.env.EGDESK_SITE_KEY?.trim() ||
+          process.env.NEXT_PUBLIC_EGDESK_API_KEY?.trim() ||
+          EGDESK_CONFIG.apiKey ||
+          "";
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
-          "X-Api-Key": EGDESK_CONFIG.apiKey,
           Origin: cfg.origin,
           "X-Visitor-Origin": cfg.origin,
         };
+        if (apiKey) headers["X-Api-Key"] = apiKey;
         if (cfg.includeIp && clientIp) {
           headers["X-EGDesk-Visitor-Client-Ip"] = clientIp;
           headers["X-Forwarded-For"] = clientIp;
@@ -169,13 +174,18 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. visitor-google status로 로그인된 이메일 및 프로필 조회
+    const statusApiKey =
+      process.env.EGDESK_SITE_KEY?.trim() ||
+      process.env.NEXT_PUBLIC_EGDESK_API_KEY?.trim() ||
+      EGDESK_CONFIG.apiKey ||
+      "";
     const statusHeaders: Record<string, string> = {
       "Content-Type": "application/json",
-      "X-Api-Key": EGDESK_CONFIG.apiKey,
       Authorization: `Bearer ${sessionId}`,
       Origin: siteOrigin,
       "X-Visitor-Origin": siteOrigin,
     };
+    if (statusApiKey) statusHeaders["X-Api-Key"] = statusApiKey;
     if (clientIp) {
       statusHeaders["X-EGDesk-Visitor-Client-Ip"] = clientIp;
     }

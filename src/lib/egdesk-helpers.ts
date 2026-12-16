@@ -750,3 +750,61 @@ export async function lookupCompanyProfile(companyName: string, bizNumber?: stri
     return null;
   }
 }
+
+/**
+ * 🛡️ 보안 강화된 실시간 DB 변경 구독 래퍼 (onUserDataChanged 오버라이드)
+ * - 브라우저에서 무인증 /api/egdesk/user-data/sse를 직접 호출하지 않고,
+ *   세션이 검증되는 자체 서버 허브(/api/realtime/stream)를 구독합니다.
+ */
+export function onUserDataChanged(
+  callback: (event: {
+    tableName?: string;
+    action?: string;
+    [key: string]: any;
+  }) => void
+): () => void {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    return () => {};
+  }
+
+  let closed = false;
+  let es: EventSource | null = null;
+  try {
+    const basePath =
+      typeof (globalThis as any).__NEXT_DATA__?.assetPrefix === 'string'
+        ? String((globalThis as any).__NEXT_DATA__.assetPrefix).replace(/\/$/, '')
+        : '';
+    const streamUrl = `${basePath}/api/realtime/stream?topic=all`;
+    es = new EventSource(streamUrl);
+    es.onmessage = (e: MessageEvent) => {
+      if (closed) return;
+      try {
+        const parsed = JSON.parse(e.data);
+        if (parsed && typeof parsed === 'object') {
+          callback({
+            ...parsed,
+            tableName: parsed.tableName || parsed.table || '',
+            action: parsed.action || parsed.type || 'update',
+          });
+        }
+      } catch {
+        // 비-JSON ping 무시
+      }
+    };
+    es.onerror = () => {
+      // 미로그인(401) 또는 일시적 네트워크 단절 시 브라우저 기본 재연결/종료에 위임
+    };
+  } catch {
+    // EventSource 생성 실패 시 무시
+  }
+
+  return () => {
+    closed = true;
+    if (es) {
+      try {
+        es.close();
+      } catch {}
+      es = null;
+    }
+  };
+}

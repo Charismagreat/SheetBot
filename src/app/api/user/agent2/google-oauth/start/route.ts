@@ -54,12 +54,17 @@ export async function GET(req: NextRequest) {
     }
 
     const clientIp = resolveClientIp(req);
+    const apiKey =
+      process.env.EGDESK_SITE_KEY?.trim() ||
+      process.env.NEXT_PUBLIC_EGDESK_API_KEY?.trim() ||
+      EGDESK_CONFIG.apiKey ||
+      "";
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      "X-Api-Key": EGDESK_CONFIG.apiKey,
       Origin: siteOrigin,
       "X-Visitor-Origin": siteOrigin,
     };
+    if (apiKey) headers["X-Api-Key"] = apiKey;
     if (clientIp) {
       headers["X-EGDesk-Visitor-Client-Ip"] = clientIp;
       headers["X-Forwarded-For"] = clientIp;

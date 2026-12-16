@@ -21,12 +21,17 @@ function extractClientIp(req: NextRequest): string | undefined {
 }
 
 function buildMcpHeaders(req: NextRequest): Record<string, string> {
+  const apiKey =
+    process.env.EGDESK_SITE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_EGDESK_API_KEY?.trim() ||
+    EGDESK_CONFIG.apiKey ||
+    "";
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "X-Api-Key": EGDESK_CONFIG.apiKey,
     Origin: SITE_ORIGIN,
     "X-Visitor-Origin": SITE_ORIGIN,
   };
+  if (apiKey) headers["X-Api-Key"] = apiKey;
   const clientIp = extractClientIp(req);
   if (clientIp) {
     headers["X-EGDesk-Visitor-Client-Ip"] = clientIp;

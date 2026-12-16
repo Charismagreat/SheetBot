@@ -280,15 +280,23 @@ class SheetBotRealtimeHub {
     this.upstreamAbortController = new AbortController();
 
     const baseUrl = resolveServerEgdeskMcpApiUrlForSse();
-    const apiKey = EGDESK_CONFIG.apiKey || '';
-    const sseUrl = `${baseUrl}/user-data/sse?key=${apiKey}`;
+    const apiKey =
+      process.env.EGDESK_SITE_KEY?.trim() ||
+      process.env.NEXT_PUBLIC_EGDESK_API_KEY?.trim() ||
+      EGDESK_CONFIG.apiKey ||
+      '';
+    const sseUrl = apiKey
+      ? `${baseUrl}/user-data/sse?key=${encodeURIComponent(apiKey)}`
+      : `${baseUrl}/user-data/sse`;
 
     console.log(`[RealtimeHub] 이지데스크 단일 업스트림 연결 시도: ${baseUrl}/user-data/sse`);
 
     try {
+      const headers: Record<string, string> = { Accept: 'text/event-stream' };
+      if (apiKey) headers['X-Api-Key'] = apiKey;
       const res = await fetch(sseUrl, {
         signal: this.upstreamAbortController.signal,
-        headers: { 'Accept': 'text/event-stream' },
+        headers,
       });
 
       if (!res.ok) {

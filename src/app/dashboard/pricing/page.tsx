@@ -1,7 +1,7 @@
 "use client";
 
 import { apiFetch, getEgdeskBasePath } from '@/lib/api';
-import { queryTable, onUserDataChanged } from '@/lib/egdesk-helpers';
+import { onUserDataChanged } from '@/lib/egdesk-helpers';
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -81,34 +81,21 @@ export default function PricingWalletPage() {
         return;
       }
       setIsLoggedIn(true);
-      const cleanEmail = email.toLowerCase().trim();
 
-      const [walletsRes, ordersRes] = await Promise.all([
-        queryTable("sheetbot_user_wallets", {
-          filters: { user_email: cleanEmail },
-          limit: 5,
-        }).catch(() => ({ rows: [] })),
-        queryTable("sheetbot_payment_orders", {
-          filters: { user_email: cleanEmail },
-          orderBy: "id",
-          orderDirection: "DESC",
-          limit: 20,
-        }).catch(() => ({ rows: [] })),
-      ]);
-
-      const walletRows = walletsRes.rows || [];
-      const userWalletRow = walletRows.find((r: any) => !r.deleted_at) || walletRows[0];
-      if (userWalletRow) {
+      const res = await apiFetch("/api/wallet", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data?.wallet) {
         setWallet({
-          balanceTokens: Number(userWalletRow.balance_tokens ?? 2495439),
-          totalPurchasedTokens: Number(userWalletRow.total_purchased_tokens ?? 2500000),
-          totalUsedTokens: Number(userWalletRow.total_used_tokens ?? 4561),
-          tier: userWalletRow.tier || "PRO",
+          balanceTokens: Number(data.wallet.balanceTokens ?? 0),
+          totalPurchasedTokens: Number(data.wallet.totalPurchasedTokens ?? 0),
+          totalUsedTokens: Number(data.wallet.totalUsedTokens ?? 0),
+          tier: data.wallet.tier || "FREE",
         });
       }
-
-      const validOrders = (ordersRes.rows || []).filter((r: any) => !r.deleted_at);
-      setOrders(validOrders);
+      if (Array.isArray(data?.orders)) {
+        setOrders(data.orders.filter((r: any) => !r.deleted_at));
+      }
     } catch (err) {
       console.error("지갑 정보 조회 실패:", err);
     }

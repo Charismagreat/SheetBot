@@ -1,7 +1,7 @@
 "use client";
 
 import { apiFetch } from '@/lib/api';
-import { onUserDataChanged, queryTable } from '@/lib/egdesk-helpers';
+import { onUserDataChanged } from '@/lib/egdesk-helpers';
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
@@ -602,31 +602,15 @@ export default function EasyBot() {
     if (isPollingBusyRef.current || (typeof document !== "undefined" && document.hidden)) return;
     isPollingBusyRef.current = true;
     try {
-      const [entRes, taxRes, genRes, devRes] = await Promise.all([
-        queryTable("sheetbot_enterprise_inquiries", {
-          orderBy: "id",
-          orderDirection: "DESC",
-          limit: 10,
-        }).catch(() => ({ rows: [] })),
-        queryTable("sheetbot_tax_invoices", {
-          orderBy: "id",
-          orderDirection: "DESC",
-          limit: 10,
-        }).catch(() => ({ rows: [] })),
-        queryTable("sheetbot_inquiries", {
-          orderBy: "id",
-          orderDirection: "DESC",
-          limit: 20,
-        }).catch(() => ({ rows: [] })),
-        queryTable("sheetbot_user_devices", {
-          limit: 10,
-        }).catch(() => ({ rows: [] })),
-      ]);
+      const res = await apiFetch("/api/admin/easybot-events", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data?.success) return;
 
-      const validEnt = (entRes.rows || []).filter((r: any) => !r.deleted_at);
-      const validTax = (taxRes.rows || []).filter((r: any) => !r.deleted_at);
-      const validGen = (genRes.rows || []).filter((r: any) => !r.deleted_at);
-      const validDev = (devRes.rows || []).filter((r: any) => !r.deleted_at);
+      const validEnt = Array.isArray(data.enterpriseInquiries) ? data.enterpriseInquiries : [];
+      const validTax = Array.isArray(data.taxInvoices) ? data.taxInvoices : [];
+      const validGen = Array.isArray(data.inquiries) ? data.inquiries : [];
+      const validDev = Array.isArray(data.devices) ? data.devices : [];
 
       const latestEnt = validEnt[0];
       const latestEntId = latestEnt ? Number(latestEnt.id) || 0 : 0;
