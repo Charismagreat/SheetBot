@@ -15,7 +15,7 @@ SheetBot & 파투(FileToSheet) 내 PC 카카오톡 원격 발송 + 열린 대화
 """
 from __future__ import annotations
 
-AGENT_VERSION = "3.1.0"
+AGENT_VERSION = "3.2.0"
 
 import base64
 import contextlib
@@ -110,6 +110,9 @@ DEFAULT_MEDIA_POLICY: dict = {
     "mediaUploadDelaySec": 1.2,        # 파일 간 업로드 대기 간격(초)
     "mediaMaxHourlyMb": 100,           # 시간당 최대 업로드 전송량 상한(MB)
     "mediaMaxDailyMb": 500,            # 일일 최대 업로드 전송량 상한(MB)
+    "openchatAutoLinkEnabled": True,   # 1:1 오픈채팅(OpenDirectChat) 1회용 OTP 연동 및 회원별 시트 자동 라우팅
+    "openchatTargetLinkIds": [],       # 비어있으면 모든 1:1 오픈채팅 대상, 지정 시 해당 linkId 방만 처리
+    "openchatReplyMinGapSec": 1.2,     # 오픈채팅 자동 회신 건당 최소 안전 간격(초, 카카오 도배 제재 방지)
 }
 
 _VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".wmv", ".webm", ".m4v", ".flv", ".3gp"}
@@ -3214,6 +3217,7 @@ class KakaoAccountReader:
             self.rooms.append({
                 "id": cid,
                 "type": typ,
+                "link_id": str(r["linkId"] or ""),
                 "name": self.room_name(r, typ, ms),
                 "title": (r["chatRoomTitle"] or "").strip(),
                 "members": ms,
@@ -3329,6 +3333,10 @@ class KakaoNativeLiveWatcher:
         self._uploaded_hashes: dict[str, dict] = self._load_hash_cache()
         self._upload_history: list[tuple[float, int]] = []
         self._last_budget_warn_ts: float = 0.0
+        # v3.2.0: 오픈채팅 자동 회신 전용 직렬 발송 큐 (동시 다수 응답 시 속도 제한·스팸 방지)
+        self._openchat_reply_lock = threading.Lock()
+        self._openchat_reply_queue: list[tuple[str, str, str]] = []
+        self._openchat_reply_worker_started: bool = False
 
     def _get_media_policy(self) -> dict:
         now = time.time()
@@ -3715,7 +3723,7 @@ class KakaoNativeLiveWatcher:
                 pass
         return out
 
-    def _enqueue_attachment_if_any(self, r: sqlite3.Row, ev: dict, room_type: str = "") -> None:
+    def _enqueue_attachment_if_any(self, r: sqlite3.Row, ev: dict, room_type: str = "", target_phone: str = "") -> None:
         typ = _int(r["type"], 1)
         if typ not in (2, 3, 5, 18, 27):
             return
@@ -3794,6 +3802,7 @@ class KakaoNativeLiveWatcher:
             "urls": urls,
             "msgType": typ,
             "createdAt": time.time(),
+            "targetPhone": target_phone or "",
         }
         with self._att_lock:
             self._attachment_queue.append(job)
@@ -3896,15 +3905,17 @@ class KakaoNativeLiveWatcher:
         direction: str = "수신",
         media_index: int = 1,
         media_total: int = 1,
+        target_phone: str = "",
     ) -> dict | None:
         """서버 /api/staging/kakao-media에 SHA-256 해시를 사전 질의해 기존 파일이 있으면 0바이트로 즉시 바인딩합니다."""
-        if not self.phone or not self.fts_server_url or not file_hash:
+        effective_phone = (target_phone or self.phone or "").strip()
+        if not effective_phone or not self.fts_server_url or not file_hash:
             return None
         endpoint = f"{self.fts_server_url}/api/staging/kakao-media"
         payload = {
             "action": "check_hash",
-            "phoneNumber": self.phone,
-            "pairingCode": compute_fts_pairing_code(self.phone),
+            "phoneNumber": effective_phone,
+            "pairingCode": compute_fts_pairing_code(effective_phone),
             "fileHash": file_hash,
             "bindIfFound": True,
             "roomName": room_name,
@@ -3951,15 +3962,17 @@ class KakaoNativeLiveWatcher:
         media_index: int = 1,
         media_total: int = 1,
         compress_note: str = "",
+        target_phone: str = "",
     ) -> tuple[bool, dict]:
         """파투(FileToSheet) /api/staging/kakao-media 자동 청크 분할 업로드"""
         max_bytes = self._max_attachment_bytes()
-        if not self.phone or not self.fts_server_url or not data or len(data) > max_bytes:
+        effective_phone = (target_phone or self.phone or "").strip()
+        if not effective_phone or not self.fts_server_url or not data or len(data) > max_bytes:
             return False, {}
-        pairing_code = compute_fts_pairing_code(self.phone)
+        pairing_code = compute_fts_pairing_code(effective_phone)
         endpoint = f"{self.fts_server_url}/api/staging/kakao-media"
         common_fields = {
-            "phoneNumber": self.phone,
+            "phoneNumber": effective_phone,
             "pairingCode": pairing_code,
             "roomName": room_name,
             "senderName": sender_name,
@@ -4018,7 +4031,7 @@ class KakaoNativeLiveWatcher:
                     {
                         "action": "chunk",
                         "uploadId": upload_id,
-                        "phoneNumber": self.phone,
+                        "phoneNumber": effective_phone,
                         "pairingCode": pairing_code,
                         "chunkBase64": base64.b64encode(chunk).decode("ascii"),
                     },
@@ -4032,7 +4045,7 @@ class KakaoNativeLiveWatcher:
                 {
                     "action": "commit",
                     "uploadId": upload_id,
-                    "phoneNumber": self.phone,
+                    "phoneNumber": effective_phone,
                     "pairingCode": pairing_code,
                 },
                 timeout=60,
@@ -4131,6 +4144,7 @@ class KakaoNativeLiveWatcher:
         direction: str = "수신",
         media_index: int = 1,
         media_total: int = 1,
+        target_phone: str = "",
     ) -> bool:
         if not data:
             return False
@@ -4180,6 +4194,7 @@ class KakaoNativeLiveWatcher:
             direction=direction,
             media_index=media_index,
             media_total=media_total,
+            target_phone=target_phone,
         )
         if hash_hit and hash_hit.get("exists"):
             ts = time.strftime("%H:%M:%S")
@@ -4221,6 +4236,7 @@ class KakaoNativeLiveWatcher:
             media_index=media_index,
             media_total=media_total,
             compress_note=compress_note,
+            target_phone=target_phone,
         )
         if fts_ok and not fts_res.get("skipped") and not fts_res.get("deduplicatedStorage"):
             self._record_upload_bytes(len(data))
@@ -4393,6 +4409,7 @@ class KakaoNativeLiveWatcher:
                     direction=job.get("direction") or "수신",
                     media_index=idx + 1,
                     media_total=total_urls,
+                    target_phone=job.get("targetPhone") or "",
                 ):
                     uploaded_any = True
                 if delay_sec > 0:
@@ -4492,6 +4509,7 @@ class KakaoNativeLiveWatcher:
                     direction=matched_job.get("direction") or "수신",
                     media_index=1,
                     media_total=1,
+                    target_phone=matched_job.get("targetPhone") or "",
                 )
                 if ok:
                     self._seen_local_files[key_path] = sig
@@ -4554,7 +4572,7 @@ class KakaoNativeLiveWatcher:
                 if ev:
                     new_events.append(ev)
                     self._track_message(cid, ev, _int(r["type"], 1))
-                    pending_att_rows.append((r, ev, str(room.get("type") or "")))
+                    pending_att_rows.append((r, ev, room))
 
             self._seen_sig[cid] = (sig, self.last_by_room.get(cid, 0))
 
@@ -4613,8 +4631,144 @@ class KakaoNativeLiveWatcher:
                 )
 
         # 메시지 행이 시트에 먼저 적재된 뒤 첨부 파일 업로드 워커로 전달 (I열 파일링크 100% 매칭)
-        for r, ev, r_type in pending_att_rows:
-            self._enqueue_attachment_if_any(r, ev, room_type=r_type)
+        # 1:1 오픈채팅(OpenDirectChat)은 파투 전용 오픈채팅 연동 API로 라우팅하여
+        # 미연동 시 1회용 OTP 링크를 자동 회신하고, 연동 완료 시 회원 본인 시트로 적재합니다.
+        for r, ev, room_obj in pending_att_rows:
+            r_type = str(room_obj.get("type") or "")
+            target_phone = ""
+            if r_type == "OpenDirectChat" and not ev.get("mine"):
+                handled, member_phone = self._handle_openchat_ingest(ev, room_obj)
+                if handled:
+                    if not member_phone:
+                        # 미연동 오픈채팅방 첨부파일은 연동 완료 전까지 방장 시트 혼입 방지
+                        continue
+                    target_phone = member_phone
+            self._enqueue_attachment_if_any(r, ev, room_type=r_type, target_phone=target_phone)
+
+    def _ensure_openchat_reply_worker(self) -> None:
+        with self._openchat_reply_lock:
+            if self._openchat_reply_worker_started:
+                return
+            self._openchat_reply_worker_started = True
+
+        def _worker():
+            last_sent_ts = 0.0
+            while True:
+                item = None
+                with self._openchat_reply_lock:
+                    if self._openchat_reply_queue:
+                        item = self._openchat_reply_queue.pop(0)
+                if not item:
+                    time.sleep(0.25)
+                    continue
+
+                room_name, reply_msg, label = item
+                policy = self._get_media_policy()
+                min_gap = max(0.5, float(policy.get("openchatReplyMinGapSec", 1.2) or 1.2))
+                elapsed = time.time() - last_sent_ts
+                if elapsed < min_gap:
+                    time.sleep(min_gap - elapsed)
+
+                try:
+                    send_res = send_kakao_message(room_name, reply_msg)
+                    last_sent_ts = time.time()
+                    if send_res.get("ok"):
+                        print(f"[{time.strftime('%H:%M:%S')}] 💬 [오픈채팅 {label} 완료] [{room_name}]")
+                    else:
+                        print(f"[{time.strftime('%H:%M:%S')}] ⚠️ [오픈채팅 {label} 실패] [{room_name}] {send_res.get('error')}")
+                except Exception as send_err:
+                    last_sent_ts = time.time()
+                    print(f"[{time.strftime('%H:%M:%S')}] ⚠️ [오픈채팅 {label} 예외] [{room_name}] {send_err}")
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _enqueue_openchat_reply(self, room_name: str, reply_msg: str, label: str = "자동 회신") -> None:
+        rname = str(room_name or "").strip()
+        msg = str(reply_msg or "").strip()
+        if not rname or not msg:
+            return
+        self._ensure_openchat_reply_worker()
+        with self._openchat_reply_lock:
+            # 직전 동일 방·동일 메시지 중복 큐잉 방지
+            if any(q[0] == rname and q[1] == msg for q in self._openchat_reply_queue[-10:]):
+                return
+            self._openchat_reply_queue.append((rname, msg, label))
+            if len(self._openchat_reply_queue) > 80:
+                self._openchat_reply_queue = self._openchat_reply_queue[-80:]
+
+    def _handle_openchat_ingest(self, ev: dict, room: dict) -> tuple[bool, str]:
+        """1:1 오픈채팅 수신 메시지를 파투 /api/kakao/openchat/ingest로 전달합니다."""
+        policy = self._get_media_policy()
+        if not policy.get("openchatAutoLinkEnabled", True):
+            return False, ""
+        if not self.phone or not self.fts_server_url:
+            return False, ""
+
+        link_id = str(room.get("link_id") or "").strip()
+        target_link_ids = policy.get("openchatTargetLinkIds") or []
+        if isinstance(target_link_ids, list) and len(target_link_ids) > 0:
+            allowed_ids = {str(x).strip() for x in target_link_ids if str(x).strip()}
+            if allowed_ids and link_id not in allowed_ids:
+                return False, ""
+
+        endpoint = f"{self.fts_server_url}/api/kakao/openchat/ingest"
+        payload = json.dumps({
+            "hostPhone": self.phone,
+            "pairingCode": compute_fts_pairing_code(self.phone),
+            "chatId": str(room.get("id") or ""),
+            "openLinkId": link_id,
+            "roomType": str(room.get("type") or "OpenDirectChat"),
+            "roomName": ev.get("roomName") or "",
+            "senderName": ev.get("senderName") or "",
+            "message": ev.get("message") or "",
+            "sentAtStr": ev.get("sentAtStr") or "",
+            "logId": str(ev.get("logId") or ""),
+        }).encode("utf-8")
+
+        try:
+            req = urllib.request.Request(
+                endpoint,
+                data=payload,
+                method="POST",
+                headers={
+                    "Content-Type": "application/json; charset=utf-8",
+                    "User-Agent": f"SheetBot-PC-Kakao-Agent/{AGENT_VERSION}",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15, context=self.ssl_ctx) as resp:
+                res = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except Exception as err:
+            ts = time.strftime("%H:%M:%S")
+            print(f"[{ts}] ⚠️ [오픈채팅 연동 API 오류] [{ev.get('roomName')}] {err}")
+            return False, ""
+
+        if not res or not res.get("success"):
+            return False, ""
+
+        ts = time.strftime("%H:%M:%S")
+        if res.get("linked"):
+            member_phone = str(res.get("memberPhone") or "").strip()
+            if res.get("shouldReply") and res.get("replyMessage"):
+                self._enqueue_openchat_reply(
+                    str(ev.get("roomName") or ""),
+                    str(res.get("replyMessage") or ""),
+                    label="AI/명령어 자동 회신",
+                )
+            if res.get("isCommand"):
+                return True, ""
+            print(
+                f"[{ts}] 🔗 [오픈채팅 회원 시트 적재] [{ev.get('roomName')}] "
+                f"-> 회원({member_phone[-4:]}) '{res.get('sheetName') or '카카오톡대화대장'}' 반영"
+            )
+            return True, member_phone
+
+        if res.get("shouldReply") and res.get("replyMessage"):
+            self._enqueue_openchat_reply(
+                str(ev.get("roomName") or ""),
+                str(res.get("replyMessage") or ""),
+                label="1회용 연동/안내 회신",
+            )
+        return True, ""
 
     def start_background_thread(self) -> None:
         self._start_attachment_worker_thread()
