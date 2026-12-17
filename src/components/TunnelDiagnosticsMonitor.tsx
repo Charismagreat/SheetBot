@@ -47,13 +47,54 @@ function writeLogs(key: string, items: ClientTunnelErrorEntry[]) {
   } catch {}
 }
 
+const DEFAULT_SHEETBOT_TITLE = "SheetBot (시트봇) - 구글 시트 AI 업무 자동화";
+
 /**
  * SheetBot 전역 fetch 모니터:
  * - apiFetch / 일반 fetch 구분 없이 모든 요청에서 발생하는 `tunnel_disconnect` 및 502/503/504를 감지해
  *   정확한 메서드·URL·경과시간(ms)·request_id·화면 경로를 localStorage 및 서버(/api/debug/tunnel-log)에 기록합니다.
  * - 멱등 GET 요청이 retryable 터널 오류로 끊기면 1.2초 후 1회 자동 재시도합니다.
+ * - EGDesk 터널 셸(iframe) 환경에서 브라우저 탭 타이틀이 'EGDesk'로 고정되는 현상을 방지하고 최상위 탭 타이틀을 동기화합니다.
  */
 export default function TunnelDiagnosticsMonitor() {
+  // 🌐 브라우저 최상위 탭 타이틀 동기화 (EGDesk 터널 부트스트랩 셸 기본 타이틀 'EGDesk' 잔존 방지)
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const syncTopTitle = () => {
+      const cur = (document.title || "").trim();
+      const resolved = !cur || cur === "EGDesk" ? DEFAULT_SHEETBOT_TITLE : cur;
+      if (document.title !== resolved) {
+        document.title = resolved;
+      }
+      try {
+        if (window.top && window.top !== window && window.top.document) {
+          if (window.top.document.title !== resolved) {
+            window.top.document.title = resolved;
+          }
+        }
+      } catch {
+        // cross-origin iframe인 경우 무시
+      }
+    };
+
+    syncTopTitle();
+    const timer = window.setTimeout(syncTopTitle, 300);
+
+    const titleEl = document.querySelector("title");
+    const observer =
+      titleEl && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => syncTopTitle())
+        : null;
+    if (titleEl && observer) {
+      observer.observe(titleEl, { childList: true, characterData: true, subtree: true });
+    }
+
+    return () => {
+      window.clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const w = window as any;
