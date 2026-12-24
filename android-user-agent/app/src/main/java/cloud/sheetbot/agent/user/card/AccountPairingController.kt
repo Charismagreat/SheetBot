@@ -150,19 +150,77 @@ class AccountPairingController(
 
     fun showUnlinkConfirmDialog() {
         AlertDialog.Builder(activity)
-            .setTitle("연동 해제 및 초기화")
-            .setMessage("연동된 계정 및 스마트폰 기기 연결을 해제하시겠습니까?\n해제 시 더 이상 데이터가 실시간 연동되지 않습니다.")
-            .setPositiveButton("해제") { _, _ ->
+            .setTitle("전체 기기 연동 초기화")
+            .setMessage("연동된 시트봇(구글)과 파투(파일투시트) 계정을 모두 로그아웃하고 기기 연결을 초기화하시겠습니까?\n초기화 시 실시간 연동이 모두 중지됩니다.")
+            .setPositiveButton("초기화") { _, _ ->
                 val emailToUnlink = prefs.userEmail
                 if (!emailToUnlink.isNullOrBlank() && !emailToUnlink.endsWith("@filetosheet.cloud")) {
                     scope.launch {
                         ApiClient.unlinkDevice(emailToUnlink, "${Build.MANUFACTURER} ${Build.MODEL}")
                     }
                 }
+                try { googleSignInClient.signOut() } catch (_: Throwable) {}
                 prefs.clear()
                 KeepAliveService.stop(activity)
                 onUnlinkSuccess()
-                Toast.makeText(activity, "연동이 정상적으로 해제되었습니다.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, "전체 연동이 정상적으로 초기화되었습니다.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    /**
+     * 🚪 시트봇(구글 시트) 단독 로그아웃 다이얼로그 (파투 대장 연결 유지)
+     */
+    fun showGoogleLogoutConfirmDialog() {
+        val currentEmail = prefs.userEmail?.takeIf { !it.endsWith("@filetosheet.cloud") } ?: ""
+        val keepFtsMsg = if (prefs.isFtsPaired) {
+            "\n파투(파일투시트) 대장 연결은 그대로 유지되며 파투 전용으로 전환됩니다."
+        } else {
+            "\n로그아웃 시 구글 시트 실시간 연동이 중지됩니다."
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("시트봇(구글) 로그아웃")
+            .setMessage("구글 시트 대장 연동($currentEmail)을 로그아웃하시겠습니까?$keepFtsMsg")
+            .setPositiveButton("로그아웃") { _, _ ->
+                if (currentEmail.isNotBlank()) {
+                    scope.launch {
+                        ApiClient.unlinkDevice(currentEmail, "${Build.MANUFACTURER} ${Build.MODEL}")
+                    }
+                }
+                try { googleSignInClient.signOut() } catch (_: Throwable) {}
+                prefs.clearGoogleAccountPairing()
+                if (!prefs.isFtsPaired) {
+                    KeepAliveService.stop(activity)
+                }
+                onUnlinkSuccess()
+                addLogItem("🚪 시트봇 로그아웃", "구글 시트 대장 연동이 해제되었습니다.", false)
+                Toast.makeText(activity, "시트봇(구글) 로그아웃이 완료되었습니다.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    /**
+     * 🚪 파투(파일투시트) 단독 로그아웃 다이얼로그 (구글 시트 대장 연결 유지)
+     */
+    fun showFtsLogoutConfirmDialog() {
+        val keepGoogleMsg = if (prefs.hasGoogleAccount) {
+            "\n시트봇(구글 시트) 대장 연결은 그대로 유지됩니다."
+        } else {
+            "\n로그아웃 시 파투 실시간 연동이 중지됩니다."
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("파투(파일투시트) 로그아웃")
+            .setMessage("파투 대장 연동을 로그아웃하시겠습니까?$keepGoogleMsg")
+            .setPositiveButton("로그아웃") { _, _ ->
+                prefs.clearFtsPairing()
+                if (!prefs.hasGoogleAccount) {
+                    KeepAliveService.stop(activity)
+                }
+                onUnlinkSuccess()
+                addLogItem("🚪 파투 로그아웃", "파투(파일투시트) 연동이 해제되었습니다.", false)
+                Toast.makeText(activity, "파투(파일투시트) 로그아웃이 완료되었습니다.", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("취소", null)
             .show()

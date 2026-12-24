@@ -177,7 +177,31 @@ class MainCoreCoordinator(
         try {
             cardDrawerController = CardDrawerController(
                 activity = activity,
-                prefs = prefs
+                prefs = prefs,
+                onGoogleLogin = {
+                    val card = getCardCoordinator()
+                    if (card != null && card.isAccountPairingInitialized) {
+                        card.accountPairingController.startGoogleSignIn()
+                    }
+                },
+                onGoogleLogout = {
+                    val card = getCardCoordinator()
+                    if (card != null && card.isAccountPairingInitialized) {
+                        card.accountPairingController.showGoogleLogoutConfirmDialog()
+                    }
+                },
+                onFtsLogin = {
+                    val card = getCardCoordinator()
+                    if (card != null && card.isAccountPairingInitialized) {
+                        card.accountPairingController.showPhoneAuthDialog()
+                    }
+                },
+                onFtsLogout = {
+                    val card = getCardCoordinator()
+                    if (card != null && card.isAccountPairingInitialized) {
+                        card.accountPairingController.showFtsLogoutConfirmDialog()
+                    }
+                }
             )
             cardDrawerController.setup()
         } catch (e: Throwable) {

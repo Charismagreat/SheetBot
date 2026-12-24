@@ -333,6 +333,7 @@ class PreferencesManager(context: Context) {
             .remove("fts_sheet_name")
             .remove("fts_project_name")
             .remove("fts_project_id")
+            .remove("fts_selected_business_id")
             .remove("fts_phone_number")
             .remove("fts_receipt_token")
             .remove("fts_receipt_sheet_name")
@@ -343,6 +344,11 @@ class PreferencesManager(context: Context) {
             .remove("fts_call_recording_token")
             .remove("fts_call_recording_sheet_name")
             .putString("upload_destination", DESTINATION_GOOGLE_SHEETS)
+            .putBoolean("upload_destination_user_selected", false)
+
+        if (!hasGoogleAccount) {
+            editor.putBoolean("is_paired", false)
+        }
 
         prefs.all.keys.filter {
             it.startsWith("fts_card_token_") ||
@@ -352,6 +358,27 @@ class PreferencesManager(context: Context) {
             editor.remove(key)
         }
         editor.apply()
+    }
+
+    /**
+     * 🚪 시트봇(구글 시트) 계정 연동만 단독 로그아웃 (파투 연동 정보는 그대로 유지)
+     */
+    fun clearGoogleAccountPairing() {
+        val editor = prefs.edit()
+        editor.remove("user_email")
+            .remove("device_token")
+            .remove("visitor_session_id")
+            .putBoolean("is_paired", false)
+
+        if (isFtsPaired) {
+            editor.putString("upload_destination", DESTINATION_FILE_TO_SHEET)
+                .putBoolean("upload_destination_user_selected", true)
+        } else {
+            editor.putString("upload_destination", DESTINATION_GOOGLE_SHEETS)
+                .putBoolean("upload_destination_user_selected", false)
+        }
+        editor.apply()
+        clearSheetBindingsCache()
     }
 
     var lastSyncTime: Long
