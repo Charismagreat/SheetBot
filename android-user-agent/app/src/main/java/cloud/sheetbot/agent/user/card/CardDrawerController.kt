@@ -876,117 +876,16 @@ class CardDrawerController(
             }
 
             // ══════════════════════════════════════════════════════════
-            // [섹션 3: 🔗 다른 방법으로 시트봇 시작 / 연동 (스토어 보관 시작 버튼)]
+            // [섹션 3: 🔐 계정 및 로그인 관리 (시트봇 · 파투 개별 로그인/로그아웃)]
             // ══════════════════════════════════════════════════════════
             val divider2 = View(activity).apply {
-                setBackgroundColor(Color.parseColor("#E2E8F0"))
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                    topMargin = dp(20)
-                    bottomMargin = dp(16)
-                }
-            }
-            rootLayout.addView(divider2)
-
-            val altAuthHeader = TextView(activity).apply {
-                text = "🔗 다른 방법으로 시트봇 시작 / 연동"
-                setTextColor(Color.parseColor("#F59E0B"))
-                textSize = 13f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(0, 0, 0, dp(6))
-            }
-            rootLayout.addView(altAuthHeader)
-
-            val altAuthDesc = TextView(activity).apply {
-                text = "스마트폰 번호 문자 인증 외에 구글 계정 연동이나 PC 화면 QR 코드 스캔 방식으로도 즉시 시작할 수 있습니다."
-                setTextColor(Color.parseColor("#475569"))
-                textSize = 11f
-                setPadding(0, 0, 0, dp(10))
-            }
-            rootLayout.addView(altAuthDesc)
-
-            val authBtnContainer = LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            }
-
-            // 1. Google 계정 로그인 버튼
-            val btnGoogle = Button(activity).apply {
-                text = "🌐 Google 계정으로 로그인 / 연동"
-                setTextColor(Color.parseColor("#FFFFFF"))
-                textSize = 12f
-                val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#2563EB"))
-                    cornerRadius = dp(8).toFloat()
-                }
-                background = gd
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
-                    bottomMargin = dp(8)
-                }
-                setOnClickListener {
-                    dialog.dismiss()
-                    activity.findViewById<View>(R.id.btnGoogleSignIn)?.performClick()
-                }
-            }
-            authBtnContainer.addView(btnGoogle)
-
-            // 2. PC QR 스캔 & 수신함 핀코드 수동 입력 버튼 (가로 2분할)
-            val subBtnLayout = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
-
-            val btnQr = Button(activity).apply {
-                text = "📷 PC 화면 QR 스캔"
-                setTextColor(Color.parseColor("#1E293B"))
-                textSize = 11.5f
-                val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#FFFFFF"))
-                    cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
-                }
-                background = gd
-                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                    marginEnd = dp(6)
-                }
-                setOnClickListener {
-                    dialog.dismiss()
-                    activity.findViewById<View>(R.id.btnScanQr)?.performClick()
-                }
-            }
-            subBtnLayout.addView(btnQr)
-
-            val btnPin = Button(activity).apply {
-                text = "⌨️ 수신함 PIN 입력"
-                setTextColor(Color.parseColor("#1E293B"))
-                textSize = 11.5f
-                val gd = GradientDrawable().apply {
-                    setColor(Color.parseColor("#FFFFFF"))
-                    cornerRadius = dp(8).toFloat()
-                    setStroke(dp(1), Color.parseColor("#CBD5E1"))
-                }
-                background = gd
-                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
-                setOnClickListener {
-                    dialog.dismiss()
-                    activity.findViewById<View>(R.id.btnManualPin)?.performClick()
-                }
-            }
-            subBtnLayout.addView(btnPin)
-            authBtnContainer.addView(subBtnLayout)
-
-            rootLayout.addView(authBtnContainer)
-
-            // ══════════════════════════════════════════════════════════
-            // [섹션 4: 🔐 계정 및 로그인 관리 (시트봇 · 파투 개별 로그인/로그아웃)]
-            // ══════════════════════════════════════════════════════════
-            val divider3 = View(activity).apply {
                 setBackgroundColor(Color.parseColor("#E2E8F0"))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
                     topMargin = dp(20)
                     bottomMargin = dp(14)
                 }
             }
-            rootLayout.addView(divider3)
+            rootLayout.addView(divider2)
 
             val accountHeader = TextView(activity).apply {
                 text = "🔐 계정 및 로그인 관리 (시트봇 · 파투)"
@@ -997,105 +896,181 @@ class CardDrawerController(
             }
             rootLayout.addView(accountHeader)
 
-            fun buildAccountActionRow(
-                serviceTitle: String,
-                statusText: String,
-                isConnected: Boolean,
-                loginLabel: String,
-                logoutLabel: String,
-                loginBgHex: String,
-                onLoginClick: () -> Unit,
-                onLogoutClick: () -> Unit
-            ): LinearLayout {
-                val row = LinearLayout(activity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
-                    val gd = GradientDrawable().apply {
-                        setColor(Color.parseColor(if (isConnected) "#F8FAFC" else "#FFFFFF"))
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), Color.parseColor(if (isConnected) "#CBD5E1" else "#E2E8F0"))
-                    }
-                    background = gd
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
-                }
-
-                val infoCol = LinearLayout(activity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dp(8)
-                    }
-                }
-                val titleTv = TextView(activity).apply {
-                    text = serviceTitle
-                    setTextColor(Color.parseColor("#0F172A"))
-                    textSize = 12.5f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                }
-                val statusTv = TextView(activity).apply {
-                    text = statusText
-                    setTextColor(Color.parseColor(if (isConnected) "#059669" else "#64748B"))
-                    textSize = 11f
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }
-                infoCol.addView(titleTv)
-                infoCol.addView(statusTv)
-                row.addView(infoCol)
-
-                val actionBtn = Button(activity).apply {
-                    text = if (isConnected) logoutLabel else loginLabel
-                    setTextColor(Color.parseColor(if (isConnected) "#BE123C" else "#FFFFFF"))
-                    textSize = 11f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    minHeight = 0
-                    minimumHeight = 0
-                    minWidth = 0
-                    minimumWidth = 0
-                    setPadding(dp(12), dp(7), dp(12), dp(7))
-                    val btnGd = GradientDrawable().apply {
-                        if (isConnected) {
-                            setColor(Color.parseColor("#FFF1F2"))
-                            setStroke(dp(1), Color.parseColor("#FECDD3"))
-                        } else {
-                            setColor(Color.parseColor(loginBgHex))
-                        }
-                        cornerRadius = dp(8).toFloat()
-                    }
-                    background = btnGd
-                    setOnClickListener {
-                        dialog.dismiss()
-                        if (isConnected) onLogoutClick() else onLoginClick()
-                    }
-                }
-                row.addView(actionBtn)
-                return row
-            }
-
-            // 1) 시트봇 (구글 시트 대장) 로그인 / 로그아웃
+            // 1) 시트봇 (구글 시트 대장) 카드 + 미연동 시 '구글 로그인' 클릭하면 아래에 로그인 옵션 펼침
             val hasGoogle = prefs.hasGoogleAccount
             val googleEmail = prefs.userEmail?.takeIf { !it.endsWith("@filetosheet.cloud") } ?: ""
-            rootLayout.addView(
-                buildAccountActionRow(
-                    serviceTitle = "📊 시트봇 (구글 시트 대장)",
-                    statusText = if (hasGoogle) "🟢 연결됨: $googleEmail" else "⚪ 미연동 (로그인 필요)",
-                    isConnected = hasGoogle,
-                    loginLabel = "구글 로그인",
-                    logoutLabel = "로그아웃",
-                    loginBgHex = "#2563EB",
-                    onLoginClick = {
+
+            val googleCardWrapper = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                val gd = GradientDrawable().apply {
+                    setColor(Color.parseColor(if (hasGoogle) "#F8FAFC" else "#FFFFFF"))
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), Color.parseColor(if (hasGoogle) "#CBD5E1" else "#E2E8F0"))
+                }
+                background = gd
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+
+            val googleHeaderRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+
+            val googleInfoCol = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            }
+            googleInfoCol.addView(TextView(activity).apply {
+                text = "📊 시트봇 (구글 시트 대장)"
+                setTextColor(Color.parseColor("#0F172A"))
+                textSize = 12.5f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            googleInfoCol.addView(TextView(activity).apply {
+                text = if (hasGoogle) "🟢 연결됨: $googleEmail" else "⚪ 미연동 (로그인 필요)"
+                setTextColor(Color.parseColor(if (hasGoogle) "#059669" else "#64748B"))
+                textSize = 11f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            googleHeaderRow.addView(googleInfoCol)
+
+            // 펼침 영역: 구글 1초 로그인 / 워크스페이스 QR코드 스캔 / 6자리 핀코드 연동
+            val googleLoginPanel = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                setPadding(dp(12), dp(2), dp(12), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+
+            if (!hasGoogle) {
+                googleLoginPanel.addView(View(activity).apply {
+                    setBackgroundColor(Color.parseColor("#E2E8F0"))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                        bottomMargin = dp(10)
+                    }
+                })
+
+                // (1) Google 계정으로 1초 로그인
+                googleLoginPanel.addView(Button(activity).apply {
+                    text = "G  GOOGLE 계정으로 1초 로그인 (PC 불필요)"
+                    setTextColor(Color.parseColor("#1E293B"))
+                    textSize = 11.5f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    isAllCaps = false
+                    val gd = GradientDrawable().apply {
+                        setColor(Color.parseColor("#FFFFFF"))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                    }
+                    background = gd
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                        bottomMargin = dp(8)
+                    }
+                    setOnClickListener {
+                        dialog.dismiss()
                         onGoogleLogin?.invoke()
                             ?: activity.findViewById<View>(R.id.btnGoogleSignIn)?.performClick()
-                    },
-                    onLogoutClick = {
+                    }
+                })
+
+                // (2) 워크스페이스 QR코드 스캔
+                googleLoginPanel.addView(Button(activity).apply {
+                    text = "📷 워크스페이스 QR코드 스캔 (시트봇 · 파일투시트)"
+                    setTextColor(Color.parseColor("#FFFFFF"))
+                    textSize = 11.5f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    val gd = GradientDrawable().apply {
+                        setColor(Color.parseColor("#4F46E5"))
+                        cornerRadius = dp(8).toFloat()
+                    }
+                    background = gd
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                        bottomMargin = dp(8)
+                    }
+                    setOnClickListener {
+                        dialog.dismiss()
+                        activity.findViewById<View>(R.id.btnScanQr)?.performClick()
+                    }
+                })
+
+                // (3) 6자리 핀코드로 직접 연동
+                googleLoginPanel.addView(Button(activity).apply {
+                    text = "🔢 6자리 핀코드로 직접 연동"
+                    setTextColor(Color.parseColor("#1E293B"))
+                    textSize = 11.5f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    val gd = GradientDrawable().apply {
+                        setColor(Color.parseColor("#F8FAFC"))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                    }
+                    background = gd
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40))
+                    setOnClickListener {
+                        dialog.dismiss()
+                        activity.findViewById<View>(R.id.btnManualPin)?.performClick()
+                    }
+                })
+            }
+
+            val googleActionBtn = Button(activity).apply {
+                text = if (hasGoogle) "로그아웃" else "구글 로그인 ▾"
+                setTextColor(Color.parseColor(if (hasGoogle) "#BE123C" else "#FFFFFF"))
+                textSize = 11f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                val btnGd = GradientDrawable().apply {
+                    if (hasGoogle) {
+                        setColor(Color.parseColor("#FFF1F2"))
+                        setStroke(dp(1), Color.parseColor("#FECDD3"))
+                    } else {
+                        setColor(Color.parseColor("#2563EB"))
+                    }
+                    cornerRadius = dp(8).toFloat()
+                }
+                background = btnGd
+                setOnClickListener {
+                    if (hasGoogle) {
+                        dialog.dismiss()
                         onGoogleLogout?.invoke()
                             ?: activity.findViewById<View>(R.id.btnUnlink)?.performClick()
+                    } else {
+                        val willShow = googleLoginPanel.visibility != View.VISIBLE
+                        googleLoginPanel.visibility = if (willShow) View.VISIBLE else View.GONE
+                        text = if (willShow) "닫기 ▴" else "구글 로그인 ▾"
+                        if (willShow) {
+                            rootLayout.post {
+                                when (val p = rootLayout.parent) {
+                                    is NestedScrollView -> p.fullScroll(View.FOCUS_DOWN)
+                                    is ScrollView -> p.fullScroll(View.FOCUS_DOWN)
+                                }
+                            }
+                        }
                     }
-                )
-            )
+                }
+            }
+            googleHeaderRow.addView(googleActionBtn)
+            googleCardWrapper.addView(googleHeaderRow)
+            googleCardWrapper.addView(googleLoginPanel)
+            rootLayout.addView(googleCardWrapper)
 
             // 2) 파투 (파일투시트 대장) 로그인 / 로그아웃
             val hasFts = prefs.isFtsPaired
@@ -1105,23 +1080,72 @@ class CardDrawerController(
                 hasFts -> "🟢 파투 직결 연결됨"
                 else -> "⚪ 미연동 (로그인 필요)"
             }
-            rootLayout.addView(
-                buildAccountActionRow(
-                    serviceTitle = "⚡ 파투 (파일투시트 대장)",
-                    statusText = ftsLabel,
-                    isConnected = hasFts,
-                    loginLabel = "파투 로그인",
-                    logoutLabel = "로그아웃",
-                    loginBgHex = "#059669",
-                    onLoginClick = {
+            val ftsRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                val gd = GradientDrawable().apply {
+                    setColor(Color.parseColor(if (hasFts) "#F8FAFC" else "#FFFFFF"))
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), Color.parseColor(if (hasFts) "#CBD5E1" else "#E2E8F0"))
+                }
+                background = gd
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+            val ftsInfoCol = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            }
+            ftsInfoCol.addView(TextView(activity).apply {
+                text = "⚡ 파투 (파일투시트 대장)"
+                setTextColor(Color.parseColor("#0F172A"))
+                textSize = 12.5f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            ftsInfoCol.addView(TextView(activity).apply {
+                text = ftsLabel
+                setTextColor(Color.parseColor(if (hasFts) "#059669" else "#64748B"))
+                textSize = 11f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            ftsRow.addView(ftsInfoCol)
+            ftsRow.addView(Button(activity).apply {
+                text = if (hasFts) "로그아웃" else "파투 로그인"
+                setTextColor(Color.parseColor(if (hasFts) "#BE123C" else "#FFFFFF"))
+                textSize = 11f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                val btnGd = GradientDrawable().apply {
+                    if (hasFts) {
+                        setColor(Color.parseColor("#FFF1F2"))
+                        setStroke(dp(1), Color.parseColor("#FECDD3"))
+                    } else {
+                        setColor(Color.parseColor("#059669"))
+                    }
+                    cornerRadius = dp(8).toFloat()
+                }
+                background = btnGd
+                setOnClickListener {
+                    dialog.dismiss()
+                    if (hasFts) {
+                        onFtsLogout?.invoke()
+                    } else {
                         onFtsLogin?.invoke()
                             ?: activity.findViewById<View>(R.id.btnPhoneSignIn)?.performClick()
-                    },
-                    onLogoutClick = {
-                        onFtsLogout?.invoke()
                     }
-                )
-            )
+                }
+            })
+            rootLayout.addView(ftsRow)
 
             // 3) 전체 기기 연동 초기화 (둘 중 하나라도 연동 중일 때만 노출)
             val isLoggedInOrPaired = prefs.isPaired || prefs.isFtsPaired || !prefs.userEmail.isNullOrBlank()

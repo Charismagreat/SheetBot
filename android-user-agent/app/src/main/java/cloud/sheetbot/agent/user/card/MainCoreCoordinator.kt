@@ -317,17 +317,11 @@ class MainCoreCoordinator(
                 // 계정 삭제(기기 연동 해제) 버튼은 홈 화면 오터치 방지를 위해 보관함 시트 최하단으로 이동
                 binding.layoutUnlinkZone.visibility = View.GONE
 
-                // 🌟 휴대폰 번호(FileToSheet)만 연동되어 있고 Google 계정이 아직 미연동된 경우,
-                // 사용자가 언제든 Google 로그인 버튼을 보고 추가로 연결할 수 있도록 Google 연동 컨트롤만 노출 유지
-                if (!hasGoogle) {
-                    binding.layoutUnpairedControls.visibility = View.VISIBLE
-                    binding.btnPhoneSignIn.visibility = if (hasFts) View.GONE else View.VISIBLE
-                    binding.layoutLegacyPairingControls.visibility = View.VISIBLE
-                } else {
-                    binding.layoutUnpairedControls.visibility = View.GONE
-                    binding.btnPhoneSignIn.visibility = View.VISIBLE
-                    binding.layoutLegacyPairingControls.visibility = View.VISIBLE
-                }
+                // 🌟 파투 또는 시트봇(구글) 중 하나라도 연동 중이면 홈 상단 큰 로그인 영역은 숨겨 화면을 깔끔하게 유지
+                // (추가 로그인/로그아웃은 📦 시트봇 보관함 최하단 '계정 및 로그인 관리'에서 언제든 진행 가능)
+                binding.layoutUnpairedControls.visibility = View.GONE
+                binding.btnPhoneSignIn.visibility = View.VISIBLE
+                binding.layoutLegacyPairingControls.visibility = View.VISIBLE
 
                 // 💰 시트봇 토큰 지갑 갱신 (구글 계정 기준)
                 if (card.isTokenWalletInitialized) {
